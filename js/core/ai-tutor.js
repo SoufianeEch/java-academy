@@ -417,15 +417,17 @@
 
     if (els.btnDock) {
       const floatingNow = shouldFloat;
-      els.btnDock.hidden = isMobile() || isCourseOnlyMode();
-      els.btnDock.innerHTML = JA.icon(floatingNow ? 'dock' : 'popout', 14);
-      els.btnDock.title = floatingNow ? 'Ancrer dans le Studio' : 'Détacher en fenêtre flottante';
-      els.btnDock.setAttribute('aria-label', els.btnDock.title);
+      const dockLabel = floatingNow ? 'Ancrer en barre latérale' : 'Détacher en fenêtre';
+      els.btnDock.hidden = isMobile();
+      els.btnDock.innerHTML = JA.icon(floatingNow ? 'dock' : 'popout', 14) + '<span>' + dockLabel + '</span>';
+      els.btnDock.title = dockLabel;
+      els.btnDock.setAttribute('aria-label', dockLabel);
     }
 
     if (els.btnZoom) {
+      const zoomLabel = isZoomed ? 'Réduire' : 'Agrandir';
       els.btnZoom.hidden = !shouldFloat || isMobile();
-      els.btnZoom.innerHTML = JA.icon(isZoomed ? 'minimize' : 'maximize', 14);
+      els.btnZoom.innerHTML = JA.icon(isZoomed ? 'minimize' : 'maximize', 14) + '<span>' + zoomLabel + '</span>';
       els.btnZoom.title = isZoomed ? 'Réduire la fenêtre' : 'Agrandir la fenêtre';
       els.btnZoom.setAttribute('aria-label', els.btnZoom.title);
     }
@@ -1129,6 +1131,9 @@
 
     if (els.btnDock) {
       els.btnDock.addEventListener('click', function () {
+        if (isFloating && isCourseOnlyMode() && typeof JA.setWorkspaceMode === 'function') {
+          JA.setWorkspaceMode('split');
+        }
         isFloating = !isFloating;
         if (!isFloating) isZoomed = false;
         syncPlacement();
