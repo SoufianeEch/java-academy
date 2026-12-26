@@ -115,7 +115,10 @@ async function handleRequestOtp(req, res) {
     const v = consume('auth-otp', getClientIp(req), 6, 15 * 60 * 1000);
     if (!v.ok) {
       res.setHeader('Retry-After', String(v.retryAfterSec));
-      return sendJson(res, 429, { error: 'Trop de demandes de code. Réessayez dans ' + v.retryAfterSec + ' s.' });
+      return sendJson(res, 429, {
+        error: 'Trop de demandes de code. Réessayez dans ' + v.retryAfterSec + ' s.',
+        retryAfterSec: v.retryAfterSec
+      });
     }
   }
 
@@ -152,7 +155,10 @@ async function handleVerifyOtp(req, res) {
     const v = consume('auth-verify', getClientIp(req), 12, 15 * 60 * 1000);
     if (!v.ok) {
       res.setHeader('Retry-After', String(v.retryAfterSec));
-      return sendJson(res, 429, { error: 'Trop de tentatives. Réessayez dans ' + v.retryAfterSec + ' s.' });
+      return sendJson(res, 429, {
+        error: 'Trop de tentatives. Réessayez dans ' + v.retryAfterSec + ' s.',
+        retryAfterSec: v.retryAfterSec
+      });
     }
   }
 

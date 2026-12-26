@@ -168,7 +168,12 @@
       if (ok) return runViaLocal(files, stdin);
       throw new Error('Connexion par email requise pour exécuter le code.');
     }
-    if (!res.ok) throw new Error((data && data.error) || ('réponse HTTP ' + res.status));
+    if (!res.ok) {
+      const err = new Error((data && data.error) || ('réponse HTTP ' + res.status));
+      const retrySec = Number((data && data.retryAfterSec) || res.headers.get('retry-after')) || 0;
+      if (res.status === 429 && retrySec > 0) err.retryAfterSec = retrySec;
+      throw err;
+    }
     if (!data || typeof data !== 'object') throw new Error('réponse invalide du serveur local');
     return {
       provider: 'local',
@@ -384,6 +389,10 @@
     if (JA.switchMobileView) JA.switchMobileView('playground');
     if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) JA.setWorkspaceMode('split');
     if (JA.state.consoleCollapsed && JA.setConsoleCollapsed) JA.setConsoleCollapsed(false);
+    if (JA.runtime.retryCountdownTimer) {
+      clearInterval(JA.runtime.retryCountdownTimer);
+      JA.runtime.retryCountdownTimer = null;
+    }
     setRunning(true);
     JA.renderRunning(providerChain());
     JA.runtime.lastOutputText = '';
@@ -408,6 +417,39 @@
     } else {
       JA.renderFailure(error);
       updateProviderStatus(null, true);
+      const retrySec = (error && error.retryAfterSec) ||
+        (error && Array.isArray(error.attempts) && error.attempts.reduce(function (acc, a) {
+          const m = String(a && a.reason || '').match(/(\d+)\s*s/);
+          return acc || (m ? Number(m[1]) : 0);
+        }, 0)) || 0;
+      const outArea = JA.$('#output-area');
+      if (retrySec > 0 && outArea) {
+        let left = Math.ceil(retrySec);
+        const banner = document.createElement('div');
+        banner.className = 'output-hint';
+        banner.style.marginTop = '8px';
+        banner.style.fontVariantNumeric = 'tabular-nums';
+        const fmt = function (s) {
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m > 0 ? (m + ' min ' + String(r).padStart(2, '0') + ' s') : (r + ' s');
+        };
+        const tick = function () {
+          if (left <= 0) {
+            clearInterval(JA.runtime.retryCountdownTimer);
+            JA.runtime.retryCountdownTimer = null;
+            banner.textContent = 'Vous pouvez réessayer maintenant.';
+            return;
+          }
+          banner.textContent = 'Prochaine tentative disponible dans ' + fmt(left) + '.';
+        };
+        tick();
+        outArea.appendChild(banner);
+        JA.runtime.retryCountdownTimer = setInterval(function () {
+          left--;
+          tick();
+        }, 1000);
+      }
     }
 
     setRunning(false);

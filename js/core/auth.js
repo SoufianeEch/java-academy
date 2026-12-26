@@ -161,10 +161,49 @@
     const backBtn = backdrop.querySelector('#auth-back-btn');
     const statusEl = backdrop.querySelector('#auth-status');
 
+    let statusCountdownTimer = null;
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.ceil(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      if (m > 0) return m + ' min ' + String(r).padStart(2, '0') + ' s';
+      return r + ' s';
+    }
+
+    function clearStatusCountdown() {
+      if (statusCountdownTimer) {
+        clearInterval(statusCountdownTimer);
+        statusCountdownTimer = null;
+      }
+    }
+
     function setStatus(msg, isErr) {
+      clearStatusCountdown();
       statusEl.hidden = !msg;
       statusEl.textContent = msg || '';
       statusEl.className = 'auth-status' + (isErr ? ' is-error' : ' is-success');
+    }
+
+    function setRetryCountdown(prefix, seconds) {
+      clearStatusCountdown();
+      let left = Math.max(1, Math.ceil(Number(seconds) || 0));
+      statusEl.hidden = false;
+      statusEl.className = 'auth-status is-error';
+      function render() {
+        if (left <= 0) {
+          clearStatusCountdown();
+          statusEl.className = 'auth-status is-success';
+          statusEl.textContent = 'Vous pouvez réessayer maintenant.';
+          return;
+        }
+        statusEl.textContent = prefix + ' Réessayez dans ' + formatDuration(left) + '.';
+      }
+      render();
+      statusCountdownTimer = setInterval(function () {
+        left--;
+        render();
+      }, 1000);
     }
 
     function getOtpValue() {
@@ -307,7 +346,12 @@
         body: JSON.stringify({ email: email })
       });
       const data = await res.json().catch(function () { return {}; });
-      if (!res.ok) throw new Error(data.error || ('Erreur (' + res.status + ')'));
+      if (!res.ok) {
+        const err = new Error(data.error || ('Erreur (' + res.status + ')'));
+        const retrySec = Number(data.retryAfterSec || res.headers.get('retry-after')) || 0;
+        if (res.status === 429 && retrySec > 0) err.retryAfterSec = retrySec;
+        throw err;
+      }
       return data;
     }
 
@@ -323,7 +367,8 @@
         setStatus('Nouveau code envoyé.', false);
         startResendCooldown(30);
       } catch (err) {
-        setStatus(err && err.message ? err.message : String(err), true);
+        if (err && err.retryAfterSec) setRetryCountdown('Trop de demandes de code.', err.retryAfterSec);
+        else setStatus(err && err.message ? err.message : String(err), true);
         resendBtn.disabled = false;
         resendBtn.textContent = 'Renvoyer';
       }
@@ -347,7 +392,8 @@
         startResendCooldown(30);
         setStatus('Vérifiez votre boîte mail (et les spams) puis saisissez le code.', false);
       } catch (err) {
-        setStatus(err && err.message ? err.message : String(err), true);
+        if (err && err.retryAfterSec) setRetryCountdown('Trop de demandes de code.', err.retryAfterSec);
+        else setStatus(err && err.message ? err.message : String(err), true);
       } finally {
         sendBtn.disabled = false;
         sendBtn.textContent = 'Recevoir le code';
@@ -374,7 +420,12 @@
           body: JSON.stringify({ email: currentEmail, token: token })
         });
         const data = await res.json().catch(function () { return {}; });
-        if (!res.ok || !data.access_token) throw new Error(data.error || 'Code incorrect ou expiré.');
+        if (!res.ok || !data.access_token) {
+          const err = new Error(data.error || 'Code incorrect ou expiré.');
+          const retrySec = Number(data.retryAfterSec || res.headers.get('retry-after')) || 0;
+          if (res.status === 429 && retrySec > 0) err.retryAfterSec = retrySec;
+          throw err;
+        }
         saveSession({
           access_token: data.access_token,
           refresh_token: data.refresh_token || '',
@@ -386,7 +437,8 @@
         closeModal(true);
       } catch (err) {
         shakeOtp();
-        setStatus(err && err.message ? err.message : String(err), true);
+        if (err && err.retryAfterSec) setRetryCountdown('Trop de tentatives.', err.retryAfterSec);
+        else setStatus(err && err.message ? err.message : String(err), true);
       } finally {
         verifyBtn.disabled = false;
         verifyBtn.textContent = 'Vérifier et exécuter';
