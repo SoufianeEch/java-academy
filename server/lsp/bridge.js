@@ -249,6 +249,15 @@ function claimWarmStandby() {
   return entry;
 }
 
+// Échauffement : jdtls est lent (1 s et plus) sur ses premières complétions.
+// On les exécute sur un fichier caché avant d'annoncer « prêt » à l'éditeur.
+const WARMUP_FILE = 'JaWarmup.java';
+const WARMUP_ID = 'ja-warmup-';
+const WARMUP_TIMEOUT_MS = 12000;
+const WARMUP_TYPED = ['name.', 'S', 'System.out.', 'new ArrayL', 'ma', 'name.'];
+const WARMUP_HEAD = 'import java.util.*;\nclass JaWarmup { void f(String name) {\n';
+const WARMUP_TAIL = '\n} }\n';
+
 function safeRelPath(raw) {
   if (typeof raw !== 'string') return null;
   const clean = raw.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -478,6 +487,53 @@ class LspSession {
     });
   }
 
+  warmUp(initResponse) {
+    const file = writeWorkspaceFile(this.workspaceDir, WARMUP_FILE, WARMUP_HEAD + WARMUP_TAIL);
+    if (!file) return this.finishWarmUp(initResponse);
+    this.warmup = {
+      uri: this.actualRootUri + '/' + WARMUP_FILE,
+      step: 0,
+      response: initResponse,
+      timer: setTimeout(() => this.finishWarmUp(initResponse), WARMUP_TIMEOUT_MS)
+    };
+    this.writeLsp({ jsonrpc: '2.0', method: 'initialized', params: {} });
+    this.writeLsp({
+      jsonrpc: '2.0',
+      method: 'textDocument/didOpen',
+      params: { textDocument: { uri: this.warmup.uri, languageId: 'java', version: 1, text: WARMUP_HEAD + WARMUP_TAIL } }
+    });
+    this.nextWarmUpStep();
+  }
+
+  nextWarmUpStep() {
+    const w = this.warmup;
+    if (w.step === WARMUP_TYPED.length) return this.finishWarmUp(w.response);
+    const typed = WARMUP_TYPED[w.step];
+    this.writeLsp({
+      jsonrpc: '2.0',
+      method: 'textDocument/didChange',
+      params: { textDocument: { uri: w.uri, version: w.step + 2 }, contentChanges: [{ text: WARMUP_HEAD + typed + WARMUP_TAIL }] }
+    });
+    this.writeLsp({
+      jsonrpc: '2.0',
+      id: WARMUP_ID + w.step,
+      method: 'textDocument/completion',
+      params: { textDocument: { uri: w.uri }, position: { line: 2, character: typed.length } }
+    });
+  }
+
+  finishWarmUp(initResponse) {
+    if (this.warmup) {
+      clearTimeout(this.warmup.timer);
+      this.writeLsp({ jsonrpc: '2.0', method: 'textDocument/didClose', params: { textDocument: { uri: this.warmup.uri } } });
+      this.warmup = null;
+    }
+    if (this.closed || !this.workspaceDir) return;
+    try { fs.rmSync(path.join(this.workspaceDir, WARMUP_FILE), { force: true }); } catch (_e) { /* ignore */ }
+    this.ready = true;
+    if (this.ws) this.ws.sendText(JSON.stringify(mapOutgoing(initResponse, this.actualRootUri)));
+  }
+
   sendServerError(message) {
     this.sendNotification('javaAcademy/error', { message: message });
   }
@@ -559,6 +615,9 @@ class LspSession {
         }
       }
     }
+
+    // Déjà envoyé à jdtls par l'échauffement.
+    if (msg.method === 'initialized') return;
 
     this.writeLsp(this.mapClientMessage(msg));
   }
@@ -650,7 +709,21 @@ class LspSession {
       this.buffer = this.buffer.subarray(bodyStart + length);
       let msg;
       try { msg = JSON.parse(body); } catch (_e) { continue; }
-      if (msg.id != null && this.initRequestId != null && msg.id === this.initRequestId && !msg.error) this.ready = true;
+      if (msg.id != null && this.initRequestId != null && msg.id === this.initRequestId && !msg.method) {
+        this.initRequestId = null;
+        if (!msg.error) {
+          this.warmUp(msg);
+          continue;
+        }
+      }
+      if (typeof msg.id === 'string' && msg.id.startsWith(WARMUP_ID)) {
+        if (this.warmup && msg.id === WARMUP_ID + this.warmup.step) {
+          this.warmup.step++;
+          this.nextWarmUpStep();
+        }
+        continue;
+      }
+      if (msg.params && typeof msg.params.uri === 'string' && msg.params.uri.endsWith('/' + WARMUP_FILE)) continue;
       if (msg.method === 'window/logMessage' && process.env.LSP_DEBUG) {
         console.error('[jdtls]', msg.params && msg.params.message);
       }
@@ -662,6 +735,7 @@ class LspSession {
   destroy() {
     if (this.closed) return;
     this.closed = true;
+    if (this.warmup) clearTimeout(this.warmup.timer);
     sessions.delete(this);
     draining.add(this);
     setTimeout(() => { draining.delete(this); }, 1800).unref();
