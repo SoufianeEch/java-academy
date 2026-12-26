@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  var FALLBACK = [{ id: 'java-academy', title: 'Java Academy', subtitle: 'Cours interactif de Java', meta: '', entry: 'java.html', status: 'active' }];
+  var FALLBACK = [{ id: 'java-academy', title: 'Java Avancé', subtitle: 'POO, API Java, JDBC, Swing & JavaFX', meta: '', entry: 'java.html', status: 'active' }];
   var PALETTE_THEME = { daylight: 'light', cahier: 'light', sage: 'light', mist: 'light', blush: 'light', chalk: 'light', honey: 'light', lilac: 'light', coral: 'light', orchid: 'light', latte: 'light', mint: 'light', cyberlight: 'light', sunset: 'light' };
 
   var MONO_STACKS = {
@@ -92,7 +92,7 @@
     var vh = window.innerHeight;
     var rect = rowEl ? rowEl.getBoundingClientRect() : { top: vh * 0.2, left: 0, right: vw, bottom: vh * 0.4, width: vw, height: vh * 0.2 };
     var nameEl = rowEl ? rowEl.querySelector('.lp-name') : null;
-    var name = titleText || (nameEl ? nameEl.textContent : 'Java Academy');
+    var name = titleText || (nameEl ? nameEl.textContent : 'Java Avancé');
     var srcMark = document.getElementById('lp-mark');
     var srcMarkRect = srcMark ? srcMark.getBoundingClientRect() : null;
 
