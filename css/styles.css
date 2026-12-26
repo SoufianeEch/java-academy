@@ -6948,19 +6948,19 @@ html.from-landing.from-landing-done .landing-splash {
 
 .ai-menu-popover {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 5px);
   right: 0;
-  min-width: 196px;
+  min-width: 0;
   width: max-content;
-  max-width: min(240px, calc(100vw - 24px));
-  padding: 5px;
+  max-width: min(220px, calc(100vw - 24px));
+  padding: 3px;
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   z-index: 90;
 }
 
@@ -6970,21 +6970,21 @@ html.from-landing.from-landing-done .landing-splash {
 
 .ai-menu-item {
   width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
+  min-height: 28px;
+  padding: 4px 8px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
   white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   cursor: pointer;
   transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
