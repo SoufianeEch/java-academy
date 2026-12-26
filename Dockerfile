@@ -21,9 +21,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tar \
   && rm -rf /var/lib/apt/lists/*
 
-# Installer Eclipse JDT Language Server (jdtls — requiert JDK 21)
+# Installer Eclipse JDT Language Server (jdtls)
+# Version figée : 1.61.0 est la dernière release testée qui démarre sur JDK 21
+# (1.62+ et les snapshots exigent un JDK plus récent).
 RUN mkdir -p /opt/jdtls && \
-    curl -fsSL "https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz" \
+    curl -fsSL "https://download.eclipse.org/jdtls/milestones/1.61.0/jdt-language-server-1.61.0-202609031315.tar.gz" \
     | tar -xz -C /opt/jdtls && \
     chmod +x /opt/jdtls/bin/jdtls
 

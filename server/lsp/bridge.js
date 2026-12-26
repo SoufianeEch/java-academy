@@ -272,7 +272,7 @@ class LspSession {
           '--add-opens', 'java.base/java.util=ALL-UNNAMED',
           '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
           '-jar', path.join(pluginsDir, jar),
-          '-configuration', srcConfigDir,
+          '-configuration', sessionConfigDir,
           '-data', this.dataDir
         ]
       };
