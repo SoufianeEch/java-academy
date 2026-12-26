@@ -143,7 +143,11 @@
     if (JA.auth) {
       if (JA.env && JA.env.state && JA.env.state.authRequired && !JA.auth.isSignedIn()) {
         const ok = await JA.auth.ensureSignedIn();
-        if (!ok) throw new Error('Connexion par email annulée.');
+        if (!ok) {
+          const cancelErr = new Error('Connexion par email annulée.');
+          cancelErr.stopFallback = true;
+          throw cancelErr;
+        }
       }
       authToken = await JA.auth.refreshIfNeeded();
     }
@@ -166,12 +170,17 @@
     if (res.status === 401 && data && data.authRequired && JA.auth) {
       const ok = await JA.auth.openLoginModal();
       if (ok) return runViaLocal(files, stdin);
-      throw new Error('Connexion par email requise pour exécuter le code.');
+      const authErr = new Error('Connexion par email requise pour exécuter le code.');
+      authErr.stopFallback = true;
+      throw authErr;
     }
     if (!res.ok) {
       const err = new Error((data && data.error) || ('réponse HTTP ' + res.status));
       const retrySec = Number((data && data.retryAfterSec) || res.headers.get('retry-after')) || 0;
-      if (res.status === 429 && retrySec > 0) err.retryAfterSec = retrySec;
+      if (res.status === 429 && retrySec > 0) {
+        err.retryAfterSec = retrySec;
+        err.stopFallback = true;
+      }
       throw err;
     }
     if (!data || typeof data !== 'object') throw new Error('réponse invalide du serveur local');
@@ -333,6 +342,7 @@
         if (p === 'judge0') return await runViaJudge0(mergedSource, stdin);
         if (p === 'piston') return await runViaPiston(mergedSource, stdin);
       } catch (err) {
+        if (err && err.stopFallback) throw err;
         attempts.push({ provider: p, message: err && err.message ? err.message : String(err) });
       }
     }

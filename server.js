@@ -96,6 +96,7 @@ const server = http.createServer(function (req, res) {
   if (pathname === '/api/health') {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     const javaInfo = getJavaInfo();
+    if (!javaInfo.ok) detectJava();
     return sendJson(res, 200, {
       ok: true,
       local: javaInfo.ok,

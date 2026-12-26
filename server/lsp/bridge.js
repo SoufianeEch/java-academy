@@ -706,8 +706,8 @@ class LspSession {
 }
 
 function attachLspBridge(server) {
-  // Pré-chauffer une instance jdtls unique en arrière-plan au démarrage du serveur
-  scheduleWarmStandby(500);
+  // Pré-chauffer une instance jdtls unique après detectJava() pour éviter toute contention CPU au boot
+  scheduleWarmStandby(3000);
 
   server.on('upgrade', async function (req, socket, head) {
     let pathname = '';
