@@ -22,11 +22,7 @@
       font-family: 'NewBlack Typeface', sans-serif;
     }
       </style>
-
-  <!-- Flat solid background -->
   <rect x="0" y="0" width="1200" height="630" fill="#FAFAFA"/>
-
-  <!-- Left Column: Header (48px safe margin) -->
 
   <g transform="translate(48.00, 48.00) scale(0.108333)">
     <circle cx="240" cy="240" r="228" fill="#111318" stroke="#111318" stroke-width="16"/>
@@ -39,18 +35,12 @@
       stroke-linejoin="round"
     />
   </g>
-  <text x="116" y="72" font-size="26" font-weight="600" fill="#111318" letter-spacing="-0.3">Java Academy</text>
-  <text x="116" y="94" font-size="14" font-weight="400" fill="#6B7280">Cours interactif &amp; Studio Java</text>
-
-  <!-- Left Column: Headline (NewBlack-Bold, line-height 1.1) -->
-  <text x="48" y="236" font-size="58" font-weight="700" fill="#111318" letter-spacing="-1.1">Apprenez Java.</text>
+  <text x="116" y="72" font-size="26" font-weight="600" fill="#111318" letter-spacing="-0.3">Learn Academy</text>
+  <text x="116" y="94" font-size="14" font-weight="400" fill="#6B7280">Cours interactifs, Studio IDE &amp; Labs</text>
+  <text x="48" y="236" font-size="58" font-weight="700" fill="#111318" letter-spacing="-1.1">Cours interactifs.</text>
   <text x="48" y="299.8" font-size="58" font-weight="700" fill="#111318" letter-spacing="-1.1">Codez en direct.</text>
-
-  <!-- Left Column: Feature Bar -->
-  <rect x="48" y="368" width="396" height="42" rx="4" ry="4" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
-  <text x="246.00" y="394.00" text-anchor="middle" font-size="14.5" font-weight="400" fill="#111318">10 Modules · 73 Sujets · IDE, LSP, SQL/JDBC &amp; Schémas</text>
-
-  <!-- Right Column: 4 Isometric Tiles -->
+  <rect x="48" y="368" width="410" height="42" rx="4" ry="4" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+  <text x="253.00" y="394.00" text-anchor="middle" font-size="14.5" font-weight="400" fill="#111318">Java · SQL &amp; BDD · Studio IDE/LSP · Schémas &amp; Tuteur IA</text>
   <g transform="translate(892.00, 282.00) scale(0.7200)">
     <!-- Wireframe isometric base & connectors -->
     <path d="M -4.11 -177.38 Q 0.00 -179.76 4.11 -177.38 L 138.59 -99.75 Q 144.00 -96.62 138.59 -93.49 L 4.11 -15.86 Q 0.00 -13.48 -4.11 -15.86 L -138.59 -93.49 Q -144.00 -96.62 -138.59 -99.75 Z" fill="none" stroke="#9CA3AF" stroke-width="1"/>
@@ -108,9 +98,7 @@
     </g>
     <text x="0.00" y="143.62" text-anchor="middle" font-size="16.5" font-weight="400" fill="#111318">Tuteur IA</text>
   </g>
-
-  <!-- Footer (48px safe margins) -->
   <line x1="48" y1="540" x2="1152" y2="540" stroke="#E5E7EB" stroke-width="1"/>
   <text x="48" y="576" font-size="14" font-weight="400" fill="#111318" text-anchor="start">FST Tétouan · Licence IIDL</text>
-  <text x="1152" y="576" font-size="14" font-weight="400" fill="#111318" text-anchor="end">soufianeech.github.io/java-academy</text>
+  <text x="1152" y="576" font-size="14" font-weight="400" fill="#111318" text-anchor="end">soufianeech.github.io/learn-academy</text>
 </svg>

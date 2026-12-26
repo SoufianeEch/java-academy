@@ -195,7 +195,7 @@ detectJava().then(function () {
     if (err && err.code === 'EADDRINUSE') {
       console.error('');
       console.error('  ⚠  Le port ' + PORT + ' est déjà utilisé sur ' + HOST + '.');
-      console.error('     Java Academy est peut-être déjà lancé : ouvrez http://' + DISPLAY_HOST + ':' + PORT);
+      console.error('     Learn Academy est peut-être déjà lancé : ouvrez http://' + DISPLAY_HOST + ':' + PORT);
       console.error('     Pour lancer une seconde instance : PORT=3001 node server.js');
       console.error('');
       process.exit(1);
@@ -213,7 +213,7 @@ detectJava().then(function () {
 
   server.listen(PORT, HOST, function () {
     console.log('');
-    console.log('  ☕  Java Academy est lancé !');
+    console.log('  🎓  Learn Academy est lancé !');
     console.log('      URL    : http://' + DISPLAY_HOST + ':' + PORT);
     if (HOST === '0.0.0.0' || HOST === '::') {
       const lan = [];

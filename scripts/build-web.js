@@ -18,7 +18,9 @@ const PUBLIC_FILES = [
   'java.html',
   'base-de-donnees.html',
   'reviews.html',
-  'projects.json'
+  'projects.json',
+  'manifest.webmanifest',
+  'favicon.ico'
 ];
 
 const PUBLIC_DIRS = [

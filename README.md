@@ -1,10 +1,12 @@
 <div align="center">
 
-# ☕ Java Academy
+![Learn Academy](assets/og-github.png)
 
-**Plateforme interactive d'apprentissage et de préparation aux examens universitaires de Java**
+# Learn Academy
 
-10 modules · 73 sujets détaillés · 73 exemples exécutables · Studio Java multi-fichiers · LSP · Tuteur IA (Groq) · App Desktop Tauri
+**Plateforme interactive de cours universitaires, Studio IDE & Labs — FST Tétouan · Licence IIDL**
+
+Java Academy (IDE & LSP) · Bases de Données Avancées (Lab SQL) · Schémas SVG interactifs · Tuteur IA · App Desktop Tauri
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Java](https://img.shields.io/badge/JDK-17%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net/)
