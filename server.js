@@ -19,6 +19,29 @@ const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tu
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
+const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
+
+const RUN_LIMIT = Math.max(1, Number(process.env.RUN_RATE_LIMIT) || 20);
+const RUN_WINDOW_MS = Math.max(10000, Number(process.env.RUN_RATE_WINDOW_MS) || 10 * 60 * 1000);
+const AI_LIMIT = Math.max(1, Number(process.env.AI_RATE_LIMIT) || 30);
+const AI_WINDOW_MS = Math.max(10000, Number(process.env.AI_RATE_WINDOW_MS) || 10 * 60 * 1000);
+
+function enforceRateLimit(req, res, bucket, limit, windowMs, label) {
+  if (!isRateLimitEnforced(req)) return true;
+  const ip = getClientIp(req);
+  const verdict = consume(bucket, ip, limit, windowMs);
+  res.setHeader('X-RateLimit-Limit', String(limit));
+  res.setHeader('X-RateLimit-Remaining', String(verdict.remaining));
+  if (!verdict.ok) {
+    res.setHeader('Retry-After', String(verdict.retryAfterSec));
+    sendJson(res, 429, {
+      error: 'Trop de requêtes (' + label + '). Réessayez dans ' + verdict.retryAfterSec + ' s.',
+      retryAfterSec: verdict.retryAfterSec
+    });
+    return false;
+  }
+  return true;
+}
 
 const PORT = Number(process.env.PORT) || 3333;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -82,16 +105,19 @@ const server = http.createServer(function (req, res) {
 
   if (pathname === '/api/run') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!enforceRateLimit(req, res, 'run', RUN_LIMIT, RUN_WINDOW_MS, 'exécutions Java')) return;
     return dispatchAsync(handleRun, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/groq-models') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
     return dispatchAsync(handleGroqModels, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/ask') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
     return dispatchAsync(handleAskAI, req, res, 'Erreur interne : ');
   }
 

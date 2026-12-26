@@ -14,10 +14,15 @@ const os = require('os');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { acceptUpgrade } = require('./ws');
+const { getClientIp } = require('../rate-limit');
 
 const LSP_PATH = '/lsp/java';
 const VIRTUAL_ROOT = 'file:///workspace';
 const MAX_CLIENT_MESSAGE = 8 * 1024 * 1024;
+const MAX_LSP_SESSIONS = Math.max(1, Number(process.env.LSP_MAX_SESSIONS) || 4);
+const MAX_LSP_PER_IP = Math.max(1, Number(process.env.LSP_MAX_PER_IP) || 1);
+const LSP_IDLE_TIMEOUT_MS = Math.max(30000, Number(process.env.LSP_IDLE_TIMEOUT_MS) || 5 * 60 * 1000);
+const LSP_JVM_XMX = process.env.LSP_JVM_XMX || '384m';
 const sessions = new Set();
 const draining = new Set();
 let cachedBinary;
@@ -63,6 +68,9 @@ function lspStatus() {
     available: !!cachedBinary,
     binary: cachedBinary || null,
     endpoint: LSP_PATH,
+    activeSessions: sessions.size,
+    maxSessions: MAX_LSP_SESSIONS,
+    idleTimeoutMs: LSP_IDLE_TIMEOUT_MS,
     hint: cachedBinary ? null : 'Installez jdtls (Eclipse JDT Language Server) ou définissez JDTLS_BIN.'
   };
 }
@@ -158,6 +166,7 @@ function relPathFromActualUri(uri, workspaceDir) {
 
 class LspSession {
   constructor(socket, req, head) {
+    this.clientIp = getClientIp(req);
     this.bin = resolveJdtls();
     this.rootDir = null;
     this.workspaceDir = null;
@@ -171,6 +180,9 @@ class LspSession {
     this.ready = false;
     this.initRequestId = null;
     this.killTimer = null;
+    this.idleTimer = null;
+    this.createdAt = Date.now();
+    this.lastActivityAt = Date.now();
 
     if (!this.bin) {
       this.ws = acceptUpgrade(req, socket, head, {
@@ -205,20 +217,36 @@ class LspSession {
     }
 
     this.ws = acceptUpgrade(req, socket, head, {
-      onmessage: (text) => this.onClientMessage(text),
+      onmessage: (text) => {
+        this.touchIdle();
+        this.onClientMessage(text);
+      },
       onclose: () => this.destroy()
     });
     if (!this.ws) {
       this.cleanupFiles();
       return;
     }
+    this.touchIdle();
+  }
+
+  touchIdle() {
+    this.lastActivityAt = Date.now();
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    if (this.closed) return;
+    this.idleTimer = setTimeout(() => {
+      if (this.closed) return;
+      this.sendServerError('Session LSP mise en veille après inactivité.');
+      this.closeSocket(1000, 'idle timeout');
+    }, LSP_IDLE_TIMEOUT_MS);
+    if (this.idleTimer.unref) this.idleTimer.unref();
   }
 
   spawnLsp() {
     if (this.proc || this.closed) return;
     let proc;
     try {
-      proc = spawn(this.bin, ['-data', this.dataDir], {
+      proc = spawn(this.bin, ['--jvm-arg=-Xmx' + LSP_JVM_XMX, '-data', this.dataDir], {
         cwd: this.workspaceDir,
         stdio: ['pipe', 'pipe', 'pipe'],
         env: process.env
@@ -453,6 +481,10 @@ class LspSession {
   }
 
   cleanupFiles() {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
     const dir = this.rootDir;
     if (!dir) return;
     this.rootDir = null;
@@ -475,6 +507,27 @@ function attachLspBridge(server) {
       socket.destroy();
       return;
     }
+
+    const ip = getClientIp(req);
+    // Si la même IP ouvre un nouvel onglet, fermer sa plus ancienne session LSP
+    const sameIp = Array.from(sessions).filter(function (s) { return s.clientIp === ip; });
+    if (sameIp.length >= MAX_LSP_PER_IP) {
+      sameIp.sort(function (a, b) { return a.lastActivityAt - b.lastActivityAt; });
+      while (sameIp.length >= MAX_LSP_PER_IP) {
+        const old = sameIp.shift();
+        try { old.closeSocket(1000, 'replaced by newer tab'); } catch (_e) { /* ignore */ }
+      }
+    }
+
+    // Plafond global de sessions jdtls pour protéger la RAM du serveur
+    if (sessions.size >= MAX_LSP_SESSIONS) {
+      try {
+        socket.write('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\nConnection: close\r\n\r\n');
+      } catch (_e) { /* ignore */ }
+      socket.destroy();
+      return;
+    }
+
     const session = new LspSession(socket, req, head);
     sessions.add(session);
   });
