@@ -604,6 +604,28 @@
       return this.diagnostics.get(filePath) || [];
     }
 
+    async retry() {
+      this.disconnect();
+      this.fatal = false;
+      this.closedManually = false;
+      this.reconnectAttempts = 0;
+      if (JA.env && typeof JA.env.probe === 'function') {
+        const info = await JA.env.probe(true);
+        if (!info || !info.lspAvailable) {
+          this.setStatus('error', 'Serveur LSP indisponible.');
+          return;
+        }
+        if (info.authRequired && JA.auth) {
+          const ok = await JA.auth.ensureSignedIn();
+          if (!ok) {
+            this.setStatus('idle', 'Connectez-vous par email pour activer LSP Java.');
+            return;
+          }
+        }
+      }
+      this.connect();
+    }
+
     disconnect() {
       this.closedManually = true;
       clearTimeout(this.reconnectTimer);
@@ -622,6 +644,13 @@
 
   JA.initLsp = function () {
     if (!JA.LSP) return;
+    const retryBtn = document.getElementById('btn-lsp-retry');
+    if (retryBtn && !retryBtn.dataset.bound) {
+      retryBtn.dataset.bound = '1';
+      retryBtn.addEventListener('click', function () {
+        JA.LSP.retry();
+      });
+    }
     function hideLspBadge() {
       const el = document.getElementById('lsp-status');
       if (el) el.hidden = true;

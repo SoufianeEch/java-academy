@@ -36,6 +36,44 @@
       else localStorage.removeItem(STORAGE_KEY);
     } catch (_e) { /* ignore */ }
     syncAccountUI();
+    try {
+      window.dispatchEvent(new CustomEvent('academy:auth-change', { detail: { user: getUser() } }));
+    } catch (_e) { /* ignore */ }
+  }
+
+  function currentEmailScope() {
+    const u = getUser();
+    return u && u.email ? String(u.email).trim().toLowerCase() : '';
+  }
+
+  function scopedKey(baseKey) {
+    const email = currentEmailScope();
+    return email ? (baseKey + ':' + email) : baseKey;
+  }
+
+  function readScoped(storage, baseKey) {
+    try {
+      const k = scopedKey(baseKey);
+      const val = storage.getItem(k);
+      if (val != null) return val;
+      // Fallback doux sur la clé invité lors de la toute première connexion
+      if (k !== baseKey) return storage.getItem(baseKey);
+      return null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function writeScoped(storage, baseKey, value) {
+    try {
+      storage.setItem(scopedKey(baseKey), value);
+    } catch (_e) { /* ignore */ }
+  }
+
+  function removeScoped(storage, baseKey) {
+    try {
+      storage.removeItem(scopedKey(baseKey));
+    } catch (_e) { /* ignore */ }
   }
 
   function getAccessToken() {
@@ -500,6 +538,10 @@
     isSignedIn: isSignedIn,
     ensureSignedIn: ensureSignedIn,
     openLoginModal: openLoginModal,
-    signOut: signOut
+    signOut: signOut,
+    scopedKey: scopedKey,
+    readScoped: readScoped,
+    writeScoped: writeScoped,
+    removeScoped: removeScoped
   };
 })(window.JA = window.JA || {});
