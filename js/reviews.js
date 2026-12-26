@@ -380,6 +380,11 @@
       try {
         const result = await sendPayload(payload);
         saveLocalReview(Object.assign({}, payload, { transport: result.transport }));
+        try {
+          const nudge = JSON.parse(localStorage.getItem('academy:review-nudge:v1') || '{}') || {};
+          nudge.submittedAt = Date.now();
+          localStorage.setItem('academy:review-nudge:v1', JSON.stringify(nudge));
+        } catch (_e) { /* ignore */ }
         form.reset();
         selectedRating = 0;
         renderStars(0);

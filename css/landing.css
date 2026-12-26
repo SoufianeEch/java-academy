@@ -221,6 +221,18 @@ html.landing body {
   text-underline-offset: 3px;
 }
 
+.lp-foot a:hover,
+.lp-foot a:focus-visible {
+  color: var(--accent);
+}
+
+.lp-foot-links {
+  display: inline-flex;
+  align-items: baseline;
+  gap: clamp(14px, 2.2vw, 28px);
+  flex-shrink: 0;
+}
+
 .lp-foot span,
 .lp-foot a {
   white-space: nowrap;

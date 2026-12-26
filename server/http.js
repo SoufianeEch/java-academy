@@ -87,7 +87,7 @@ function createStaticHandler(rootDir) {
       return;
     }
 
-    if (pathname === '/') pathname = '/landing.html';
+    if (pathname === '/') pathname = '/index.html';
     const target = path.normalize(path.join(ROOT, pathname));
 
     // Empêche toute sortie du dossier de l'application
