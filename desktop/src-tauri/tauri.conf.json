@@ -13,6 +13,7 @@
       {
         "title": "Learn Academy",
         "url": "landing.html",
+        "theme": "Light",
         "width": 1360,
         "height": 860,
         "minWidth": 380,

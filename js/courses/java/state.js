@@ -302,7 +302,7 @@ Programmation Orientee Objet
       st.theme = JA.PALETTES[pal].theme;
     } else {
       st.theme = s.theme === 'light' ? 'light' : 'dark';
-      st.palette = st.theme === 'light' ? 'daylight' : 'obsidian';
+      st.palette = st.theme === 'dark' ? 'obsidian' : 'daylight';
     }
 
     st.settings = Object.assign({}, JA.DEFAULT_SETTINGS, (s.settings && typeof s.settings === 'object') ? s.settings : {});
