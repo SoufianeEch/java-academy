@@ -29,9 +29,10 @@
   const charCountEl = document.getElementById('rv-char-count');
   const statusEl = document.getElementById('rv-status');
   const submitBtn = document.getElementById('rv-submit');
-  const backendPill = document.getElementById('rv-backend-pill');
-  const backendLabel = document.getElementById('rv-backend-label');
-  const historySection = document.getElementById('rv-history-section');
+  const historyTrigger = document.getElementById('rv-history-trigger');
+  const historyCount = document.getElementById('rv-history-count');
+  const historyModal = document.getElementById('rv-history-modal');
+  const historyClose = document.getElementById('rv-history-close');
   const historyList = document.getElementById('rv-history-list');
   const btnExportJson = document.getElementById('rv-export-json');
   const btnExportCsv = document.getElementById('rv-export-csv');
@@ -201,13 +202,11 @@
   }
 
   function renderHistory() {
-    if (!historySection || !historyList) return;
+    if (!historyList) return;
     const list = loadLocalReviews();
-    if (!list.length) {
-      historySection.hidden = true;
-      return;
-    }
-    historySection.hidden = false;
+    if (historyCount) historyCount.textContent = String(list.length);
+    if (historyTrigger) historyTrigger.hidden = list.length === 0;
+    if (!list.length) return;
     historyList.innerHTML = '';
     list.forEach(function (item) {
       const li = document.createElement('li');
@@ -285,6 +284,26 @@
     });
   }
 
+  if (historyTrigger && historyModal) {
+    historyTrigger.addEventListener('click', function () {
+      renderHistory();
+      historyModal.hidden = false;
+    });
+  }
+  if (historyClose && historyModal) {
+    historyClose.addEventListener('click', function () {
+      historyModal.hidden = true;
+    });
+  }
+  if (historyModal) {
+    historyModal.addEventListener('click', function (e) {
+      if (e.target === historyModal) historyModal.hidden = true;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !historyModal.hidden) historyModal.hidden = true;
+    });
+  }
+
   /* ----------------------- Détection du backend --------------------------- */
   function detectBackend() {
     const cfg = (window.JA && window.JA.env && window.JA.env.config) || {};
@@ -293,29 +312,17 @@
     probe.then(function (info) {
       if (info && info.reviewsApi) {
         activeTransport = 'api';
-        if (backendPill) backendPill.classList.add('is-online');
-        if (backendLabel) {
-          backendLabel.textContent = info.mode === 'local'
-            ? 'Stockage local actif (/api/reviews)'
-            : 'Service d’avis connecté (Cloudflare D1)';
-        }
         return;
       }
       if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
         activeTransport = 'supabase';
-        if (backendPill) backendPill.classList.add('is-online');
-        if (backendLabel) backendLabel.textContent = 'Service d’avis connecté (Supabase)';
         return;
       }
       if (cfg.formspreeEndpoint) {
         activeTransport = 'formspree';
-        if (backendPill) backendPill.classList.add('is-online');
-        if (backendLabel) backendLabel.textContent = 'Service d’avis connecté (Formspree)';
         return;
       }
       activeTransport = 'local-archive';
-      if (backendPill) backendPill.classList.add('is-local');
-      if (backendLabel) backendLabel.textContent = 'Mode hors ligne — enregistrement local exportable';
     });
   }
 
