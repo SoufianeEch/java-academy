@@ -400,27 +400,39 @@ html.reviews-doc body.reviews-page {
   overflow: hidden;
 }
 
-/* Message de confirmation/erreur compact */
+/* Toast micro-interaction (ne décale jamais la mise en page) */
 .rv-status {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-xs);
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 80;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  font-size: 12.5px;
-  line-height: 1.4;
-  flex-shrink: 0;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
+  pointer-events: none;
+}
+
+.rv-status.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
 }
 
 .rv-status.is-success {
   border-color: var(--green);
-  background: var(--green-soft);
-  color: var(--text);
 }
 
 .rv-status.is-error {
   border-color: var(--red);
-  background: var(--red-soft);
-  color: var(--text);
 }
 
 /* Rail vertical droit + sceau monogramme L */

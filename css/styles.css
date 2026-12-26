@@ -7816,6 +7816,42 @@ html.from-landing.from-landing-done .landing-splash {
   -webkit-text-security: disc;
 }
 
+.lsp-retry-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-left: 3px;
+  border-radius: var(--radius-xs);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.lsp-retry-btn:hover,
+.lsp-retry-btn:focus-visible {
+  opacity: 1;
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.lsp-retry-btn:active svg {
+  transform: rotate(180deg);
+}
+
+.lsp-status[data-state="connecting"] .lsp-retry-btn svg {
+  animation: lsp-spin 900ms linear infinite;
+}
+
+@keyframes lsp-spin {
+  to { transform: rotate(360deg); }
+}
+
 .diagram-export-opt:hover {
   background: var(--accent-soft);
   color: var(--accent);
