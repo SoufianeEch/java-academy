@@ -7,10 +7,12 @@
   'use strict';
 
   const STORAGE_KEY = 'academy:auth:v1';
+  const OTP_LEN = 6;
   let session = loadSession();
   let modalEl = null;
   let pendingResolver = null;
   let currentEmail = '';
+  let resendTimer = null;
 
   function apiUrl(p) {
     return JA.env && typeof JA.env.apiUrl === 'function' ? JA.env.apiUrl(p) : p;
@@ -92,6 +94,19 @@
     }
   }
 
+  function buildOtpSlotsHtml() {
+    let html = '<div class="auth-otp-grid" id="auth-otp-grid" role="group" aria-label="Code de vérification à 6 chiffres">';
+    for (let i = 0; i < OTP_LEN; i++) {
+      html +=
+        '<input class="auth-otp-cell" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" ' +
+        'data-otp-index="' + i + '" aria-label="Chiffre ' + (i + 1) + ' sur ' + OTP_LEN + '" ' +
+        (i === 0 ? 'autocomplete="one-time-code" ' : 'autocomplete="off" ') +
+        'spellcheck="false" data-lpignore="true" data-1p-ignore="true">';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function ensureModal() {
     if (modalEl) return modalEl;
     const backdrop = document.createElement('div');
@@ -110,7 +125,7 @@
             '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
           '</button>' +
         '</div>' +
-        '<p class="auth-modal-lead">La lecture du cours est libre. Vérifiez votre email une fois (code à 6 chiffres, sans mot de passe) pour exécuter du code Java.</p>' +
+        '<p class="auth-modal-lead">La lecture du cours est libre. Vérifiez votre email une fois pour exécuter du code Java.</p>' +
         '<form id="auth-step-email" class="auth-form">' +
           '<label class="auth-label" for="auth-email-input">Adresse email</label>' +
           '<input id="auth-email-input" class="auth-input" type="email" required autocomplete="email" placeholder="vous@exemple.com">' +
@@ -119,11 +134,11 @@
           '</div>' +
         '</form>' +
         '<form id="auth-step-code" class="auth-form" hidden>' +
-          '<p class="auth-sent-note">Code envoyé à <strong id="auth-sent-email"></strong></p>' +
-          '<label class="auth-label" for="auth-code-input">Code à 6 chiffres</label>' +
-          '<input id="auth-code-input" class="auth-input auth-code-input" type="text" inputmode="numeric" maxlength="8" required autocomplete="one-time-code" placeholder="123456">' +
-          '<div class="auth-actions">' +
+          '<p class="auth-sent-note">Entrez le code à 6 chiffres envoyé à <strong id="auth-sent-email"></strong></p>' +
+          buildOtpSlotsHtml() +
+          '<div class="auth-actions auth-actions-code">' +
             '<button id="auth-verify-btn" class="auth-primary-btn" type="submit">Vérifier et exécuter</button>' +
+            '<button id="auth-resend-btn" class="auth-ghost-btn" type="button">Renvoyer</button>' +
             '<button id="auth-back-btn" class="auth-ghost-btn" type="button">Changer d’email</button>' +
           '</div>' +
         '</form>' +
@@ -137,10 +152,12 @@
     const stepEmail = backdrop.querySelector('#auth-step-email');
     const stepCode = backdrop.querySelector('#auth-step-code');
     const emailInput = backdrop.querySelector('#auth-email-input');
-    const codeInput = backdrop.querySelector('#auth-code-input');
+    const otpGrid = backdrop.querySelector('#auth-otp-grid');
+    const otpCells = Array.from(backdrop.querySelectorAll('.auth-otp-cell'));
     const sentEmailEl = backdrop.querySelector('#auth-sent-email');
     const sendBtn = backdrop.querySelector('#auth-send-btn');
     const verifyBtn = backdrop.querySelector('#auth-verify-btn');
+    const resendBtn = backdrop.querySelector('#auth-resend-btn');
     const backBtn = backdrop.querySelector('#auth-back-btn');
     const statusEl = backdrop.querySelector('#auth-status');
 
@@ -150,9 +167,116 @@
       statusEl.className = 'auth-status' + (isErr ? ' is-error' : ' is-success');
     }
 
+    function getOtpValue() {
+      return otpCells.map(function (c) { return c.value.replace(/\D/g, ''); }).join('');
+    }
+
+    function syncFilledClasses() {
+      otpCells.forEach(function (c) {
+        c.classList.toggle('is-filled', c.value.length === 1);
+      });
+    }
+
+    function clearOtp() {
+      otpCells.forEach(function (c) { c.value = ''; c.classList.remove('is-filled', 'is-error'); });
+    }
+
+    function shakeOtp() {
+      otpGrid.classList.remove('is-shaking');
+      void otpGrid.offsetWidth;
+      otpGrid.classList.add('is-shaking');
+      otpCells.forEach(function (c) { c.classList.add('is-error'); });
+    }
+
+    function fillFromString(startIdx, raw) {
+      const digits = String(raw || '').replace(/\D/g, '').slice(0, OTP_LEN);
+      if (!digits) return;
+      for (let i = 0; i < digits.length && (startIdx + i) < OTP_LEN; i++) {
+        otpCells[startIdx + i].value = digits[i];
+        otpCells[startIdx + i].classList.remove('is-error');
+      }
+      syncFilledClasses();
+      const nextFocus = Math.min(OTP_LEN - 1, startIdx + digits.length);
+      otpCells[nextFocus].focus();
+      otpCells[nextFocus].select();
+      if (getOtpValue().length === OTP_LEN) {
+        stepCode.requestSubmit();
+      }
+    }
+
+    otpCells.forEach(function (cell, idx) {
+      cell.addEventListener('input', function () {
+        const cleaned = cell.value.replace(/\D/g, '');
+        if (cleaned.length > 1) {
+          fillFromString(idx, cleaned);
+          return;
+        }
+        cell.value = cleaned;
+        cell.classList.remove('is-error');
+        syncFilledClasses();
+        if (cleaned && idx < OTP_LEN - 1) {
+          otpCells[idx + 1].focus();
+          otpCells[idx + 1].select();
+        }
+        if (getOtpValue().length === OTP_LEN) {
+          stepCode.requestSubmit();
+        }
+      });
+
+      cell.addEventListener('keydown', function (e) {
+        if (e.key === 'Backspace') {
+          if (cell.value) {
+            cell.value = '';
+            syncFilledClasses();
+          } else if (idx > 0) {
+            e.preventDefault();
+            otpCells[idx - 1].value = '';
+            syncFilledClasses();
+            otpCells[idx - 1].focus();
+          }
+        } else if (e.key === 'ArrowLeft' && idx > 0) {
+          e.preventDefault();
+          otpCells[idx - 1].focus();
+          otpCells[idx - 1].select();
+        } else if (e.key === 'ArrowRight' && idx < OTP_LEN - 1) {
+          e.preventDefault();
+          otpCells[idx + 1].focus();
+          otpCells[idx + 1].select();
+        }
+      });
+
+      cell.addEventListener('paste', function (e) {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text');
+        fillFromString(0, text);
+      });
+
+      cell.addEventListener('focus', function () {
+        cell.select();
+      });
+    });
+
+    function startResendCooldown(sec) {
+      clearInterval(resendTimer);
+      let left = sec || 30;
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Renvoyer (' + left + 's)';
+      resendTimer = setInterval(function () {
+        left--;
+        if (left <= 0) {
+          clearInterval(resendTimer);
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Renvoyer';
+        } else {
+          resendBtn.textContent = 'Renvoyer (' + left + 's)';
+        }
+      }, 1000);
+    }
+
     function closeModal(ok) {
       backdrop.hidden = true;
       setStatus('', false);
+      clearInterval(resendTimer);
       if (pendingResolver) {
         const res = pendingResolver;
         pendingResolver = null;
@@ -172,7 +296,37 @@
       stepCode.hidden = true;
       stepEmail.hidden = false;
       setStatus('', false);
+      clearInterval(resendTimer);
       emailInput.focus();
+    });
+
+    async function sendOtp(email) {
+      const res = await fetch(apiUrl('/api/auth/request-otp'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || ('Erreur (' + res.status + ')'));
+      return data;
+    }
+
+    resendBtn.addEventListener('click', async function () {
+      if (!currentEmail || resendBtn.disabled) return;
+      setStatus('', false);
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Envoi…';
+      try {
+        await sendOtp(currentEmail);
+        clearOtp();
+        otpCells[0].focus();
+        setStatus('Nouveau code envoyé.', false);
+        startResendCooldown(30);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : String(err), true);
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Renvoyer';
+      }
     });
 
     stepEmail.addEventListener('submit', async function (e) {
@@ -183,20 +337,15 @@
       sendBtn.disabled = true;
       sendBtn.textContent = 'Envoi…';
       try {
-        const res = await fetch(apiUrl('/api/auth/request-otp'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email })
-        });
-        const data = await res.json().catch(function () { return {}; });
-        if (!res.ok) throw new Error(data.error || ('Erreur (' + res.status + ')'));
+        await sendOtp(email);
         currentEmail = email;
         sentEmailEl.textContent = email;
         stepEmail.hidden = true;
         stepCode.hidden = false;
-        codeInput.value = '';
-        codeInput.focus();
-        setStatus('Vérifiez votre boîte mail (et les spams) puis saisissez le code reçu.', false);
+        clearOtp();
+        otpCells[0].focus();
+        startResendCooldown(30);
+        setStatus('Vérifiez votre boîte mail (et les spams) puis saisissez le code.', false);
       } catch (err) {
         setStatus(err && err.message ? err.message : String(err), true);
       } finally {
@@ -208,8 +357,14 @@
     stepCode.addEventListener('submit', async function (e) {
       e.preventDefault();
       setStatus('', false);
-      const token = codeInput.value.trim().replace(/\s+/g, '');
-      if (!token) return;
+      const token = getOtpValue();
+      if (token.length < OTP_LEN) {
+        shakeOtp();
+        setStatus('Saisissez les 6 chiffres du code reçu par email.', true);
+        const firstEmpty = otpCells.find(function (c) { return !c.value; }) || otpCells[0];
+        firstEmpty.focus();
+        return;
+      }
       verifyBtn.disabled = true;
       verifyBtn.textContent = 'Vérification…';
       try {
@@ -219,7 +374,7 @@
           body: JSON.stringify({ email: currentEmail, token: token })
         });
         const data = await res.json().catch(function () { return {}; });
-        if (!res.ok || !data.access_token) throw new Error(data.error || 'Code invalide.');
+        if (!res.ok || !data.access_token) throw new Error(data.error || 'Code incorrect ou expiré.');
         saveSession({
           access_token: data.access_token,
           refresh_token: data.refresh_token || '',
@@ -230,6 +385,7 @@
         if (JA.initLsp) JA.initLsp();
         closeModal(true);
       } catch (err) {
+        shakeOtp();
         setStatus(err && err.message ? err.message : String(err), true);
       } finally {
         verifyBtn.disabled = false;
