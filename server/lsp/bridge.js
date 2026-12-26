@@ -243,19 +243,52 @@ class LspSession {
     if (this.idleTimer.unref) this.idleTimer.unref();
   }
 
+  findDirectEquinoxLaunch() {
+    const jdtlsHome = path.resolve(path.dirname(this.bin), '..');
+    const pluginsDir = path.join(jdtlsHome, 'plugins');
+    const cfgName = process.platform === 'darwin' ? 'config_mac' : (process.platform === 'win32' ? 'config_win' : 'config_linux');
+    const srcConfigDir = path.join(jdtlsHome, cfgName);
+    try {
+      if (!fs.existsSync(pluginsDir) || !fs.existsSync(srcConfigDir)) return null;
+      const jar = fs.readdirSync(pluginsDir).find(function (f) {
+        return /^org\.eclipse\.equinox\.launcher_.*\.jar$/.test(f);
+      });
+      if (!jar) return null;
+      const sessionConfigDir = path.join(this.rootDir, 'config');
+      fs.cpSync(srcConfigDir, sessionConfigDir, { recursive: true });
+      return {
+        cmd: 'java',
+        args: [
+          '-Declipse.application=org.eclipse.jdt.ls.core.id1',
+          '-Dosgi.bundles.defaultStartLevel=4',
+          '-Declipse.product=org.eclipse.jdt.ls.core.product',
+          '-Dlog.protocol=true',
+          '-Dlog.level=ERROR',
+          '-Xmx' + LSP_JVM_XMX,
+          '--add-modules=ALL-SYSTEM',
+          '--add-opens', 'java.base/java.util=ALL-UNNAMED',
+          '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
+          '-jar', path.join(pluginsDir, jar),
+          '-configuration', sessionConfigDir,
+          '-data', this.dataDir
+        ]
+      };
+    } catch (_e) {
+      return null;
+    }
+  }
+
   spawnLsp() {
     if (this.proc || this.closed) return;
     let proc;
-    const lspEnv = Object.assign({}, process.env);
-    const existingOpts = String(lspEnv.JAVA_TOOL_OPTIONS || '').trim();
-    if (!/-Xmx/i.test(existingOpts)) {
-      lspEnv.JAVA_TOOL_OPTIONS = (existingOpts ? existingOpts + ' ' : '') + '-Xmx' + LSP_JVM_XMX;
-    }
+    const direct = this.findDirectEquinoxLaunch();
+    const cmd = direct ? direct.cmd : this.bin;
+    const args = direct ? direct.args : ['-data', this.dataDir];
     try {
-      proc = spawn(this.bin, ['-data', this.dataDir], {
+      proc = spawn(cmd, args, {
         cwd: this.workspaceDir,
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: lspEnv
+        env: process.env
       });
     } catch (err) {
       this.sendServerError('Impossible de lancer jdtls : ' + (err && err.message ? err.message : String(err)));
@@ -280,7 +313,7 @@ class LspSession {
     proc.on('exit', (code, signal) => {
       if (this.proc === proc) this.proc = null;
       if (this.closed) return;
-      const detail = stderrTail.trim();
+      const detail = (stderrTail || this.buffer.toString('utf8')).trim();
       if (code !== 0 && detail) console.error('[jdtls exit ' + code + ']', detail);
       this.sendNotification('javaAcademy/lspExit', { code: code, signal: signal, detail: detail ? detail.slice(-400) : '' });
       this.closeSocket(1011, 'lsp exited');
