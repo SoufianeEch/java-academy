@@ -23,7 +23,7 @@ const MAX_CLIENT_MESSAGE = 8 * 1024 * 1024;
 const MAX_LSP_SESSIONS = Math.max(1, Number(process.env.LSP_MAX_SESSIONS) || 4);
 const MAX_LSP_PER_IP = Math.max(1, Number(process.env.LSP_MAX_PER_IP) || 1);
 const LSP_IDLE_TIMEOUT_MS = Math.max(30000, Number(process.env.LSP_IDLE_TIMEOUT_MS) || 5 * 60 * 1000);
-const LSP_JVM_XMX = process.env.LSP_JVM_XMX || '384m';
+const LSP_JVM_XMX = process.env.LSP_JVM_XMX || '512m';
 const sessions = new Set();
 const draining = new Set();
 let cachedBinary;
@@ -246,11 +246,16 @@ class LspSession {
   spawnLsp() {
     if (this.proc || this.closed) return;
     let proc;
+    const lspEnv = Object.assign({}, process.env);
+    const existingOpts = String(lspEnv.JAVA_TOOL_OPTIONS || '').trim();
+    if (!/-Xmx/i.test(existingOpts)) {
+      lspEnv.JAVA_TOOL_OPTIONS = (existingOpts ? existingOpts + ' ' : '') + '-Xmx' + LSP_JVM_XMX;
+    }
     try {
-      proc = spawn(this.bin, ['--jvm-arg=-Xmx' + LSP_JVM_XMX, '-data', this.dataDir], {
+      proc = spawn(this.bin, ['-data', this.dataDir], {
         cwd: this.workspaceDir,
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: process.env
+        env: lspEnv
       });
     } catch (err) {
       this.sendServerError('Impossible de lancer jdtls : ' + (err && err.message ? err.message : String(err)));
@@ -259,10 +264,13 @@ class LspSession {
     }
     this.proc = proc;
     this.buffer = Buffer.alloc(0);
+    let stderrTail = '';
 
     proc.stdout.on('data', (chunk) => this.onProcessStdout(chunk));
     proc.stderr.on('data', (chunk) => {
-      if (process.env.LSP_DEBUG) process.stderr.write('[jdtls] ' + chunk.toString());
+      const text = chunk.toString('utf8');
+      stderrTail = (stderrTail + text).slice(-2048);
+      if (process.env.LSP_DEBUG) process.stderr.write('[jdtls] ' + text);
     });
     proc.stdin.on('error', function () { /* process likely exited */ });
     proc.on('error', (err) => {
@@ -272,7 +280,9 @@ class LspSession {
     proc.on('exit', (code, signal) => {
       if (this.proc === proc) this.proc = null;
       if (this.closed) return;
-      this.sendNotification('javaAcademy/lspExit', { code: code, signal: signal });
+      const detail = stderrTail.trim();
+      if (code !== 0 && detail) console.error('[jdtls exit ' + code + ']', detail);
+      this.sendNotification('javaAcademy/lspExit', { code: code, signal: signal, detail: detail ? detail.slice(-400) : '' });
       this.closeSocket(1011, 'lsp exited');
     });
   }
