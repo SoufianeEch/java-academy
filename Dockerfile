@@ -1,6 +1,6 @@
 # ============================================================================
 # Java Academy — Lightweight Docker Image (Railway / Docker hosts)
-# Inclut : Node.js 22 + OpenJDK 21 (javac/java multi-fichiers + /api/reviews)
+# Inclut : Node.js 22 + OpenJDK 17 (javac/java multi-fichiers + /api/reviews)
 # ============================================================================
 FROM node:22-bookworm-slim
 
@@ -11,7 +11,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
-    openjdk-21-jdk-headless \
+    openjdk-17-jdk-headless \
   && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 user
