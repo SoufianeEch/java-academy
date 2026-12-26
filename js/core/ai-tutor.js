@@ -82,7 +82,7 @@
   let slashMatches = [];
   let slashSelected = 0;
   let isOpen = false;
-  let isFloating = false;
+  let isFloating = true;
   let isZoomed = false;
   let isBusy = false;
   let activeRequest = null;
