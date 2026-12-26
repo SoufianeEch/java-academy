@@ -6,11 +6,25 @@
 (function (JA) {
   'use strict';
 
+  const REMOTE_API_BASE = 'https://java-academy-production.up.railway.app';
+
+  function isLocalOrSameBackendHost() {
+    if (typeof location === 'undefined') return true;
+    const h = String(location.hostname || '').toLowerCase();
+    return (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h === '' ||
+      h.endsWith('.local') ||
+      h === 'java-academy-production.up.railway.app'
+    );
+  }
+
   const DEFAULT_CONFIG = {
-    // URL du backend distant (ex. 'https://votre-nom-java-academy.hf.space')
-    // Laissez vide '' pour utiliser le serveur local ou le mode 100 % statique.
-    apiBase: '',
-    // Endpoint des avis : '/api/reviews' (Cloudflare Pages Function + D1 ou serveur local)
+    // URL du backend distant (auto-activée sur GitHub Pages, vide en local ou sur Railway)
+    apiBase: isLocalOrSameBackendHost() ? '' : REMOTE_API_BASE,
+    // Endpoint des avis : '/api/reviews' (Cloudflare Pages Function + D1 ou serveur Railway/local)
     reviewsEndpoint: '/api/reviews',
     // Optionnel : stockage Supabase REST direct (si hébergement 100 % statique)
     supabaseUrl: '',
