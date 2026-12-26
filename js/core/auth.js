@@ -125,7 +125,7 @@
             '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
           '</button>' +
         '</div>' +
-        '<p class="auth-modal-lead">La lecture du cours est libre. Vérifiez votre email une fois pour exécuter du code Java.</p>' +
+        '<p class="auth-modal-lead">La lecture du cours est 100 % libre. Nos ressources serveur étant limitées, cette vérification rapide par email nous aide à éviter le spam avant d’exécuter votre code Java.</p>' +
         '<form id="auth-step-email" class="auth-form">' +
           '<label class="auth-label" for="auth-email-input">Adresse email</label>' +
           '<input id="auth-email-input" class="auth-input" type="email" required autocomplete="email" placeholder="vous@exemple.com">' +
