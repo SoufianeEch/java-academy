@@ -322,12 +322,22 @@
     }
 
     notify(method, params) {
-      if (method === 'initialized' || this.isReady() || method === 'exit') {
+      if (method === 'initialized' || this.isReady() || method === 'exit' || method === '$/cancelRequest') {
         this.sendRaw({ jsonrpc: '2.0', method: method, params: params == null ? null : params });
       }
     }
 
-    sendRequest(method, params, timeoutMs) {
+    cancelRequest(id) {
+      if (id == null) return;
+      const entry = this.pending.get(id);
+      if (entry) {
+        this.pending.delete(id);
+        entry.resolve(null);
+      }
+      this.notify('$/cancelRequest', { id: id });
+    }
+
+    _sendRequestWithId(method, params, timeoutMs) {
       const id = this.nextId++;
       const ms = timeoutMs || 15000;
       const promise = new Promise((resolve, reject) => {
@@ -349,7 +359,11 @@
         this.sendRaw({ jsonrpc: '2.0', id: id, method: method, params: params == null ? null : params });
       });
       if (this.pending.has(id)) this.pending.get(id).promise = promise;
-      return promise;
+      return { id: id, promise: promise };
+    }
+
+    sendRequest(method, params, timeoutMs) {
+      return this._sendRequestWithId(method, params, timeoutMs).promise;
     }
 
     answerServerRequest(msg) {
@@ -510,19 +524,37 @@
       return true;
     }
 
-    async complete(filePath, line, character) {
+    async complete(filePath, line, character, cancelToken) {
       if (!this.isReady()) return null;
+      if (cancelToken && cancelToken.isCancellationRequested) return null;
       const p = String(filePath || this.activeFile || '');
       if (!p) return null;
       await this.ensureDoc(p);
-      try {
-        return await this.sendRequest('textDocument/completion', {
-          textDocument: { uri: uriForPath(p) },
-          position: { line: Math.max(0, line), character: Math.max(0, character) },
-          context: { triggerKind: 1 }
+      if (cancelToken && cancelToken.isCancellationRequested) return null;
+      if (this.activeCompletionId != null) {
+        this.cancelRequest(this.activeCompletionId);
+        this.activeCompletionId = null;
+      }
+      const req = this._sendRequestWithId('textDocument/completion', {
+        textDocument: { uri: uriForPath(p) },
+        position: { line: Math.max(0, line), character: Math.max(0, character) },
+        context: { triggerKind: 1 }
+      });
+      this.activeCompletionId = req.id;
+      let cancelSub = null;
+      if (cancelToken && typeof cancelToken.onCancellationRequested === 'function') {
+        cancelSub = cancelToken.onCancellationRequested(() => {
+          if (this.activeCompletionId === req.id) this.activeCompletionId = null;
+          this.cancelRequest(req.id);
         });
+      }
+      try {
+        return await req.promise;
       } catch (_e) {
         return null;
+      } finally {
+        if (this.activeCompletionId === req.id) this.activeCompletionId = null;
+        if (cancelSub && typeof cancelSub.dispose === 'function') cancelSub.dispose();
       }
     }
 
@@ -535,18 +567,36 @@
       }
     }
 
-    async hover(filePath, line, character) {
+    async hover(filePath, line, character, cancelToken) {
       if (!this.isReady()) return null;
+      if (cancelToken && cancelToken.isCancellationRequested) return null;
       const p = String(filePath || this.activeFile || '');
       if (!p) return null;
       await this.ensureDoc(p);
-      try {
-        return await this.sendRequest('textDocument/hover', {
-          textDocument: { uri: uriForPath(p) },
-          position: { line: Math.max(0, line), character: Math.max(0, character) }
+      if (cancelToken && cancelToken.isCancellationRequested) return null;
+      if (this.activeHoverId != null) {
+        this.cancelRequest(this.activeHoverId);
+        this.activeHoverId = null;
+      }
+      const req = this._sendRequestWithId('textDocument/hover', {
+        textDocument: { uri: uriForPath(p) },
+        position: { line: Math.max(0, line), character: Math.max(0, character) }
+      });
+      this.activeHoverId = req.id;
+      let cancelSub = null;
+      if (cancelToken && typeof cancelToken.onCancellationRequested === 'function') {
+        cancelSub = cancelToken.onCancellationRequested(() => {
+          if (this.activeHoverId === req.id) this.activeHoverId = null;
+          this.cancelRequest(req.id);
         });
+      }
+      try {
+        return await req.promise;
       } catch (_e) {
         return null;
+      } finally {
+        if (this.activeHoverId === req.id) this.activeHoverId = null;
+        if (cancelSub && typeof cancelSub.dispose === 'function') cancelSub.dispose();
       }
     }
 
