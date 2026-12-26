@@ -36,6 +36,43 @@
   const btnExportJson = document.getElementById('rv-export-json');
   const btnExportCsv = document.getElementById('rv-export-csv');
   const btnTheme = document.getElementById('rv-theme-toggle');
+  const yearEl = document.getElementById('rv-year');
+  const sealEl = document.getElementById('rv-seal');
+
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+  function replaySeal() {
+    if (!sealEl) return;
+    sealEl.classList.remove('is-drawing');
+    void sealEl.offsetWidth;
+    sealEl.classList.add('is-drawing');
+  }
+  if (sealEl) sealEl.addEventListener('click', replaySeal);
+
+  /* ----------------------- Puces de sélection directe --------------------- */
+  function setChipGroupValue(targetId, value) {
+    const input = document.getElementById(targetId);
+    const group = document.querySelector('[data-chip-target="' + targetId + '"]');
+    if (!group || !input) return;
+    const buttons = Array.from(group.querySelectorAll('.rv-chip'));
+    if (!buttons.some(function (b) { return b.dataset.value === value; })) return;
+    input.value = value;
+    buttons.forEach(function (b) {
+      const active = b.dataset.value === value;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-checked', String(active));
+    });
+  }
+
+  document.querySelectorAll('[data-chip-target]').forEach(function (group) {
+    const targetId = group.getAttribute('data-chip-target');
+    const buttons = Array.from(group.querySelectorAll('.rv-chip'));
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setChipGroupValue(targetId, btn.dataset.value);
+      });
+    });
+  });
 
   let selectedRating = 0;
   let activeTransport = 'local-archive'; // 'api' | 'supabase' | 'formspree' | 'local-archive'
@@ -62,8 +99,8 @@
   try {
     const params = new URLSearchParams(location.search);
     const courseParam = params.get('course');
-    if (courseParam && courseEl && Array.from(courseEl.options).some(function (o) { return o.value === courseParam; })) {
-      courseEl.value = courseParam;
+    if (courseParam) {
+      setChipGroupValue('rv-course', courseParam);
     }
     const refParam = params.get('ref') || params.get('module');
     if (refParam && moduleEl) {
@@ -176,16 +213,17 @@
       const li = document.createElement('li');
       li.className = 'rv-history-item';
 
-      const meta = document.createElement('div');
-      meta.className = 'rv-history-meta';
-
       const stars = document.createElement('span');
       stars.className = 'rv-history-stars';
       stars.textContent = item.rating + '/5';
-      meta.appendChild(stars);
+      li.appendChild(stars);
+
+      const contentWrap = document.createElement('div');
+      const meta = document.createElement('div');
+      meta.className = 'rv-history-meta';
 
       const course = document.createElement('span');
-      course.textContent = '· ' + item.course + ' · ' + item.category;
+      course.textContent = item.course + ' · ' + item.category;
       meta.appendChild(course);
 
       if (item.module) {
@@ -206,8 +244,9 @@
       p.className = 'rv-history-msg';
       p.textContent = item.message;
 
-      li.appendChild(meta);
-      li.appendChild(p);
+      contentWrap.appendChild(meta);
+      contentWrap.appendChild(p);
+      li.appendChild(contentWrap);
       historyList.appendChild(li);
     });
   }
@@ -372,9 +411,11 @@
         createdAt: new Date().toISOString()
       };
 
+      const submitLabel = submitBtn ? submitBtn.querySelector('span') : null;
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Envoi en cours…';
+        if (submitLabel) submitLabel.textContent = 'Envoi en cours…';
+        else submitBtn.textContent = 'Envoi en cours…';
       }
 
       try {
@@ -386,9 +427,12 @@
           localStorage.setItem('academy:review-nudge:v1', JSON.stringify(nudge));
         } catch (_e) { /* ignore */ }
         form.reset();
+        setChipGroupValue('rv-course', 'java-academy');
+        setChipGroupValue('rv-category', 'content');
         selectedRating = 0;
         renderStars(0);
         updateCounter();
+        replaySeal();
         showStatus(
           result.transport === 'local-archive'
             ? 'Avis enregistré dans l’archive locale de cet appareil (exportable en JSON ou CSV ci-dessous).'
@@ -400,7 +444,8 @@
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Envoyer mon avis';
+          if (submitLabel) submitLabel.textContent = 'Envoyer mon avis';
+          else submitBtn.textContent = 'Envoyer mon avis';
         }
       }
     });
