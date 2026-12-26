@@ -137,9 +137,11 @@
           '<p class="auth-sent-note">Entrez le code à 6 chiffres envoyé à <strong id="auth-sent-email"></strong></p>' +
           buildOtpSlotsHtml() +
           '<div class="auth-actions auth-actions-code">' +
-            '<button id="auth-verify-btn" class="auth-primary-btn" type="submit">Vérifier et exécuter</button>' +
-            '<button id="auth-resend-btn" class="auth-ghost-btn" type="button">Renvoyer</button>' +
-            '<button id="auth-back-btn" class="auth-ghost-btn" type="button">Changer d’email</button>' +
+            '<button id="auth-verify-btn" class="auth-primary-btn auth-primary-full" type="submit">Vérifier et exécuter</button>' +
+            '<div class="auth-secondary-row">' +
+              '<button id="auth-resend-btn" class="auth-ghost-btn" type="button">Renvoyer</button>' +
+              '<button id="auth-back-btn" class="auth-ghost-btn" type="button">Changer d’email</button>' +
+            '</div>' +
           '</div>' +
         '</form>' +
         '<div id="auth-status" class="auth-status" role="status" aria-live="polite" hidden></div>' +

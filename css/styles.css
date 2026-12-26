@@ -8037,7 +8037,27 @@ html.from-landing.from-landing-done .landing-splash {
 }
 
 .auth-actions-code {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.auth-primary-full {
+  width: 100%;
+  text-align: center;
+}
+
+.auth-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.auth-secondary-row .auth-ghost-btn {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .auth-sent-note {
