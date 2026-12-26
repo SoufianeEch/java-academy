@@ -64,31 +64,28 @@ curl -H "Authorization: Bearer VOTRE_TOKEN" \
 
 ---
 
-## Option 3 : Backend complet gratuit (JDK 21 + Eclipse `jdtls` LSP + Avis) sur Hugging Face Spaces
+## Option 3 : Backend Java 21 + Avis gratuit sur Render (Sans carte bancaire)
 
-Hugging Face Spaces offre **2 vCPU et 16 Go de RAM gratuitement, sans carte bancaire**, avec HTTPS et WebSockets (`wss://`).
+Render offre un **Free Web Service** (512 Mo RAM, HTTPS automatique) qui déploie directement depuis votre dépôt GitHub via le `Dockerfile` et `render.yaml` inclus.
 
-### 1. Créer un Space Docker sur Hugging Face
-1. Rendez-vous sur [huggingface.co/new-space](https://huggingface.co/new-space).
-2. Nommez votre Space (ex. `java-academy`), choisissez **Docker** → **Blank**, puis **Public** et **CPU basic (free · 16 GB RAM)**.
+### 1. Déployer sur Render
+1. Connectez-vous sur [dashboard.render.com](https://dashboard.render.com) avec GitHub (aucune carte requise).
+2. Cliquez sur **New + → Web Service** (ou **Blueprint** pour détecter `render.yaml` automatiquement).
+3. Sélectionnez `SoufianeEch/java-academy` (branche `master`), runtime **Docker**, plan **Free**.
+4. Variables d'environnement (déjà préconfigurées dans `Dockerfile` / `render.yaml`) :
+   - `HOST=0.0.0.0`
+   - `CORS_ORIGINS=https://soufianeech.github.io`
+5. Cliquez sur **Deploy Web Service**.
 
-### 2. Pousser ce dépôt vers votre Space
-```bash
-git remote add hf https://huggingface.co/spaces/<VOTRE_PSEUDO>/java-academy
-git push hf migrate:main
-```
-Le `Dockerfile` inclus installe automatiquement **Node.js 22**, **OpenJDK 21** et **Eclipse `jdtls`**, et écoute sur le port `7860` avec CORS autorisé pour `https://soufianeech.github.io`.
-
-### 3. Connecter votre site GitHub Pages au backend Hugging Face
-1. Une fois le Space en statut **Running**, copiez son URL directe :
-   `https://<VOTRE_PSEUDO>-java-academy.hf.space`
+### 2. Connecter votre site GitHub Pages au backend Render
+1. Une fois le déploiement **Live**, copiez l'URL Render :
+   `https://java-academy-api.onrender.com` (ou l'URL générée).
 2. Dans `js/core/env.js`, renseignez :
    ```js
-   apiBase: 'https://<VOTRE_PSEUDO>-java-academy.hf.space',
+   apiBase: 'https://java-academy-api.onrender.com',
    ```
-3. Commitez et poussez sur `master` — votre site GitHub Pages bénéficiera automatiquement de :
+3. Commitez et poussez sur `master` — votre site GitHub Pages utilisera automatiquement :
    - Compilation & exécution Java **multi-fichiers** native (JDK 21)
-   - Autocomplétion, survol et diagnostics temps réel **Eclipse `jdtls` LSP** (`wss://.../lsp/java`)
    - Enregistrement des avis sur `/api/reviews`
-   - Repli automatique sur Judge0 CE si le Space est en veille (~15 s de réveil).
+   - Repli automatique sur Judge0 CE si l'instance Render est en veille.
 
