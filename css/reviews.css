@@ -606,7 +606,7 @@ html.reviews-doc body.reviews-page {
   }
   .rv-row {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 6px;
     padding: 10px 0;
   }
   .rv-row-index {
@@ -616,6 +616,7 @@ html.reviews-doc body.reviews-page {
   }
   .rv-row-grow {
     min-height: 96px;
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .rv-row-grow .rv-row-index {
     flex-direction: row;
@@ -712,7 +713,7 @@ html.reviews-doc body.reviews-page {
   .rv-rating-text { display: none; }
   .rv-row {
     padding: 8px 0;
-    gap: 6px;
+    gap: 5px;
   }
 }
 
