@@ -47,21 +47,37 @@
   }
   if (sealEl) sealEl.addEventListener('click', replaySeal);
 
-  /* ----------------------- Email utilisateur connecté --------------------- */
-  function getSignedInEmail() {
+  /* ----------------------- Email utilisateur connecté / invité ------------ */
+  const GUEST_EMAIL_KEY = 'academy:guest-email:v1';
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim()) && String(email || '').length <= 254;
+  }
+
+  function getAuthSession() {
     try {
       const parsed = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null');
-      return (parsed && parsed.user && parsed.user.email) ? String(parsed.user.email).trim() : '';
+      return parsed && typeof parsed === 'object' ? parsed : null;
     } catch (_e) {
-      return '';
+      return null;
     }
+  }
+
+  function getSignedInEmail() {
+    const parsed = getAuthSession();
+    return (parsed && parsed.user && parsed.user.email) ? String(parsed.user.email).trim() : '';
   }
 
   function prefillLoggedInEmail() {
     const email = getSignedInEmail();
-    if (email && authorEl && !authorEl.value.trim()) {
+    if (email && authorEl) {
       authorEl.value = email;
+      return;
     }
+    try {
+      const guestEmail = localStorage.getItem(GUEST_EMAIL_KEY) || '';
+      if (guestEmail && authorEl && !authorEl.value.trim()) authorEl.value = guestEmail;
+    } catch (_e) { /* ignore */ }
   }
   prefillLoggedInEmail();
 
@@ -239,9 +255,14 @@
 
     const rawEndpoint = cfg.reviewsEndpoint || '/api/reviews';
     const endpoint = window.JA && window.JA.env && window.JA.env.apiUrl ? window.JA.env.apiUrl(rawEndpoint) : rawEndpoint;
+    const headers = { 'Content-Type': 'application/json' };
+    const session = getAuthSession();
+    if (session && session.access_token) {
+      headers.Authorization = 'Bearer ' + session.access_token;
+    }
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: headers,
       body: JSON.stringify(payload)
     });
     const data = await res.json().catch(function () { return {}; });
@@ -276,14 +297,24 @@
       }
 
       const signedInEmail = getSignedInEmail();
-      const authorVal = (authorEl && authorEl.value.trim()) || signedInEmail || '';
+      const emailVal = ((authorEl && authorEl.value.trim()) || signedInEmail || '').toLowerCase();
+      if (!isValidEmail(emailVal)) {
+        showStatus('Veuillez saisir une adresse email valide pour envoyer un avis.', true);
+        if (authorEl) authorEl.focus();
+        return;
+      }
+
+      try {
+        if (!signedInEmail) localStorage.setItem(GUEST_EMAIL_KEY, emailVal);
+      } catch (_e) { /* ignore */ }
 
       const payload = {
         rating: selectedRating,
         course: courseEl ? courseEl.value : 'general',
         category: categoryEl ? categoryEl.value : 'content',
         module: moduleEl ? moduleEl.value.trim().slice(0, 120) : '',
-        author: authorVal.slice(0, 80),
+        email: emailVal.slice(0, 254),
+        author: emailVal.slice(0, 254),
         message: message.slice(0, 1500),
         website: honeypotEl ? honeypotEl.value : '',
         pageUrl: document.referrer || location.href,

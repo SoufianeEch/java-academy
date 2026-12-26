@@ -69,9 +69,13 @@ export async function onRequestPost(context) {
   const course = ALLOWED_COURSES.has(body.course) ? body.course : 'general';
   const category = ALLOWED_CATEGORIES.has(body.category) ? body.category : 'content';
   const moduleName = String(body.module || '').trim().slice(0, 120);
-  const author = String(body.author || '').trim().slice(0, 80);
+  const author = String(body.email || body.author || '').trim().toLowerCase().slice(0, 254);
   const message = String(body.message || '').trim().slice(0, 1500);
   const pageUrl = String(body.pageUrl || '').trim().slice(0, 300);
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(author)) {
+    return json(400, { error: 'Une adresse email valide est requise pour envoyer un avis.' });
+  }
 
   if (message.length < 5) {
     return json(400, { error: 'Le message doit contenir au moins 5 caractères.' });

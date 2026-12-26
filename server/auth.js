@@ -13,6 +13,7 @@
 
 const { sendJson, readBody } = require('./http');
 const { getClientIp, isRateLimitEnforced, consume } = require('./rate-limit');
+const { isBlocked, trackUser } = require('./admin-store');
 
 const MAX_BODY = 16 * 1024;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -133,6 +134,10 @@ async function handleRequestOtp(req, res) {
   if (!isValidEmail(email)) {
     return sendJson(res, 400, { error: 'Adresse email invalide.' });
   }
+  const blockCheck = isBlocked({ email: email, ip: getClientIp(req) });
+  if (blockCheck.blocked) {
+    return sendJson(res, 403, { error: 'Cette adresse email est bloquée.' });
+  }
 
   const result = await supabaseAuthPost('otp', {
     email: email,
@@ -195,6 +200,8 @@ async function handleVerifyOtp(req, res) {
     email: String((result.data.user && result.data.user.email) || email)
   };
   tokenCache.set(result.data.access_token, { user: user, expiresAt: Date.now() + TOKEN_CACHE_TTL_MS });
+  req._userEmail = user.email;
+  trackUser({ email: user.email, type: 'verified', ip: getClientIp(req), incRequest: true });
 
   return sendJson(res, 200, {
     ok: true,

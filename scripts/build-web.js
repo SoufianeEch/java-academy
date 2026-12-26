@@ -31,7 +31,7 @@ const PUBLIC_DIRS = [
   'vendor'
 ];
 
-const FORBIDDEN_SEGMENTS = new Set(['server', 'desktop', 'resources', 'scripts', 'db', '.data', '.git', 'node_modules']);
+const FORBIDDEN_SEGMENTS = new Set(['server', 'desktop', 'resources', 'scripts', 'db', '.data', '.git', 'node_modules', 'admin']);
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });

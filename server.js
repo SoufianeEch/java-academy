@@ -18,6 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
+const { isBlocked, trackUser, recordTraffic, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -67,7 +68,7 @@ function applyCors(req, res) {
   if (!allowed) return false;
   res.setHeader('Access-Control-Allow-Origin', CORS_ORIGINS.indexOf('*') !== -1 ? '*' : origin);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept');
   res.setHeader('Access-Control-Max-Age', '86400');
   return true;
@@ -83,6 +84,10 @@ function dispatchAsync(handler, req, res, errorPrefix) {
 
 const server = http.createServer(function (req, res) {
   const pathname = (req.url || '/').split('?')[0];
+  const reqStartMs = Date.now();
+  res.on('finish', function () {
+    recordTraffic(req, res, pathname, reqStartMs);
+  });
 
   if (pathname.startsWith('/api/')) {
     applyCors(req, res);
@@ -90,6 +95,29 @@ const server = http.createServer(function (req, res) {
       res.writeHead(204);
       res.end();
       return;
+    }
+  }
+
+  if (pathname.startsWith('/api/admin')) {
+    return dispatchAsync(function (request, response) {
+      return handleAdmin(request, response, {
+        java: getJavaInfo(),
+        lsp: lspStatus(),
+        sql: { engine: getSqlEngine() }
+      });
+    }, req, res, 'Erreur admin : ');
+  }
+
+  // Blocage IP global sur les routes publiques d'exécution/IA/auth/avis
+  if (
+    pathname === '/api/run' ||
+    pathname === '/api/ask' ||
+    pathname === '/api/sql' ||
+    pathname === '/api/auth/request-otp'
+  ) {
+    const ipBlock = isBlocked({ ip: getClientIp(req) });
+    if (ipBlock.blocked) {
+      return sendJson(res, 403, { error: 'Accès bloqué par l’administrateur.' });
     }
   }
 
@@ -147,6 +175,12 @@ const server = http.createServer(function (req, res) {
             authRequired: true
           });
         }
+        const userBlock = isBlocked({ email: user.email, ip: getClientIp(request) });
+        if (userBlock.blocked) {
+          return sendJson(response, 403, { error: 'Compte bloqué par l’administrateur.' });
+        }
+        request._userEmail = user.email;
+        trackUser({ email: user.email, type: 'verified', ip: getClientIp(request), incRequest: true });
         rateKey = 'user:' + user.id;
       }
       if (!enforceRateLimit(request, response, 'run', RUN_LIMIT, RUN_WINDOW_MS, 'exécutions Java', rateKey)) return;
