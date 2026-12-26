@@ -141,7 +141,8 @@
 
     let res;
     try {
-      res = await fetchWithTimeout('/api/run', {
+      const runUrl = JA.env && JA.env.apiUrl ? JA.env.apiUrl('/api/run') : '/api/run';
+      res = await fetchWithTimeout(runUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -482,7 +483,9 @@
     }
     if (!/^https?:$/.test(location.protocol)) return false;
     try {
-      const res = await fetchWithTimeout('/api/health', { headers: { Accept: 'application/json' } }, 1800);
+      const healthUrl = JA.env && JA.env.apiUrl ? JA.env.apiUrl('/api/health') : '/api/health';
+      const hasRemoteBase = Boolean(JA.env && JA.env.config && JA.env.config.apiBase);
+      const res = await fetchWithTimeout(healthUrl, { headers: { Accept: 'application/json' } }, hasRemoteBase ? 6000 : 1800);
       if (!res.ok) return false;
       const ct = String(res.headers.get('content-type') || '').toLowerCase();
       if (ct.indexOf('application/json') === -1) return false;

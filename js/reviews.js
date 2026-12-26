@@ -331,7 +331,8 @@
     const cfg = (window.JA && window.JA.env && window.JA.env.config) || {};
 
     if (activeTransport === 'api') {
-      const endpoint = cfg.reviewsEndpoint || '/api/reviews';
+      const rawEndpoint = cfg.reviewsEndpoint || '/api/reviews';
+      const endpoint = window.JA && window.JA.env && window.JA.env.apiUrl ? window.JA.env.apiUrl(rawEndpoint) : rawEndpoint;
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

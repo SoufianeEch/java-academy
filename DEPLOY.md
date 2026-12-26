@@ -61,3 +61,34 @@ curl -H "Authorization: Bearer VOTRE_TOKEN" \
 1. Lancez `npm run build` et publiez le contenu de `dist/` sur la branche `gh-pages` (ou via GitHub Actions).
 2. Tout fonctionne immédiatement : cours Java + Judge0 CE, cours BDD + SQLite WASM, Tuteur IA en BYOK direct vers Groq.
 3. Pour stocker les avis sans backend, configurez `window.ACADEMY_CONFIG` (Supabase REST ou Formspree) avant `js/core/env.js` dans `reviews.html`.
+
+---
+
+## Option 3 : Backend complet gratuit (JDK 21 + Eclipse `jdtls` LSP + Avis) sur Hugging Face Spaces
+
+Hugging Face Spaces offre **2 vCPU et 16 Go de RAM gratuitement, sans carte bancaire**, avec HTTPS et WebSockets (`wss://`).
+
+### 1. Créer un Space Docker sur Hugging Face
+1. Rendez-vous sur [huggingface.co/new-space](https://huggingface.co/new-space).
+2. Nommez votre Space (ex. `java-academy`), choisissez **Docker** → **Blank**, puis **Public** et **CPU basic (free · 16 GB RAM)**.
+
+### 2. Pousser ce dépôt vers votre Space
+```bash
+git remote add hf https://huggingface.co/spaces/<VOTRE_PSEUDO>/java-academy
+git push hf migrate:main
+```
+Le `Dockerfile` inclus installe automatiquement **Node.js 22**, **OpenJDK 21** et **Eclipse `jdtls`**, et écoute sur le port `7860` avec CORS autorisé pour `https://soufianeech.github.io`.
+
+### 3. Connecter votre site GitHub Pages au backend Hugging Face
+1. Une fois le Space en statut **Running**, copiez son URL directe :
+   `https://<VOTRE_PSEUDO>-java-academy.hf.space`
+2. Dans `js/core/env.js`, renseignez :
+   ```js
+   apiBase: 'https://<VOTRE_PSEUDO>-java-academy.hf.space',
+   ```
+3. Commitez et poussez sur `master` — votre site GitHub Pages bénéficiera automatiquement de :
+   - Compilation & exécution Java **multi-fichiers** native (JDK 21)
+   - Autocomplétion, survol et diagnostics temps réel **Eclipse `jdtls` LSP** (`wss://.../lsp/java`)
+   - Enregistrement des avis sur `/api/reviews`
+   - Repli automatique sur Judge0 CE si le Space est en veille (~15 s de réveil).
+
