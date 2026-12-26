@@ -20,7 +20,15 @@
         if (saved.theme) document.documentElement.dataset.theme = saved.theme;
       }
       if (saved && saved.monoFont) {
+        var stacks = {
+          'ibm-plex': "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+          'source-code': "'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, monospace",
+          'fira-code': "'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace",
+          'jetbrains': "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+          'basically-a-mono': "'Basically A Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+        };
         document.documentElement.dataset.mono = saved.monoFont;
+        if (stacks[saved.monoFont]) document.documentElement.style.setProperty('--font-mono', stacks[saved.monoFont]);
       }
     } catch (_e) {}
   </script>
@@ -151,8 +159,8 @@
           </div>
 
           <div class="rv-row-body rv-foot-grid">
-            <input id="rv-module" name="module" class="rv-line-input" type="text" maxlength="120" aria-label="Chapitre ou sujet (optionnel)" placeholder="Chapitre (optionnel)">
-            <input id="rv-author" name="author" class="rv-line-input" type="text" maxlength="80" aria-label="Pseudo (optionnel)" placeholder="Pseudo (optionnel)">
+            <input id="rv-module" name="module" class="rv-line-input" type="text" maxlength="120" aria-label="Chapitre ou leçon (optionnel)" placeholder="Chapitre ou leçon (optionnel)">
+            <input id="rv-author" name="author" class="rv-line-input" type="text" maxlength="80" aria-label="Votre nom (optionnel)" placeholder="Votre nom (optionnel)">
             <button id="rv-submit" class="rv-submit-btn" type="submit">
               <span>Envoyer</span>
               <svg class="rv-submit-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>

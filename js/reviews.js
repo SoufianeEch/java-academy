@@ -8,11 +8,11 @@
   const LOCAL_STORAGE_KEY = 'academy:reviews-archive:v1';
   const APPEARANCE_KEY = 'academy:appearance:v1';
   const RATING_LABELS = {
-    1: '1 / 5 — À retravailler',
-    2: '2 / 5 — Peut mieux faire',
-    3: '3 / 5 — Utile',
-    4: '4 / 5 — Très clair',
-    5: '5 / 5 — Excellent'
+    1: '1/5 · À améliorer',
+    2: '2/5 · Perfectible',
+    3: '3/5 · Utile',
+    4: '4/5 · Très clair',
+    5: '5/5 · Excellent'
   };
 
   const form = document.getElementById('rv-form');

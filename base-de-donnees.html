@@ -213,12 +213,22 @@
               </div>
 
               <div class="popover-divider"></div>
-              <div class="popover-title">Police du code</div>
-              <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="true" data-mono-id="ibm-plex"><span class="font-preview" style="font-family:'IBM Plex Mono',monospace">IBM Plex Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
-              <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="source-code"><span class="font-preview" style="font-family:'Source Code Pro',monospace">Source Code Pro</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
-              <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="fira-code"><span class="font-preview" style="font-family:'Fira Code',monospace">Fira Code</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
-              <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="jetbrains"><span class="font-preview" style="font-family:'JetBrains Mono',monospace">JetBrains Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
-              <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="basically-a-mono"><span class="font-preview" style="font-family:'Basically A Mono',monospace">Basically A Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+              <div class="theme-section" role="group" aria-label="Police du code">
+                <div class="popover-title">Police du code</div>
+                <details id="font-dropdown" class="theme-dropdown">
+                  <summary class="theme-dropdown-trigger" aria-label="Choisir une police de code">
+                    <span id="font-current-name" class="theme-current-name" style="font-family:'IBM Plex Mono',monospace">IBM Plex Mono</span>
+                    <svg class="icon theme-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </summary>
+                  <div class="theme-dropdown-body">
+                    <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="true" data-mono-id="ibm-plex"><span class="font-preview" style="font-family:'IBM Plex Mono',monospace">IBM Plex Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                    <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="source-code"><span class="font-preview" style="font-family:'Source Code Pro',monospace">Source Code Pro</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                    <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="fira-code"><span class="font-preview" style="font-family:'Fira Code',monospace">Fira Code</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                    <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="jetbrains"><span class="font-preview" style="font-family:'JetBrains Mono',monospace">JetBrains Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                    <button class="theme-option font-option" type="button" role="menuitemradio" aria-checked="false" data-mono-id="basically-a-mono"><span class="font-preview" style="font-family:'Basically A Mono',monospace">Basically A Mono</span><svg class="icon theme-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                  </div>
+                </details>
+              </div>
 
               <div class="font-size-row" role="group" aria-label="Taille du code">
                 <span class="font-size-label">Taille</span>
@@ -415,7 +425,7 @@
             <div id="ai-key-drawer" class="ai-key-drawer" hidden>
               <label class="ai-field">
                 <span>Clé API Groq</span>
-                <input id="ai-key-input" type="password" placeholder="gsk_..." autocomplete="off" spellcheck="false">
+                <input id="ai-key-input" class="ai-key-masked" type="text" name="groq_api_token" placeholder="gsk_..." autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
               </label>
               <div class="ai-mode-row">
                 <div class="ai-mode-meta">

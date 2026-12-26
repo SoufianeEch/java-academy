@@ -3389,6 +3389,8 @@ h3, h4 {
   padding: 0;
   background: transparent;
   border: none;
+  font-size: inherit;
+  font-weight: 400;
 }
 
 /* Tables */
@@ -4059,7 +4061,8 @@ h3, h4 {
   padding: 14px 16px;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: calc(var(--code-size, 13px) - 0.5px);
+  font-size: var(--code-size, 13px);
+  font-weight: 400;
   line-height: 1.65;
   color: var(--text);
 }
@@ -7772,6 +7775,10 @@ html.from-landing.from-landing-done .landing-splash {
   padding: 3px 8px;
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+
+.ai-key-masked {
+  -webkit-text-security: disc;
 }
 
 .diagram-export-opt:hover {
