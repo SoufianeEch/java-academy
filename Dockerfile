@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     openjdk-17-jdk-headless \
   && rm -rf /var/lib/apt/lists/*
 
-RUN useradd -m -u 1000 user
+RUN useradd -m user
 WORKDIR /app
 
 COPY --chown=user:user package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html ./
