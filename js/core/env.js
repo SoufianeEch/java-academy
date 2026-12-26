@@ -74,7 +74,8 @@
     lspAvailable: false,
     hasEnvGroqKey: false,
     reviewsApi: false,
-    aiProxyApi: false
+    aiProxyApi: false,
+    authRequired: false
   };
 
   function probe(force) {
@@ -108,6 +109,7 @@
           envState.hasEnvGroqKey = Boolean(data.hasEnvGroqKey);
           envState.reviewsApi = data.reviews !== false;
           envState.aiProxyApi = data.aiProxy !== false;
+          envState.authRequired = Boolean(data.authRequired);
           envState.mode = data.service === 'java-academy-local' ? 'local' : 'edge';
         } else {
           envState.mode = 'static';

@@ -139,12 +139,23 @@
       };
     }
 
+    let authToken = '';
+    if (JA.auth) {
+      if (JA.env && JA.env.state && JA.env.state.authRequired && !JA.auth.isSignedIn()) {
+        const ok = await JA.auth.ensureSignedIn();
+        if (!ok) throw new Error('Connexion par email annulée.');
+      }
+      authToken = await JA.auth.refreshIfNeeded();
+    }
+
     let res;
     try {
       const runUrl = JA.env && JA.env.apiUrl ? JA.env.apiUrl('/api/run') : '/api/run';
+      const headers = { 'Content-Type': 'application/json' };
+      if (authToken) headers.Authorization = 'Bearer ' + authToken;
       res = await fetchWithTimeout(runUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify(payload)
       }, 28000);
     } catch (err) {
@@ -152,6 +163,11 @@
     }
     let data = null;
     try { data = await res.json(); } catch (_e) { data = null; }
+    if (res.status === 401 && data && data.authRequired && JA.auth) {
+      const ok = await JA.auth.openLoginModal();
+      if (ok) return runViaLocal(files, stdin);
+      throw new Error('Connexion par email requise pour exécuter le code.');
+    }
     if (!res.ok) throw new Error((data && data.error) || ('réponse HTTP ' + res.status));
     if (!data || typeof data !== 'object') throw new Error('réponse invalide du serveur local');
     return {

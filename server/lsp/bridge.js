@@ -15,6 +15,7 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { acceptUpgrade } = require('./ws');
 const { getClientIp } = require('../rate-limit');
+const { isAuthRequired, verifyRequestAuth } = require('../auth');
 
 const LSP_PATH = '/lsp/java';
 const VIRTUAL_ROOT = 'file:///workspace';
@@ -499,7 +500,7 @@ class LspSession {
 }
 
 function attachLspBridge(server) {
-  server.on('upgrade', function (req, socket, head) {
+  server.on('upgrade', async function (req, socket, head) {
     let pathname = '';
     try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch (_e) { pathname = ''; }
     if (pathname !== LSP_PATH) {
@@ -508,13 +509,23 @@ function attachLspBridge(server) {
       return;
     }
 
-    const ip = getClientIp(req);
-    // Si la même IP ouvre un nouvel onglet, fermer sa plus ancienne session LSP
-    const sameIp = Array.from(sessions).filter(function (s) { return s.clientIp === ip; });
-    if (sameIp.length >= MAX_LSP_PER_IP) {
-      sameIp.sort(function (a, b) { return a.lastActivityAt - b.lastActivityAt; });
-      while (sameIp.length >= MAX_LSP_PER_IP) {
-        const old = sameIp.shift();
+    let ownerKey = getClientIp(req);
+    if (isAuthRequired()) {
+      const user = await verifyRequestAuth(req);
+      if (!user) {
+        try { socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); } catch (_e) { /* ignore */ }
+        socket.destroy();
+        return;
+      }
+      ownerKey = 'user:' + user.id;
+    }
+
+    // Si le même utilisateur/IP ouvre un nouvel onglet, fermer sa plus ancienne session LSP
+    const sameOwner = Array.from(sessions).filter(function (s) { return s.clientIp === ownerKey; });
+    if (sameOwner.length >= MAX_LSP_PER_IP) {
+      sameOwner.sort(function (a, b) { return a.lastActivityAt - b.lastActivityAt; });
+      while (sameOwner.length >= MAX_LSP_PER_IP) {
+        const old = sameOwner.shift();
         try { old.closeSocket(1000, 'replaced by newer tab'); } catch (_e) { /* ignore */ }
       }
     }
@@ -529,6 +540,7 @@ function attachLspBridge(server) {
     }
 
     const session = new LspSession(socket, req, head);
+    session.clientIp = ownerKey;
     sessions.add(session);
   });
 }

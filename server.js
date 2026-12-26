@@ -20,16 +20,25 @@ const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
+const {
+  isAuthConfigured,
+  isAuthRequired,
+  verifyRequestAuth,
+  handleRequestOtp,
+  handleVerifyOtp,
+  handleRefresh,
+  handleMe
+} = require('./server/auth');
 
 const RUN_LIMIT = Math.max(1, Number(process.env.RUN_RATE_LIMIT) || 20);
 const RUN_WINDOW_MS = Math.max(10000, Number(process.env.RUN_RATE_WINDOW_MS) || 10 * 60 * 1000);
 const AI_LIMIT = Math.max(1, Number(process.env.AI_RATE_LIMIT) || 30);
 const AI_WINDOW_MS = Math.max(10000, Number(process.env.AI_RATE_WINDOW_MS) || 10 * 60 * 1000);
 
-function enforceRateLimit(req, res, bucket, limit, windowMs, label) {
+function enforceRateLimit(req, res, bucket, limit, windowMs, label, keyOverride) {
   if (!isRateLimitEnforced(req)) return true;
-  const ip = getClientIp(req);
-  const verdict = consume(bucket, ip, limit, windowMs);
+  const key = keyOverride || getClientIp(req);
+  const verdict = consume(bucket, key, limit, windowMs);
   res.setHeader('X-RateLimit-Limit', String(limit));
   res.setHeader('X-RateLimit-Remaining', String(verdict.remaining));
   if (!verdict.ok) {
@@ -98,15 +107,50 @@ const server = http.createServer(function (req, res) {
       hasEnvGroqKey: hasEnvGroqKey(),
       reviews: true,
       aiProxy: true,
+      authConfigured: isAuthConfigured(),
+      authRequired: isAuthRequired(),
       lsp: lspStatus(),
       limits: LIMITS
     });
   }
 
+  if (pathname === '/api/auth/request-otp') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    return dispatchAsync(handleRequestOtp, req, res, 'Erreur auth : ');
+  }
+
+  if (pathname === '/api/auth/verify-otp') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    return dispatchAsync(handleVerifyOtp, req, res, 'Erreur auth : ');
+  }
+
+  if (pathname === '/api/auth/refresh') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    return dispatchAsync(handleRefresh, req, res, 'Erreur auth : ');
+  }
+
+  if (pathname === '/api/auth/me') {
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    return dispatchAsync(handleMe, req, res, 'Erreur auth : ');
+  }
+
   if (pathname === '/api/run') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
-    if (!enforceRateLimit(req, res, 'run', RUN_LIMIT, RUN_WINDOW_MS, 'exécutions Java')) return;
-    return dispatchAsync(handleRun, req, res, 'Erreur interne : ');
+    return dispatchAsync(async function (request, response) {
+      let rateKey = null;
+      if (isAuthRequired()) {
+        const user = await verifyRequestAuth(request);
+        if (!user) {
+          return sendJson(response, 401, {
+            error: 'Connexion par email requise pour exécuter du code Java.',
+            authRequired: true
+          });
+        }
+        rateKey = 'user:' + user.id;
+      }
+      if (!enforceRateLimit(request, response, 'run', RUN_LIMIT, RUN_WINDOW_MS, 'exécutions Java', rateKey)) return;
+      return handleRun(request, response);
+    }, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/groq-models') {

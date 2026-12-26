@@ -82,11 +82,15 @@
     }
 
     endpoint() {
+      let base = null;
       if (JA.env && typeof JA.env.wsUrl === 'function') {
-        return JA.env.wsUrl('/lsp/java');
+        base = JA.env.wsUrl('/lsp/java');
+      } else if (/^https?:$/.test(location.protocol)) {
+        base = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lsp/java';
       }
-      if (!/^https?:$/.test(location.protocol)) return null;
-      return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lsp/java';
+      if (!base) return null;
+      const token = JA.auth && typeof JA.auth.getAccessToken === 'function' ? JA.auth.getAccessToken() : '';
+      return token ? (base + '?token=' + encodeURIComponent(token)) : base;
     }
 
     onDiagnostics(fn) {
@@ -575,6 +579,12 @@
     if (JA.env && typeof JA.env.probe === 'function') {
       JA.env.probe().then(function (info) {
         if (info && info.lspAvailable) {
+          if (info.authRequired && JA.auth && !JA.auth.isSignedIn()) {
+            JA.LSP.setStatus('idle', 'Connectez-vous par email pour activer LSP Java.');
+            return;
+          }
+          const el = document.getElementById('lsp-status');
+          if (el) el.hidden = false;
           JA.LSP.connect();
         } else {
           JA.LSP.fatal = true;
