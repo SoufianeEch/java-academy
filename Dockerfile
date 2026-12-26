@@ -1,11 +1,11 @@
 # ============================================================================
-# Java Academy — Lightweight Docker Image for Render Free (512 MB RAM)
+# Java Academy — Lightweight Docker Image (Railway / Docker hosts)
 # Inclut : Node.js 22 + OpenJDK 21 (javac/java multi-fichiers + /api/reviews)
 # ============================================================================
 FROM node:22-bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    PORT=10000 \
+    PORT=8080 \
     HOST=0.0.0.0 \
     CORS_ORIGINS=https://soufianeech.github.io
 
@@ -28,6 +28,6 @@ COPY --chown=user:user vendor ./vendor
 RUN mkdir -p /app/.data && chown -R user:user /app/.data
 
 USER user
-EXPOSE 10000
+EXPOSE 8080
 
 CMD ["node", "server.js"]

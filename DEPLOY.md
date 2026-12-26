@@ -64,28 +64,27 @@ curl -H "Authorization: Bearer VOTRE_TOKEN" \
 
 ---
 
-## Option 3 : Backend Java 21 + Avis gratuit sur Render (Sans carte bancaire)
+## Option 3 : Backend Java 21 + Avis sur Railway (Docker)
 
-Render offre un **Free Web Service** (512 Mo RAM, HTTPS automatique) qui déploie directement depuis votre dépôt GitHub via le `Dockerfile` et `render.yaml` inclus.
+Railway déploie directement depuis votre dépôt GitHub via le `Dockerfile` et `railway.json` inclus (connexion GitHub, sans carte pour le plan gratuit / essai).
 
-### 1. Déployer sur Render
-1. Connectez-vous sur [dashboard.render.com](https://dashboard.render.com) avec GitHub (aucune carte requise).
-2. Cliquez sur **New + → Web Service** (ou **Blueprint** pour détecter `render.yaml` automatiquement).
-3. Sélectionnez `SoufianeEch/java-academy` (branche `master`), runtime **Docker**, plan **Free**.
-4. Variables d'environnement (déjà préconfigurées dans `Dockerfile` / `render.yaml`) :
-   - `HOST=0.0.0.0`
+### 1. Déployer sur Railway
+1. Connectez-vous sur [railway.com](https://railway.com) avec votre compte GitHub.
+2. Cliquez sur **New Project → Deploy from GitHub repo** et sélectionnez `SoufianeEch/java-academy`.
+3. Railway détecte automatiquement `Dockerfile` et `railway.json` (build Node 22 + OpenJDK 21 + health check `/api/health`).
+4. Une fois le déploiement actif, ouvrez l'onglet **Settings → Networking → Generate Domain** pour obtenir votre URL HTTPS (ex. `https://java-academy-production.up.railway.app`).
+5. *(Optionnel)* Dans **Variables**, vérifiez ou ajustez :
    - `CORS_ORIGINS=https://soufianeech.github.io`
-5. Cliquez sur **Deploy Web Service**.
+   - `HOST=0.0.0.0`
 
-### 2. Connecter votre site GitHub Pages au backend Render
-1. Une fois le déploiement **Live**, copiez l'URL Render :
-   `https://java-academy-api.onrender.com` (ou l'URL générée).
+### 2. Connecter votre site GitHub Pages au backend Railway
+1. Copiez l'URL générée par Railway.
 2. Dans `js/core/env.js`, renseignez :
    ```js
-   apiBase: 'https://java-academy-api.onrender.com',
+   apiBase: 'https://votre-app.up.railway.app',
    ```
 3. Commitez et poussez sur `master` — votre site GitHub Pages utilisera automatiquement :
    - Compilation & exécution Java **multi-fichiers** native (JDK 21)
    - Enregistrement des avis sur `/api/reviews`
-   - Repli automatique sur Judge0 CE si l'instance Render est en veille.
+   - Repli automatique sur Judge0 CE si le backend est indisponible.
 
