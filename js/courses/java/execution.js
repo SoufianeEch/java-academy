@@ -410,7 +410,8 @@
     if (lastResult) {
       if (lastResult.provider === 'local') {
         cls = 'is-local';
-        text = 'Serveur local · ' + (lastResult.runner || JA.runtime.localJavaVersion || 'JDK');
+        const isRemote = Boolean(JA.env && JA.env.config && JA.env.config.apiBase);
+        text = (isRemote ? 'Cloud JDK · ' : 'Serveur local · ') + (lastResult.runner || JA.runtime.localJavaVersion || 'JDK');
       } else if (lastResult.provider === 'judge0') {
         cls = 'is-ready';
         text = 'Judge0 CE · prêt';
@@ -451,7 +452,8 @@
       text = 'Piston · ' + shortHost(JA.state.settings.pistonUrl);
     } else if (JA.runtime.localAvailable) {
       cls = 'is-local';
-      text = 'Serveur local · ' + (JA.runtime.localJavaVersion || 'JDK');
+      const isRemote = Boolean(JA.env && JA.env.config && JA.env.config.apiBase);
+      text = (isRemote ? 'Cloud JDK · ' : 'Serveur local · ') + (JA.runtime.localJavaVersion || 'JDK');
     } else {
       cls = 'is-ready';
       text = 'Judge0 CE · prêt';
