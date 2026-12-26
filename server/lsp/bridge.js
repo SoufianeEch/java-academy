@@ -255,13 +255,16 @@ class LspSession {
       });
       if (!jar) return null;
       const sessionConfigDir = path.join(this.rootDir, 'config');
-      fs.cpSync(srcConfigDir, sessionConfigDir, { recursive: true });
+      fs.mkdirSync(sessionConfigDir, { recursive: true });
       return {
         cmd: 'java',
         args: [
           '-Declipse.application=org.eclipse.jdt.ls.core.id1',
           '-Dosgi.bundles.defaultStartLevel=4',
           '-Declipse.product=org.eclipse.jdt.ls.core.product',
+          '-Dosgi.sharedConfiguration.area=' + srcConfigDir,
+          '-Dosgi.sharedConfiguration.area.readOnly=true',
+          '-Dosgi.configuration.area=' + sessionConfigDir,
           '-Dlog.protocol=true',
           '-Dlog.level=ERROR',
           '-Xmx' + LSP_JVM_XMX,
@@ -269,7 +272,7 @@ class LspSession {
           '--add-opens', 'java.base/java.util=ALL-UNNAMED',
           '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
           '-jar', path.join(pluginsDir, jar),
-          '-configuration', sessionConfigDir,
+          '-configuration', srcConfigDir,
           '-data', this.dataDir
         ]
       };

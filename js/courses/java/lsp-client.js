@@ -577,14 +577,18 @@
       if (el) el.hidden = true;
     }
     if (JA.env && typeof JA.env.probe === 'function') {
-      JA.env.probe().then(function (info) {
+      JA.env.probe().then(async function (info) {
         if (info && info.lspAvailable) {
-          if (info.authRequired && JA.auth && !JA.auth.isSignedIn()) {
-            JA.LSP.setStatus('idle', 'Connectez-vous par email pour activer LSP Java.');
-            return;
+          if (info.authRequired && JA.auth) {
+            const token = await JA.auth.refreshIfNeeded();
+            if (!token) {
+              JA.LSP.setStatus('idle', 'Connectez-vous par email pour activer LSP Java.');
+              return;
+            }
           }
           const el = document.getElementById('lsp-status');
           if (el) el.hidden = false;
+          JA.LSP.fatal = false;
           JA.LSP.connect();
         } else {
           JA.LSP.fatal = true;
