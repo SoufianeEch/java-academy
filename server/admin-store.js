@@ -225,11 +225,15 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   totalRequests: 0,
   byRoute: {},
   byStatus: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 },
-  hourly: {}
+  hourly: {},
+  daily: {},
+  monthly: {}
 });
 if (!trafficState.byRoute) trafficState.byRoute = {};
 if (!trafficState.byStatus) trafficState.byStatus = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
 if (!trafficState.hourly) trafficState.hourly = {};
+if (!trafficState.daily) trafficState.daily = {};
+if (!trafficState.monthly) trafficState.monthly = {};
 
 const recentEvents = [];
 let trafficDirty = false;
@@ -259,11 +263,13 @@ function classifyRoute(pathname) {
   return 'assets';
 }
 
-function pruneOldHours() {
-  const keys = Object.keys(trafficState.hourly).sort();
-  while (keys.length > 48) {
-    delete trafficState.hourly[keys.shift()];
-  }
+function pruneOldBuckets() {
+  const hKeys = Object.keys(trafficState.hourly).sort();
+  while (hKeys.length > 48) delete trafficState.hourly[hKeys.shift()];
+  const dKeys = Object.keys(trafficState.daily).sort();
+  while (dKeys.length > 400) delete trafficState.daily[dKeys.shift()];
+  const mKeys = Object.keys(trafficState.monthly).sort();
+  while (mKeys.length > 36) delete trafficState.monthly[mKeys.shift()];
 }
 
 function recordTraffic(req, res, pathname, startMs) {
@@ -274,14 +280,19 @@ function recordTraffic(req, res, pathname, startMs) {
   const ms = Math.max(0, Date.now() - startMs);
   const ipHash = hashIp(getClientIp(req));
   const now = new Date();
-  const hourKey = now.toISOString().slice(0, 13) + ':00';
+  const iso = now.toISOString();
+  const hourKey = iso.slice(0, 13) + ':00';
+  const dayKey = iso.slice(0, 10);
+  const monthKey = iso.slice(0, 7);
 
   trafficState.totalRequests = (trafficState.totalRequests || 0) + 1;
   trafficState.byRoute[bucket] = (trafficState.byRoute[bucket] || 0) + 1;
   const sGroup = status >= 500 ? '5xx' : (status >= 400 ? '4xx' : (status >= 300 ? '3xx' : '2xx'));
   trafficState.byStatus[sGroup] = (trafficState.byStatus[sGroup] || 0) + 1;
   trafficState.hourly[hourKey] = (trafficState.hourly[hourKey] || 0) + 1;
-  pruneOldHours();
+  trafficState.daily[dayKey] = (trafficState.daily[dayKey] || 0) + 1;
+  trafficState.monthly[monthKey] = (trafficState.monthly[monthKey] || 0) + 1;
+  pruneOldBuckets();
 
   if (pathname.startsWith('/api/') || bucket === 'pages') {
     recentEvents.unshift({
@@ -355,12 +366,46 @@ function buildLast24hSeries() {
     const d = new Date(now.getTime() - i * 3600 * 1000);
     const key = d.toISOString().slice(0, 13) + ':00';
     out.push({
+      label: key.slice(11, 16),
       hour: key.slice(11, 16),
       key: key,
       count: trafficState.hourly[key] || 0
     });
   }
   return out;
+}
+
+function buildDailySeries(days) {
+  const out = [];
+  const now = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86400 * 1000);
+    const key = d.toISOString().slice(0, 10);
+    const ddmm = key.slice(8, 10) + '/' + key.slice(5, 7);
+    out.push({ label: ddmm, key: key, count: trafficState.daily[key] || 0 });
+  }
+  return out;
+}
+
+function buildYearlySeries() {
+  const out = [];
+  const now = new Date();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const mmyy = key.slice(5, 7) + '/' + key.slice(2, 4);
+    out.push({ label: mmyy, key: key, count: trafficState.monthly[key] || 0 });
+  }
+  return out;
+}
+
+function buildAllSeries() {
+  return {
+    '24h': buildLast24hSeries(),
+    '7d': buildDailySeries(7),
+    '30d': buildDailySeries(30),
+    '1y': buildYearlySeries()
+  };
 }
 
 /* ----------------------------- Admin HTTP Router ------------------------- */
@@ -395,7 +440,8 @@ async function handleAdmin(req, res, meta) {
         totalRequests: trafficState.totalRequests || 0,
         byRoute: trafficState.byRoute,
         byStatus: trafficState.byStatus,
-        last24h: buildLast24hSeries()
+        last24h: buildLast24hSeries(),
+        series: buildAllSeries()
       },
       reviews: {
         total: reviews.length,
@@ -534,6 +580,7 @@ async function handleAdmin(req, res, meta) {
       byRoute: trafficState.byRoute,
       byStatus: trafficState.byStatus,
       last24h: buildLast24hSeries(),
+      series: buildAllSeries(),
       recent: recentEvents
     });
   }
