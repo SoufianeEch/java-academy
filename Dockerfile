@@ -79,7 +79,7 @@ RUN node -e ' \
 RUN useradd -m appuser
 WORKDIR /app
 
-COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html ./
+COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html favicon.ico manifest.webmanifest ./
 COPY --chown=appuser:appuser server ./server
 COPY --chown=appuser:appuser css ./css
 COPY --chown=appuser:appuser js ./js
@@ -91,6 +91,9 @@ RUN mkdir -p /app/.data /home/appuser/.cache && \
     chown -R appuser:appuser /app/.data /home/appuser/.cache /opt/jdtls
 
 EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" || exit 1
 
 # Fix mounted Railway Volume (/app/.data) ownership at boot, then drop privileges while preserving PATH, JAVA_HOME & JDTLS_BIN
 CMD ["sh", "-c", "mkdir -p /app/.data && chown -R appuser:appuser /app/.data && exec setpriv --reuid=appuser --regid=appuser --clear-groups -- node server.js"]
