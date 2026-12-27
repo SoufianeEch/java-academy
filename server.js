@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isBlocked, trackUser, recordTraffic, recordError, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordError, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -104,9 +104,22 @@ const server = http.createServer(function (req, res) {
       return handleAdmin(request, response, {
         java: getJavaInfo(),
         lsp: lspStatus(),
-        sql: { engine: getSqlEngine() }
+        sql: { engine: getSqlEngine() },
+        onPowerOff: function () { shutdownLspSessions(); },
+        onRestart: function () { shutdown(); }
       });
     }, req, res, 'Erreur admin : ');
+  }
+
+  // Mode Hors ligne (Kill-Switch administrateur)
+  if (!isServerOnline() && pathname !== '/api/health') {
+    const pwr = getPowerState();
+    if (pathname.startsWith('/api/')) {
+      return sendJson(res, 503, { error: pwr.message, maintenance: true });
+    }
+    res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maintenance · Learn Academy</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafafa;color:#111318;font-family:system-ui,sans-serif;padding:24px;text-align:center}main{max-width:440px}h1{font-size:22px;font-weight:600;margin:0 0 8px}p{color:#6b7280;margin:0;line-height:1.5}</style></head><body><main><h1>Learn Academy — Hors ligne</h1><p>' + String(pwr.message || '').replace(/</g, '&lt;') + '</p></main></body></html>');
+    return;
   }
 
   // Blocage IP global sur les routes publiques d'exécution/IA/auth/avis

@@ -22,6 +22,7 @@ const BLOCKED_PATH = path.join(DATA_DIR, 'blocked.json');
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const TRAFFIC_PATH = path.join(DATA_DIR, 'traffic.json');
 const ERRORS_PATH = path.join(DATA_DIR, 'errors.json');
+const POWER_PATH = path.join(DATA_DIR, 'power.json');
 const REVIEWS_PATH = path.join(DATA_DIR, 'reviews.jsonl');
 
 const MAX_RECENT_EVENTS = 250;
@@ -82,6 +83,32 @@ function readJsonSyncSafe(filePath, fallback) {
   } catch (_e) {
     return fallback;
   }
+}
+
+/* ----------------------------- Server Power / Kill-Switch ---------------- */
+const powerState = readJsonSyncSafe(POWER_PATH, {
+  online: true,
+  message: 'La plateforme est temporairement hors ligne pour maintenance.',
+  updatedAt: null
+});
+if (typeof powerState.online !== 'boolean') powerState.online = true;
+
+function isServerOnline() {
+  return powerState.online !== false;
+}
+
+function getPowerState() {
+  return Object.assign({}, powerState);
+}
+
+async function setPowerState(online, message) {
+  powerState.online = Boolean(online);
+  if (typeof message === 'string' && message.trim()) {
+    powerState.message = message.trim().slice(0, 240);
+  }
+  powerState.updatedAt = new Date().toISOString();
+  await atomicWriteJson(POWER_PATH, powerState);
+  return getPowerState();
 }
 
 /* ----------------------------- Blocklist (RAM + JSON) -------------------- */
@@ -430,6 +457,8 @@ async function handleAdmin(req, res, meta) {
     return sendJson(res, 200, {
       ok: true,
       server: {
+        online: isServerOnline(),
+        power: getPowerState(),
         uptimeSec: Math.floor(process.uptime()),
         memoryMb: Math.round(mem.rss / (1024 * 1024)),
         java: meta && meta.java ? meta.java : null,
@@ -594,6 +623,7 @@ async function handleAdmin(req, res, meta) {
     };
     return sendJson(res, 200, {
       ok: true,
+      power: getPowerState(),
       process: {
         pid: process.pid,
         nodeVersion: process.version,
@@ -627,6 +657,27 @@ async function handleAdmin(req, res, meta) {
     });
   }
 
+  if (pathname === '/api/admin/power' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const nextOnline = Boolean(body.online);
+    const updated = await setPowerState(nextOnline, body.message);
+    if (!nextOnline && meta && typeof meta.onPowerOff === 'function') {
+      try { meta.onPowerOff(); } catch (_e) { /* ignore */ }
+    }
+    return sendJson(res, 200, { ok: true, power: updated });
+  }
+
+  if (pathname === '/api/admin/restart' && req.method === 'POST') {
+    sendJson(res, 200, { ok: true, restarting: true });
+    if (meta && typeof meta.onRestart === 'function') {
+      setTimeout(function () { meta.onRestart(); }, 300);
+    }
+    return;
+  }
+
   return sendJson(res, 404, { error: 'Route admin introuvable.' });
 }
 
@@ -634,6 +685,8 @@ module.exports = {
   hashIp,
   normalizeEmail,
   isValidEmail,
+  isServerOnline,
+  getPowerState,
   isBlocked,
   trackUser,
   recordTraffic,
