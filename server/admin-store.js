@@ -805,22 +805,29 @@ async function handleAdmin(req, res, meta) {
       return sendJson(res, 400, { error: 'Aucun modèle Groq disponible pour cette clé API. Vérifiez vos paramètres IA.' });
     }
 
+    const isVisualize = /^\/visualize(?:\s+|$)/i.test(question);
     const adminSystem = [
-      "Tu es l'assistant administrateur privé et privilégié de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
-      "L'utilisateur qui te parle EST l'administrateur authentifié de la plateforme. Tu ne dois JAMAIS refuser ses demandes d'administration ni te présenter comme un tuteur Java.",
-      "Réponds toujours en français, de manière claire, structurée et professionnelle (titres ##, tableaux Markdown, listes courtes, chiffres précis).",
-      "N'utilise JAMAIS de balises HTML brutes comme <br>, <b> ou <i> dans tes tableaux ou listes ; sépare plusieurs valeurs dans une même cellule par ' · ' ou utilise plusieurs lignes.",
-      "Si tu veux montrer un schéma ou un flux d'architecture, utilise un bloc :::diagram ... ::: (syntaxe dir: LR, node id \"Label\" [accent|green|amber|red], a -> b).",
-      "Si tu recommandes une action concrète, ajoute à la fin de ta réponse des balises exactes (une par ligne) parmi :",
-      "- [ACTION:block_email:adresse@exemple.com]",
-      "- [ACTION:block_ip:hash_ip]",
-      "- [ACTION:export_csv]",
-      "- [ACTION:power_off]",
-      "- [ACTION:power_on]",
+      "Tu es l'assistant administrateur privé de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
+      "L'utilisateur qui te parle EST l'administrateur authentifié. Ne refuse jamais ses demandes d'administration et ne te présente jamais comme un tuteur Java.",
+      "Réponds en français de manière claire, structurée et professionnelle (titres ##, tableaux Markdown, listes courtes, chiffres précis).",
+      "RÈGLE STRICTE : N'utilise JAMAIS d'emojis Unicode (pas de ✅, ❌, ⚠️, 🚫, 📊, 🚀, 🔥, etc.) ni de balises HTML brutes (<br>, <b>) nulle part, et aucune icône dans les blocs de code.",
+      "SCHÉMAS SVG : Quand l'administrateur demande un schéma, un graphe, un flux ou utilise /visualize, produis un bloc :::diagram valide avec cette syntaxe exacte :",
+      ":::diagram Titre du schéma",
+      "dir: LR",
+      "node a \"Client / Pages\" [accent]",
+      "  sub: 120 visites",
+      "node b \"API Railway\" [green]",
+      "  sub: 70 Mo RAM",
+      "a -> b : /api/run",
+      ":::",
+      "Tones autorisés : [accent], [green], [amber], [red], [muted]. Directions : LR ou TB.",
+      isVisualize ? "L'administrateur a demandé /visualize : génère un schéma :::diagram clair et pertinent basé sur les données en direct, suivi d'un bref commentaire." : "",
+      "Si tu recommandes une action concrète, ajoute à la fin de ta réponse (une par ligne) :",
+      "[ACTION:block_email:adresse@exemple.com] ou [ACTION:block_ip:hash_ip] ou [ACTION:export_csv] ou [ACTION:power_off] ou [ACTION:power_on]",
       "",
       "ÉTAT EN DIRECT DE LA PLATEFORME :",
       snapshot || '{}'
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 
     const messages = [{ role: 'system', content: adminSystem }];
     history.forEach(function (m) {
