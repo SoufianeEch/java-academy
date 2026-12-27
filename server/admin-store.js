@@ -254,7 +254,8 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   byStatus: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 },
   hourly: {},
   daily: {},
-  monthly: {}
+  monthly: {},
+  recent: []
 });
 if (!trafficState.byRoute) trafficState.byRoute = {};
 if (!trafficState.byStatus) trafficState.byStatus = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
@@ -262,9 +263,26 @@ if (!trafficState.hourly) trafficState.hourly = {};
 if (!trafficState.daily) trafficState.daily = {};
 if (!trafficState.monthly) trafficState.monthly = {};
 
-const recentEvents = [];
+const recentEvents = Array.isArray(trafficState.recent) ? trafficState.recent.slice(0, MAX_RECENT_EVENTS) : [];
+trafficState.recent = recentEvents;
 let trafficDirty = false;
 let trafficSaveTimer = null;
+
+function flushStateSync() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (trafficDirty) {
+      trafficState.recent = recentEvents;
+      fs.writeFileSync(TRAFFIC_PATH, JSON.stringify(trafficState, null, 2), 'utf8');
+      trafficDirty = false;
+    }
+    if (usersDirty) {
+      fs.writeFileSync(USERS_PATH, JSON.stringify(usersState, null, 2), 'utf8');
+      usersDirty = false;
+    }
+  } catch (_e) { /* ignore on exit */ }
+}
+process.on('beforeExit', flushStateSync);
 
 function scheduleTrafficSave() {
   trafficDirty = true;
@@ -273,8 +291,9 @@ function scheduleTrafficSave() {
     trafficSaveTimer = null;
     if (!trafficDirty) return;
     trafficDirty = false;
+    trafficState.recent = recentEvents;
     atomicWriteJson(TRAFFIC_PATH, trafficState).catch(function () {});
-  }, 15000);
+  }, 10000);
   if (trafficSaveTimer.unref) trafficSaveTimer.unref();
 }
 
@@ -671,11 +690,114 @@ async function handleAdmin(req, res, meta) {
   }
 
   if (pathname === '/api/admin/restart' && req.method === 'POST') {
+    flushStateSync();
     sendJson(res, 200, { ok: true, restarting: true });
     if (meta && typeof meta.onRestart === 'function') {
       setTimeout(function () { meta.onRestart(); }, 300);
     }
     return;
+  }
+
+  /* Dedicated Admin AI Assistant (completely separate from student Java Tutor) */
+  if (pathname === '/api/admin/ask' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, 64 * 1024)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const apiKey = String(body.apiKey || process.env.GROQ_API_KEY || '').trim();
+    if (!apiKey) {
+      return sendJson(res, 401, { error: 'Clé GROQ_API_KEY manquante dans .env ou sur Railway.' });
+    }
+    const question = String(body.question || '').trim();
+    if (!question) return sendJson(res, 400, { error: 'Question vide.' });
+
+    const snapshot = typeof body.snapshot === 'string' ? body.snapshot.slice(0, 12000) : '';
+    const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
+    const model = String(body.model || process.env.GROQ_ADMIN_MODEL || 'llama-3.3-70b-versatile').trim();
+
+    const adminSystem = [
+      "Tu es l'assistant administrateur privé et privilégié de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
+      "L'utilisateur qui te parle EST l'administrateur authentifié de la plateforme. Tu ne dois JAMAIS refuser ses demandes d'administration ni te présenter comme un tuteur Java.",
+      "Réponds toujours en français, de manière claire, structurée et professionnelle (titres ##, tableaux Markdown, listes courtes, chiffres précis).",
+      "Si tu veux montrer un schéma ou un flux d'architecture, utilise un bloc :::diagram ... ::: (syntaxe dir: LR, node id \"Label\" [accent|green|amber|red], a -> b).",
+      "Si tu recommandes une action concrète, ajoute à la fin de ta réponse des balises exactes (une par ligne) parmi :",
+      "- [ACTION:block_email:adresse@exemple.com]",
+      "- [ACTION:block_ip:hash_ip]",
+      "- [ACTION:export_csv]",
+      "- [ACTION:power_off]",
+      "- [ACTION:power_on]",
+      "",
+      "ÉTAT EN DIRECT DE LA PLATEFORME :",
+      snapshot || '{}'
+    ].join('\n');
+
+    const messages = [{ role: 'system', content: adminSystem }];
+    history.forEach(function (m) {
+      if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') {
+        messages.push({ role: m.role, content: m.content.slice(0, 3000) });
+      }
+    });
+    messages.push({ role: 'user', content: question });
+
+    try {
+      const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: messages,
+          temperature: 0.3,
+          max_tokens: 1400,
+          stream: true
+        })
+      });
+
+      if (!upstream.ok) {
+        const errJson = await upstream.json().catch(function () { return {}; });
+        const msg = (errJson && errJson.error && errJson.error.message) || ('Erreur Groq HTTP ' + upstream.status);
+        return sendJson(res, upstream.status, { error: msg });
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store',
+        Connection: 'keep-alive'
+      });
+
+      const reader = upstream.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buf += decoder.decode(chunk.value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') {
+            res.write('data: {"done":true}\n\n');
+            continue;
+          }
+          try {
+            const parsed = JSON.parse(payload);
+            const delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
+            if (delta) res.write('data: ' + JSON.stringify({ delta: delta }) + '\n\n');
+          } catch (_e) { /* skip */ }
+        }
+      }
+      res.end();
+      return;
+    } catch (err) {
+      if (!res.headersSent) return sendJson(res, 502, { error: 'Erreur Groq : ' + (err && err.message ? err.message : err) });
+      res.end();
+      return;
+    }
   }
 
   return sendJson(res, 404, { error: 'Route admin introuvable.' });
