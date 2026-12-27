@@ -24,6 +24,7 @@ const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-lim
 const {
   isAuthConfigured,
   isAuthRequired,
+  purgeUserTokens,
   verifyRequestAuth,
   handleRequestOtp,
   handleVerifyOtp,
@@ -106,7 +107,8 @@ const server = http.createServer(function (req, res) {
         lsp: lspStatus(),
         sql: { engine: getSqlEngine() },
         onPowerOff: function () { shutdownLspSessions(); },
-        onRestart: function () { shutdown(); }
+        onRestart: function () { shutdown(); },
+        onDisconnectUser: function (email) { purgeUserTokens(email); }
       });
     }, req, res, 'Erreur admin : ');
   }

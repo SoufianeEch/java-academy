@@ -13,7 +13,7 @@
 
 const { sendJson, readBody } = require('./http');
 const { getClientIp, isRateLimitEnforced, consume } = require('./rate-limit');
-const { isBlocked, trackUser } = require('./admin-store');
+const { isBlocked, isTokenRevoked, trackUser } = require('./admin-store');
 
 const MAX_BODY = 16 * 1024;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -52,11 +52,39 @@ function extractToken(req) {
   return '';
 }
 
+function getJwtIssuedAtMs(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length < 2) return 0;
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    return payload && payload.iat ? Number(payload.iat) * 1000 : 0;
+  } catch (_e) {
+    return 0;
+  }
+}
+
+function purgeUserTokens(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return;
+  for (const entry of tokenCache.entries()) {
+    if (entry[1] && entry[1].user && String(entry[1].user.email || '').toLowerCase() === clean) {
+      tokenCache.delete(entry[0]);
+    }
+  }
+}
+
 async function verifyAccessToken(token) {
   if (!token || !isAuthConfigured()) return null;
+  const iatMs = getJwtIssuedAtMs(token);
   const cached = tokenCache.get(token);
   const now = Date.now();
-  if (cached && cached.expiresAt > now) return cached.user;
+  if (cached && cached.expiresAt > now) {
+    if (isTokenRevoked(cached.user.email, iatMs)) {
+      tokenCache.delete(token);
+      return null;
+    }
+    return cached.user;
+  }
 
   try {
     const res = await fetch(getSupabaseBase() + '/auth/v1/user', {
@@ -73,6 +101,10 @@ async function verifyAccessToken(token) {
     const data = await res.json().catch(function () { return null; });
     if (!data || !data.id) return null;
     const user = { id: String(data.id), email: String(data.email || '') };
+    if (isTokenRevoked(user.email, iatMs)) {
+      tokenCache.delete(token);
+      return null;
+    }
     tokenCache.set(token, { user: user, expiresAt: now + TOKEN_CACHE_TTL_MS });
     if (tokenCache.size > 2000) {
       for (const entry of tokenCache.entries()) {
@@ -236,6 +268,9 @@ async function handleRefresh(req, res) {
     id: String((result.data.user && result.data.user.id) || ''),
     email: String((result.data.user && result.data.user.email) || '')
   };
+  if (isTokenRevoked(user.email, getJwtIssuedAtMs(result.data.access_token))) {
+    return sendJson(res, 401, { error: 'Session révoquée par l’administrateur. Veuillez vous reconnecter.' });
+  }
   tokenCache.set(result.data.access_token, { user: user, expiresAt: Date.now() + TOKEN_CACHE_TTL_MS });
 
   return sendJson(res, 200, {
@@ -262,6 +297,7 @@ module.exports = {
   isAuthConfigured,
   isAuthRequired,
   extractToken,
+  purgeUserTokens,
   verifyAccessToken,
   verifyRequestAuth,
   handleRequestOtp,

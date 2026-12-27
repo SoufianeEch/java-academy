@@ -23,6 +23,7 @@ const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const TRAFFIC_PATH = path.join(DATA_DIR, 'traffic.json');
 const ERRORS_PATH = path.join(DATA_DIR, 'errors.json');
 const POWER_PATH = path.join(DATA_DIR, 'power.json');
+const REVOKED_PATH = path.join(DATA_DIR, 'revoked.json');
 const REVIEWS_PATH = path.join(DATA_DIR, 'reviews.jsonl');
 
 const MAX_RECENT_EVENTS = 250;
@@ -109,6 +110,27 @@ async function setPowerState(online, message) {
   powerState.updatedAt = new Date().toISOString();
   await atomicWriteJson(POWER_PATH, powerState);
   return getPowerState();
+}
+
+/* ----------------------------- Session Revocation (Force Disconnect) ----- */
+const revokedState = readJsonSyncSafe(REVOKED_PATH, {});
+
+function isTokenRevoked(email, issuedAtMs) {
+  const clean = normalizeEmail(email);
+  if (!clean) return false;
+  const cutoff = Number(revokedState[clean]) || 0;
+  if (!cutoff) return false;
+  // Si iat est connu et postérieur à la révocation, la nouvelle session est valide
+  if (issuedAtMs && issuedAtMs >= cutoff) return false;
+  return true;
+}
+
+async function revokeUserSessions(email) {
+  const clean = normalizeEmail(email);
+  if (!isValidEmail(clean)) throw new Error('Adresse email invalide.');
+  revokedState[clean] = Date.now();
+  await atomicWriteJson(REVOKED_PATH, revokedState);
+  return revokedState[clean];
 }
 
 /* ----------------------------- Blocklist (RAM + JSON) -------------------- */
@@ -636,6 +658,22 @@ async function handleAdmin(req, res, meta) {
     }
   }
 
+  if (pathname === '/api/admin/disconnect' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    try {
+      const revokedAt = await revokeUserSessions(body.email);
+      if (meta && typeof meta.onDisconnectUser === 'function') {
+        try { meta.onDisconnectUser(normalizeEmail(body.email)); } catch (_e) { /* ignore */ }
+      }
+      return sendJson(res, 200, { ok: true, email: normalizeEmail(body.email), revokedAt: revokedAt });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   if (pathname === '/api/admin/traffic' && req.method === 'GET') {
     return sendJson(res, 200, {
       ok: true,
@@ -862,6 +900,8 @@ module.exports = {
   isValidEmail,
   isServerOnline,
   getPowerState,
+  isTokenRevoked,
+  revokeUserSessions,
   isBlocked,
   trackUser,
   recordTraffic,
