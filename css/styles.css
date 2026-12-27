@@ -214,6 +214,42 @@
 }
 
 :root {
+  color-scheme: light;
+  --bg: #fafbfd;
+  --surface: #f2f4f8;
+  --surface-elevated: #e6eaf1;
+  --surface-hover: #dbe1ec;
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.17);
+
+  --text: #141821;
+  --text-prose: #232a36;
+  --text-secondary: #4a5364;
+  --text-muted: #5e687b;
+
+  --accent: #2563eb;
+  --accent-solid: #2563eb;
+  --accent-solid-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+
+  --green: #167c48;
+  --green-soft: rgba(22, 124, 72, 0.11);
+  --amber: #a16207;
+  --amber-soft: rgba(161, 98, 7, 0.11);
+  --red: #c5282c;
+  --red-soft: rgba(197, 40, 44, 0.1);
+
+  --tok-kw: #1d4ed8;
+  --tok-type: #0f6b82;
+  --tok-str: #156634;
+  --tok-num: #9a4d09;
+  --tok-comment: #5e687b;
+  --tok-anno: #6b3fa0;
+
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
+  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.12);
+
   --font-display: 'NewBlack', Georgia, 'Iowan Old Style', serif;
   --font-sans: 'Google Sans Flex', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -622,7 +658,6 @@
 }
 
 /* Crisp daylight theme (default global light mode) */
-:root,
 [data-palette="daylight"] {
   color-scheme: light;
   --bg: #fafbfd;
