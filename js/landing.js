@@ -4,6 +4,19 @@
   'use strict';
 
   var FALLBACK = [{ id: 'java-academy', title: 'Java Avancé', subtitle: 'POO, API Java, JDBC, Swing & JavaFX', meta: '', entry: 'java.html', status: 'active' }];
+  try {
+    if (/^https?:$/.test(location.protocol)) {
+      var h = String(location.hostname || '').toLowerCase();
+      var base = (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === 'java-academy-production.up.railway.app')
+        ? '' : 'https://java-academy-production.up.railway.app';
+      fetch(base + '/api/pageview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: 'index' }),
+        keepalive: true
+      }).catch(function () {});
+    }
+  } catch (_e) {}
   var PALETTE_THEME = { daylight: 'light', cahier: 'light', sage: 'light', mist: 'light', blush: 'light', chalk: 'light', honey: 'light', lilac: 'light', coral: 'light', orchid: 'light', latte: 'light', mint: 'light', cyberlight: 'light', sunset: 'light' };
 
   var MONO_STACKS = {

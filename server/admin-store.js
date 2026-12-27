@@ -251,6 +251,7 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   startedAt: new Date().toISOString(),
   totalRequests: 0,
   byRoute: {},
+  byPage: { index: 0, java: 0, bdd: 0, reviews: 0 },
   byStatus: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 },
   hourly: {},
   daily: {},
@@ -258,6 +259,7 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   recent: []
 });
 if (!trafficState.byRoute) trafficState.byRoute = {};
+if (!trafficState.byPage) trafficState.byPage = { index: 0, java: 0, bdd: 0, reviews: 0 };
 if (!trafficState.byStatus) trafficState.byStatus = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
 if (!trafficState.hourly) trafficState.hourly = {};
 if (!trafficState.daily) trafficState.daily = {};
@@ -297,6 +299,16 @@ function scheduleTrafficSave() {
     });
   }, 2000);
   if (trafficSaveTimer.unref) trafficSaveTimer.unref();
+}
+
+const ALLOWED_PAGES = new Set(['index', 'java', 'bdd', 'reviews']);
+
+function recordPageview(pageKey) {
+  const clean = String(pageKey || '').trim().toLowerCase();
+  if (!ALLOWED_PAGES.has(clean)) return false;
+  trafficState.byPage[clean] = (trafficState.byPage[clean] || 0) + 1;
+  scheduleTrafficSave();
+  return true;
 }
 
 function classifyRoute(pathname) {
@@ -489,6 +501,7 @@ async function handleAdmin(req, res, meta) {
       traffic: {
         totalRequests: trafficState.totalRequests || 0,
         byRoute: trafficState.byRoute,
+        byPage: trafficState.byPage,
         byStatus: trafficState.byStatus,
         last24h: buildLast24hSeries(),
         series: buildAllSeries()
@@ -628,6 +641,7 @@ async function handleAdmin(req, res, meta) {
       ok: true,
       totalRequests: trafficState.totalRequests || 0,
       byRoute: trafficState.byRoute,
+      byPage: trafficState.byPage,
       byStatus: trafficState.byStatus,
       last24h: buildLast24hSeries(),
       series: buildAllSeries(),
@@ -851,6 +865,7 @@ module.exports = {
   isBlocked,
   trackUser,
   recordTraffic,
+  recordPageview,
   recordError,
   flushStateSync,
   handleAdmin

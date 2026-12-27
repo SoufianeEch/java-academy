@@ -143,4 +143,21 @@
       return envState.mode !== 'local';
     }
   };
+
+  // Compteur de visite léger et anonyme (1 beacon silencieux au chargement)
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+    const file = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    const pageKey =
+      file.indexOf('java') === 0 ? 'java' :
+      file.indexOf('base-de-donnees') === 0 ? 'bdd' :
+      file.indexOf('reviews') === 0 ? 'reviews' : 'index';
+    try {
+      fetch(apiUrl('/api/pageview'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: pageKey }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (_e) { /* ignore */ }
+  }
 })(window.JA = window.JA || {});
