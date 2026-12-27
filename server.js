@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordError, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -282,6 +282,7 @@ detectJava().then(function () {
 });
 
 function shutdown() {
+  flushStateSync();
   const active = shutdownLspSessions();
   let exited = false;
   function finish() {

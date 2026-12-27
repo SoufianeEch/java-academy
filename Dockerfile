@@ -90,7 +90,7 @@ COPY --chown=appuser:appuser vendor ./vendor
 RUN mkdir -p /app/.data /home/appuser/.cache && \
     chown -R appuser:appuser /app/.data /home/appuser/.cache /opt/jdtls
 
-USER appuser
 EXPOSE 8080
 
-CMD ["node", "server.js"]
+# Fix mounted Railway Volume (/app/.data) ownership at boot, then drop privileges to appuser
+CMD ["sh", "-c", "mkdir -p /app/.data && chown -R appuser:appuser /app/.data && exec su -s /bin/sh appuser -c 'exec node server.js'"]

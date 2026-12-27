@@ -292,8 +292,10 @@ function scheduleTrafficSave() {
     if (!trafficDirty) return;
     trafficDirty = false;
     trafficState.recent = recentEvents;
-    atomicWriteJson(TRAFFIC_PATH, trafficState).catch(function () {});
-  }, 10000);
+    atomicWriteJson(TRAFFIC_PATH, trafficState).catch(function (err) {
+      console.error('[admin-store] failed to save traffic.json:', err && err.message ? err.message : err);
+    });
+  }, 2000);
   if (trafficSaveTimer.unref) trafficSaveTimer.unref();
 }
 
@@ -850,5 +852,6 @@ module.exports = {
   trackUser,
   recordTraffic,
   recordError,
+  flushStateSync,
   handleAdmin
 };
