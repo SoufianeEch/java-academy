@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const fsp = fs.promises;
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { sendJson, readBody } = require('./http');
@@ -20,9 +21,11 @@ const DATA_DIR = path.join(__dirname, '..', '.data');
 const BLOCKED_PATH = path.join(DATA_DIR, 'blocked.json');
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const TRAFFIC_PATH = path.join(DATA_DIR, 'traffic.json');
+const ERRORS_PATH = path.join(DATA_DIR, 'errors.json');
 const REVIEWS_PATH = path.join(DATA_DIR, 'reviews.jsonl');
 
-const MAX_RECENT_EVENTS = 200;
+const MAX_RECENT_EVENTS = 250;
+const MAX_ERROR_LOGS = 100;
 const MAX_USERS = 5000;
 const MAX_BODY = 16 * 1024;
 const IP_SALT = String(process.env.REVIEW_IP_SALT || 'learn-academy-ip-salt');
@@ -179,6 +182,43 @@ function trackUser(opts) {
   scheduleUsersSave();
 }
 
+/* ----------------------------- Error & Crash Log Ring Buffer ------------- */
+const errorLogs = readJsonSyncSafe(ERRORS_PATH, []);
+const safeErrorLogs = Array.isArray(errorLogs) ? errorLogs.slice(0, MAX_ERROR_LOGS) : [];
+let errorsSaveTimer = null;
+
+function scheduleErrorsSave() {
+  if (errorsSaveTimer) return;
+  errorsSaveTimer = setTimeout(function () {
+    errorsSaveTimer = null;
+    atomicWriteJson(ERRORS_PATH, safeErrorLogs).catch(function () {});
+  }, 5000);
+  if (errorsSaveTimer.unref) errorsSaveTimer.unref();
+}
+
+function recordError(level, source, message, stack) {
+  safeErrorLogs.unshift({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    ts: new Date().toISOString(),
+    level: level || 'error', // 'crash' | '5xx' | 'error' | 'warn'
+    source: String(source || 'server').slice(0, 80),
+    message: String(message || '').slice(0, 400),
+    stack: String(stack || '').slice(0, 1200)
+  });
+  if (safeErrorLogs.length > MAX_ERROR_LOGS) safeErrorLogs.length = MAX_ERROR_LOGS;
+  scheduleErrorsSave();
+}
+
+// Capture non-destructive des crashes / rejections sans empêcher Node de gérer le cycle normal
+process.on('uncaughtExceptionMonitor', function (err) {
+  recordError('crash', 'uncaughtException', err && err.message ? err.message : String(err), err && err.stack ? err.stack : '');
+});
+process.on('unhandledRejection', function (reason) {
+  const msg = reason && reason.message ? reason.message : String(reason);
+  const st = reason && reason.stack ? reason.stack : '';
+  recordError('crash', 'unhandledRejection', msg, st);
+});
+
 /* ----------------------------- Traffic Telemetry ------------------------- */
 const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   startedAt: new Date().toISOString(),
@@ -254,6 +294,9 @@ function recordTraffic(req, res, pathname, startMs) {
       email: (req._userEmail || '')
     });
     if (recentEvents.length > MAX_RECENT_EVENTS) recentEvents.length = MAX_RECENT_EVENTS;
+  }
+  if (status >= 500) {
+    recordError('5xx', req.method + ' ' + pathname, 'HTTP ' + status + ' (' + ms + ' ms)', 'ipHash=' + ipHash + (req._userEmail ? ' email=' + req._userEmail : ''));
   }
 
   scheduleTrafficSave();
@@ -495,6 +538,48 @@ async function handleAdmin(req, res, meta) {
     });
   }
 
+  if (pathname === '/api/admin/server-report' && req.method === 'GET') {
+    const mem = process.memoryUsage();
+    const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
+    const freeMemMb = Math.round(os.freemem() / (1024 * 1024));
+    const fileSizeKb = function (p) {
+      try { return Number((fs.statSync(p).size / 1024).toFixed(1)); } catch (_e) { return 0; }
+    };
+    return sendJson(res, 200, {
+      ok: true,
+      process: {
+        pid: process.pid,
+        nodeVersion: process.version,
+        platform: process.platform + ' ' + process.arch,
+        uptimeSec: Math.floor(process.uptime()),
+        rssMb: Math.round(mem.rss / (1024 * 1024)),
+        heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+        heapTotalMb: Math.round(mem.heapTotal / (1024 * 1024)),
+        externalMb: Math.round((mem.external || 0) / (1024 * 1024))
+      },
+      host: {
+        cpus: os.cpus().length,
+        loadAvg: os.loadavg().map(function (v) { return Number(v.toFixed(2)); }),
+        totalMemMb: totalMemMb,
+        freeMemMb: freeMemMb,
+        usedMemPct: totalMemMb ? Math.round(((totalMemMb - freeMemMb) / totalMemMb) * 100) : 0
+      },
+      subsystems: {
+        java: meta && meta.java ? meta.java : null,
+        lsp: meta && meta.lsp ? meta.lsp : null,
+        sql: meta && meta.sql ? meta.sql : null
+      },
+      storageKb: {
+        reviews: fileSizeKb(REVIEWS_PATH),
+        users: fileSizeKb(USERS_PATH),
+        traffic: fileSizeKb(TRAFFIC_PATH),
+        blocked: fileSizeKb(BLOCKED_PATH),
+        errors: fileSizeKb(ERRORS_PATH)
+      },
+      errors: safeErrorLogs
+    });
+  }
+
   return sendJson(res, 404, { error: 'Route admin introuvable.' });
 }
 
@@ -505,5 +590,6 @@ module.exports = {
   isBlocked,
   trackUser,
   recordTraffic,
+  recordError,
   handleAdmin
 };

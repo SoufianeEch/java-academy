@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isBlocked, trackUser, recordTraffic, handleAdmin } = require('./server/admin-store');
+const { isBlocked, trackUser, recordTraffic, recordError, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -77,6 +77,7 @@ function applyCors(req, res) {
 function dispatchAsync(handler, req, res, errorPrefix) {
   handler(req, res).catch(function (err) {
     const msg = errorPrefix + (err && err.message ? err.message : String(err));
+    recordError('error', (req.method || 'GET') + ' ' + ((req.url || '/').split('?')[0]), msg, err && err.stack ? err.stack : '');
     if (!res.headersSent) sendJson(res, 500, { error: msg });
     else res.end();
   });
