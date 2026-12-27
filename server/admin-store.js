@@ -713,7 +713,43 @@ async function handleAdmin(req, res, meta) {
 
     const snapshot = typeof body.snapshot === 'string' ? body.snapshot.slice(0, 12000) : '';
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
-    const model = String(body.model || process.env.GROQ_ADMIN_MODEL || 'llama-3.3-70b-versatile').trim();
+    const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
+    let model = String(body.model || '').trim();
+
+    // Ne JAMAIS deviner un modèle : interroger dynamiquement /openai/v1/models pour cette clé
+    if (modelMode === 'auto' || !model) {
+      try {
+        const mRes = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { Authorization: 'Bearer ' + apiKey }
+        });
+        if (mRes.ok) {
+          const mJson = await mRes.json().catch(function () { return {}; });
+          const ids = (Array.isArray(mJson.data) ? mJson.data : [])
+            .map(function (m) { return String(m && m.id || ''); })
+            .filter(function (id) {
+              return id && !/whisper|tts|guard|safeguard|prompt-guard|orpheus|playai/i.test(id);
+            });
+          if (ids.length) {
+            const preferred = [
+              /gpt-oss-120b/i,
+              /qwen.*32b|qwen.*27b|qwen/i,
+              /llama-3\.3-70b/i,
+              /gpt-oss-20b/i,
+              /llama-3\.1-8b/i
+            ];
+            let picked = '';
+            for (let p = 0; p < preferred.length; p++) {
+              const hit = ids.find(function (id) { return preferred[p].test(id); });
+              if (hit) { picked = hit; break; }
+            }
+            model = picked || ids[0];
+          }
+        }
+      } catch (_e) { /* keep requested model if any */ }
+    }
+    if (!model) {
+      return sendJson(res, 400, { error: 'Aucun modèle Groq disponible pour cette clé API. Vérifiez vos paramètres IA.' });
+    }
 
     const adminSystem = [
       "Tu es l'assistant administrateur privé et privilégié de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",

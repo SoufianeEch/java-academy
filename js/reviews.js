@@ -335,7 +335,7 @@
           localStorage.setItem('academy:review-nudge:v1', JSON.stringify(nudge));
         } catch (_e) { /* ignore */ }
         form.reset();
-        setChipGroupValue('rv-course', 'java-academy');
+        setChipGroupValue('rv-course', 'java-avance');
         setChipGroupValue('rv-category', 'content');
         prefillLoggedInEmail();
         selectedRating = 0;
