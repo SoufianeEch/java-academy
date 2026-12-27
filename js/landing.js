@@ -24,7 +24,8 @@
     'source-code': "'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, monospace",
     'fira-code': "'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace",
     'jetbrains': "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
-    'basically-a-mono': "'Basically A Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    'basically-a-mono': "'Basically A Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+    'intel-one-mono': "'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
   };
 
   function setPalette(pal) {
