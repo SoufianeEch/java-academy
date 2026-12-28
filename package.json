@@ -5,6 +5,7 @@
   "description": "Learn Academy — plateforme de cours interactifs universitaires (Java Academy IDE & LSP, Bases de Données Avancées SQL/JDBC, schémas SVG interactifs et Tuteur IA).",
   "scripts": {
     "start": "node server.js",
+    "fetch:mysql": "node server/fetch-mysql-wasm.js",
     "build": "node scripts/build-web.js",
     "build:check": "node scripts/build-web.js && node scripts/qa.js",
     "check": "node scripts/validate.js",

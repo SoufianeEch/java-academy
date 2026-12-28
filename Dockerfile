@@ -87,6 +87,9 @@ COPY --chown=appuser:appuser data ./data
 COPY --chown=appuser:appuser assets ./assets
 COPY --chown=appuser:appuser vendor ./vendor
 
+# Moteur MySQL WebAssembly (exécuté dans le navigateur, non versionné)
+RUN node server/fetch-mysql-wasm.js
+
 RUN mkdir -p /app/.data /home/appuser/.cache && \
     chown -R appuser:appuser /app/.data /home/appuser/.cache /opt/jdtls
 
