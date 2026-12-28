@@ -357,6 +357,10 @@
               <div class="pg-toolbar sqlwb-bar" role="toolbar" aria-label="Atelier SQL">
                 <div class="pg-toolbar-left">
                   <select id="main-class-select" class="main-class-select" title="Base de données active" aria-label="Base de données active"></select>
+                  <select id="sql-engine-select" class="main-class-select sqlwb-engine" title="Moteur SQL" aria-label="Moteur SQL">
+                    <option value="sqlite">SQLite</option>
+                    <option value="mysql">MySQL</option>
+                  </select>
                   <button id="btn-new-db" class="icon-btn small" type="button" title="Nouvelle base vide (créer vos tables)" aria-label="Nouvelle base vide">
                     <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   </button>
@@ -666,6 +670,7 @@
   <script src="js/core/course.js"></script>
   <script src="js/core/search.js"></script>
   <script src="js/courses/bdd/sql-engine.js"></script>
+  <script src="js/courses/bdd/sql-mysql.js"></script>
   <script src="js/courses/bdd/sql-editor.js"></script>
   <script src="js/courses/bdd/sql-workbench.js"></script>
   <script src="js/core/ai-tutor.js"></script>

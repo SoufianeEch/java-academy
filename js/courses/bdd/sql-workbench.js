@@ -13,6 +13,9 @@
   const esc = JA.escapeHtml;
   const SQL = window.SqlEngine;
   const engine = SQL.createEngine();
+  // MySQL (dans le navigateur) n'est chargé qu'à la demande ; SQLite reste le défaut.
+  const mysql = window.SqlMysql ? window.SqlMysql.createEngine(SQL) : null;
+  let engineMode = 'sqlite';
 
   const tableCounts = {};    // { datasetId: { table: number } }
   const prevCounts = {};     // { datasetId: { table: number } } pour badges +N / -N
@@ -55,6 +58,9 @@
 
   function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
   function editorEl() { return JA.$('#code-editor'); }
+  function isMysql() { return engineMode === 'mysql'; }
+  function activeEngine() { return isMysql() ? mysql : engine; }
+  function splitForEngine(sql) { return SQL.splitStatements(sql, { mysql: isMysql() }); }
   function isBlankSql(sql) { return !SQL.stripComments(sql).trim(); }
   function datasetReq(ds, extra) { return Object.assign({ dataset: ds.id, setupSql: ds.setupSql }, extra); }
 
@@ -121,6 +127,8 @@
 
   async function runDiagnostics() {
     if (!sqlEditor || !sqlEditor.setDiagnostics) return;
+    // Pas de diagnostic en direct avec MySQL (chaque essai occuperait le moteur).
+    if (isMysql()) { sqlEditor.setDiagnostics([]); return; }
     const ds = getDataset();
     if (!ds) return;
     const fullSql = getEditorValue();
@@ -187,9 +195,14 @@
   function hintFor(message, ds) {
     const msg = String(message || '');
     let m;
-    if (/no such function: version\b/i.test(msg)) return 'VERSION() est propre à MySQL / MariaDB. Ce lab utilise SQLite : essayez SELECT sqlite_version();';
+    if (isMysql()) {
+      return /no database selected|unknown database/i.test(msg)
+        ? 'La base courante n’existe plus : cliquez sur Réinitialiser.'
+        : '';
+    }
+    if (/no such function: version\b/i.test(msg)) return 'VERSION() est propre à MySQL / MariaDB. Choisissez le moteur MySQL dans la barre, ou essayez SELECT sqlite_version();';
     if (/near "(FUNCTION|PROCEDURE|CALL|DECLARE)": syntax error/i.test(msg)) {
-      return 'Les fonctions et procédures stockées (MySQL / MariaDB) ne sont pas exécutables ici : ce lab utilise SQLite. Lancez ce script dans un serveur MySQL ou MariaDB.';
+      return 'Les fonctions et procédures stockées (MySQL / MariaDB) ne sont pas exécutables avec SQLite : choisissez le moteur MySQL dans la barre.';
     }
     if ((m = msg.match(/no such table: (\S+)/i))) {
       const names = currentTables(ds).map(function (t) { return t.name; }).join(', ');
@@ -741,6 +754,7 @@
   async function refreshSchemaState(markChanged) {
     const ds = getDataset();
     if (!ds) return;
+    if (isMysql()) return refreshMysqlSchema(ds, markChanged);
     if (markChanged && tableCounts[ds.id]) {
       prevCounts[ds.id] = Object.assign({}, tableCounts[ds.id]);
     }
@@ -788,6 +802,32 @@
       }
     }
 
+    if (isMysql()) return; // le moteur a changé pendant l'introspection
+    showSchema(ds, built, counts, markChanged);
+  }
+
+  async function refreshMysqlSchema(ds, markChanged) {
+    const previous = tableCounts[ds.id];
+    let tables;
+    try {
+      tables = await mysql.schema(datasetReq(ds));
+    } catch (err) {
+      renderRun({ ok: false, results: [], durationMs: 0, error: { message: err.message, index: 0, count: 1 } }, ds);
+      return;
+    }
+    if (!isMysql() || getDataset() !== ds) return;
+    if (markChanged && previous) prevCounts[ds.id] = Object.assign({}, previous);
+    const preset = new Set((ds.tables || []).map(function (t) { return t.name.toLowerCase(); }));
+    const counts = {};
+    tables.forEach(function (t) {
+      counts[t.name] = t.count;
+      t.extra = !preset.has(t.name.toLowerCase());
+    });
+    showSchema(ds, tables, counts, markChanged);
+    if (JA.state.labTab === 'schema') renderErCanvas();
+  }
+
+  function showSchema(ds, built, counts, markChanged) {
     tableCounts[ds.id] = counts;
     liveSchemas[ds.id] = built;
 
@@ -808,7 +848,7 @@
 
     const selected = sqlEditor ? sqlEditor.getSelectedText() : '';
     const sql = selected || getEditorValue();
-    const statements = SQL.splitStatements(sql);
+    const statements = splitForEngine(sql);
     if (!statements.length) {
       JA.toast('Écrivez une requête SQL à exécuter.');
       return;
@@ -818,15 +858,21 @@
     const btn = JA.$('#btn-run');
     if (btn) btn.disabled = true;
     activeRowset = 0;
+    if (isMysql()) {
+      const out = JA.$('#output-area');
+      if (out) out.innerHTML = '<p class="sqlwb-note">Exécution MySQL…</p>';
+      switchLabTab('results');
+    }
 
     try {
-      const res = await engine.run(datasetReq(ds, { statements: statements }));
-      const mutated = res.ok && res.results.some(function (r) { return !SQL.isReadOnlyKind(r.kind); });
+      const res = await activeEngine().run(datasetReq(ds, { statements: statements }));
+      // Avec MySQL, un script en erreur ou interrompu a pu modifier la base.
+      const mutated = (isMysql() && !res.ok) || (res.ok && res.results.some(function (r) { return !SQL.isReadOnlyKind(r.kind); }));
       const hasRows = res.ok && res.results.some(function (r) { return r.type === 'rows'; });
       renderRun(res, ds);
       if (mutated) {
         await refreshSchemaState(true);
-        if (!hasRows) switchLabTab('schema');
+        if (res.ok && !hasRows) switchLabTab('schema');
         else switchLabTab('results');
       } else {
         switchLabTab('results');
@@ -844,7 +890,12 @@
   async function wipeActiveDatabase(clearCode) {
     const ds = getDataset();
     if (!ds) return;
-    await engine.reset(datasetReq(ds));
+    try {
+      await activeEngine().reset(datasetReq(ds));
+    } catch (err) {
+      JA.toast(err.message);
+      return;
+    }
     tableCounts[ds.id] = {};
     prevCounts[ds.id] = {};
     liveSchemas[ds.id] = ds.id === 'scratch' ? [] : (ds.tables || []).slice();
@@ -867,6 +918,53 @@
     switchLabTab(JA.state.labTab === 'schema' ? 'results' : 'schema');
   };
 
+  /* ------------------------------ Choix du moteur ------------------------------ */
+  function setEngineStatus(label, ok) {
+    const status = JA.$('#pg-provider-status');
+    const text = JA.$('#pg-provider-text');
+    if (status) status.classList.toggle('is-local', ok);
+    if (text) text.textContent = label;
+  }
+
+  function showSqliteStatus() {
+    engine.init().then(function (backend) {
+      if (isMysql()) return;
+      setEngineStatus(backend.label + (backend.name === 'none' ? '' : ' · SQL LSP'), backend.name !== 'none');
+      if (backend.name === 'none') JA.toast('Moteur SQL indisponible : lancez « node server.js ».');
+    });
+  }
+
+  async function setEngineMode(mode) {
+    const select = JA.$('#sql-engine-select');
+    engineMode = mode === 'mysql' && mysql ? 'mysql' : 'sqlite';
+    if (select) select.value = engineMode;
+    [tableCounts, prevCounts, liveSchemas].forEach(function (cache) {
+      Object.keys(cache).forEach(function (k) { delete cache[k]; });
+    });
+    renderEmpty();
+    renderErCanvas();
+    if (sqlEditor && sqlEditor.setDiagnostics) sqlEditor.setDiagnostics([]);
+
+    if (!isMysql()) {
+      mysql && mysql.stop(); // libère la mémoire du moteur MySQL
+      showSqliteStatus();
+      refreshSchemaState(false);
+      scheduleDiagnostics();
+      return;
+    }
+    setEngineStatus('Chargement de MySQL (environ 8 Mo la première fois)…', false);
+    try {
+      const label = await mysql.init();
+      if (!isMysql()) return;
+      setEngineStatus(label, true);
+      refreshSchemaState(false);
+    } catch (err) {
+      if (!isMysql()) return;
+      await setEngineMode('sqlite');
+      JA.toast(err.message, 6000);
+    }
+  }
+
   /* -------------------------- Onglet Vérification TD -------------------------- */
   function setCheckDot(state) {
     const dot = JA.$('#check-dot');
@@ -883,7 +981,7 @@
       '<div class="sqlwb-check-head"><div class="sqlwb-check-title">' + esc(exercise.title) + '</div>' +
       '<div class="sqlwb-check-actions"><button type="button" class="sqlwb-btn sqlwb-btn-sm" data-load-solution>Solution</button>' +
       '<button type="button" class="sqlwb-btn sqlwb-btn-sm is-primary" data-verify>Vérifier</button></div></div>' +
-      (bodyHtml || '<p class="sqlwb-note">Écrivez votre requête, testez-la avec Exécuter, puis cliquez sur Vérifier : le résultat est comparé à celui de la solution du TP, sur une base neuve.</p>');
+      (bodyHtml || '<p class="sqlwb-note">Écrivez votre requête, testez-la avec Exécuter, puis cliquez sur Vérifier : le résultat est comparé à celui de la solution du TP, sur une base SQLite neuve.</p>');
   }
 
   function diffBlock(label, d, expectedColumns) {
@@ -1025,8 +1123,9 @@
     if (window.matchMedia('(max-width: 1024px)').matches && JA.switchMobileView) JA.switchMobileView('playground');
 
     if (opts.run) {
-      if (ex.runnable === false) {
-        JA.toast('Script MySQL / MongoDB chargé dans l’éditeur (lecture / copie).');
+      // Les scripts « MySQL » s'exécutent avec le moteur MySQL ; MongoDB reste en lecture.
+      if (ex.runnable === false && !(isMysql() && !/\bdb\.\w+/.test(ex.code || ''))) {
+        JA.toast('Script chargé (lecture / copie). Les scripts MySQL s’exécutent avec le moteur MySQL.');
         switchLabTab('results');
       } else {
         JA.runCode();
@@ -1313,6 +1412,11 @@
     }
     const btnReset = JA.$('#btn-reset');
     if (btnReset) btnReset.addEventListener('click', function () { JA.resetCode(); });
+    const engineSelect = JA.$('#sql-engine-select');
+    if (engineSelect) {
+      engineSelect.value = engineMode;
+      engineSelect.addEventListener('change', function () { setEngineMode(engineSelect.value); });
+    }
     const btnNewDb = JA.$('#btn-new-db');
     if (btnNewDb) {
       btnNewDb.addEventListener('click', async function () {
@@ -1382,13 +1486,7 @@
   };
 
   JA.initExecution = function () {
-    const status = JA.$('#pg-provider-status');
-    const text = JA.$('#pg-provider-text');
-    engine.init().then(function (backend) {
-      if (status) status.classList.toggle('is-local', backend.name !== 'none');
-      if (text) text.textContent = backend.label + (backend.name === 'none' ? '' : ' · SQL LSP');
-      if (backend.name === 'none') JA.toast('Moteur SQL indisponible : lancez « node server.js ».');
-    });
+    showSqliteStatus();
     const healthPromise = JA.env && typeof JA.env.probe === 'function'
       ? JA.env.probe()
       : fetch('/api/health').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });

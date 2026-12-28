@@ -10,6 +10,7 @@ a.menu-action-btn { text-decoration: none; }
 /* ---- Zone 1 : barre compacte ---- */
 .sqlwb-bar .pg-toolbar-left { gap: 6px; }
 .sqlwb-bar .main-class-select { max-width: 210px; }
+.sqlwb-bar .main-class-select.sqlwb-engine { max-width: 96px; flex: none; }
 .sqlwb-bar .example-label { max-width: 24ch; }
 
 .sqlwb-btn {

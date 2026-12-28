@@ -6,6 +6,7 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const { pipeline } = require('stream');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -125,17 +126,38 @@ function createStaticHandler(rootDir) {
       const ext = path.extname(target).toLowerCase();
       const type = MIME[ext] || 'application/octet-stream';
       const isFont = ext === '.woff2' || ext === '.woff';
-      res.writeHead(200, {
+      // Moteur MySQL WebAssembly : gros fichiers, dossier versionné.
+      const isEngine = segments[0] === 'vendor' && segments[1] === 'mysql-wasm';
+      const headers = {
         'Content-Type': type,
         'Content-Length': stat.size,
-        'Cache-Control': isFont ? 'public, max-age=31536000, immutable' : 'no-cache',
+        'Cache-Control': isFont || isEngine ? 'public, max-age=31536000, immutable' : 'no-cache',
         'X-Content-Type-Options': 'nosniff'
-      });
+      };
+      // Isolation inter-origine, exigée par MySQL WebAssembly (SharedArrayBuffer).
+      if (rel === 'base-de-donnees.html') headers['Cross-Origin-Opener-Policy'] = 'same-origin';
+      if (rel === 'base-de-donnees.html' || ext === '.js' || ext === '.mjs') {
+        headers['Cross-Origin-Embedder-Policy'] = 'require-corp';
+      }
+      let file = target;
+      if (isEngine) {
+        headers.Vary = 'Accept-Encoding';
+        if (/\bbr\b/.test(req.headers['accept-encoding'] || '')) {
+          const compressed = await fsp.stat(target + '.br').catch(function () { return null; });
+          if (compressed) {
+            file = target + '.br';
+            headers['Content-Encoding'] = 'br';
+            headers['Content-Length'] = compressed.size;
+          }
+        }
+      }
+      res.writeHead(200, headers);
       if (req.method === 'HEAD') {
         res.end();
         return;
       }
-      fs.createReadStream(target).pipe(res);
+      // pipeline ferme le fichier si le client abandonne le téléchargement.
+      pipeline(fs.createReadStream(file), res, function () {});
     } catch (_e) {
       sendJson(res, 404, { error: 'Ressource introuvable.' });
     }

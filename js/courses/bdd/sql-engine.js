@@ -19,7 +19,8 @@
 
   /* ------------------------------ Découpage SQL ------------------------------ */
   /** Découpe un script en instructions (guillemets, commentaires, CREATE TRIGGER … BEGIN … END, DELIMITER). */
-  function splitStatements(sql) {
+  function splitStatements(sql, opts) {
+    const mysql = Boolean(opts && opts.mysql); // commentaires # et échappements \
     const src = String(sql || '');
     const out = [];
     let buf = '';
@@ -52,6 +53,11 @@
         i = stop;
         continue;
       }
+      if (mysql && ch === '#') {
+        const end = src.indexOf('\n', i);
+        i = end === -1 ? src.length : end;
+        continue;
+      }
       if (ch === '/' && next === '*') {
         const end = src.indexOf('*/', i + 2);
         const stop = end === -1 ? src.length : end + 2;
@@ -62,6 +68,7 @@
       if (ch === "'" || ch === '"' || ch === '`') {
         let j = i + 1;
         while (j < src.length) {
+          if (mysql && ch !== '`' && src[j] === '\\') { j += 2; continue; }
           if (src[j] === ch) {
             if (src[j + 1] === ch) { j += 2; continue; }
             break;
@@ -72,7 +79,7 @@
         i = j + 1;
         continue;
       }
-      if (ch === '[') {
+      if (ch === '[' && !mysql) {
         const end = src.indexOf(']', i);
         const stop = end === -1 ? src.length : end + 1;
         buf += src.slice(i, stop);
