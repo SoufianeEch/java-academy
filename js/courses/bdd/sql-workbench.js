@@ -187,6 +187,10 @@
   function hintFor(message, ds) {
     const msg = String(message || '');
     let m;
+    if (/no such function: version\b/i.test(msg)) return 'VERSION() est propre à MySQL / MariaDB. Ce lab utilise SQLite : essayez SELECT sqlite_version();';
+    if (/near "(FUNCTION|PROCEDURE|CALL|DECLARE)": syntax error/i.test(msg)) {
+      return 'Les fonctions et procédures stockées (MySQL / MariaDB) ne sont pas exécutables ici : ce lab utilise SQLite. Lancez ce script dans un serveur MySQL ou MariaDB.';
+    }
     if ((m = msg.match(/no such table: (\S+)/i))) {
       const names = currentTables(ds).map(function (t) { return t.name; }).join(', ');
       return 'La table « ' + m[1] + ' » n’existe pas dans la base « ' + ds.id + ' ».' + (names ? ' Tables disponibles : ' + names + '.' : ' Créez-la avec CREATE TABLE.');
