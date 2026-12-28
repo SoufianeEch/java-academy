@@ -18,13 +18,14 @@
   const MAX_ROWS = 500;
 
   /* ------------------------------ Découpage SQL ------------------------------ */
-  /** Découpe un script en instructions (guillemets, commentaires, CREATE TRIGGER … BEGIN … END). */
+  /** Découpe un script en instructions (guillemets, commentaires, CREATE TRIGGER … BEGIN … END, DELIMITER). */
   function splitStatements(sql) {
     const src = String(sql || '');
     const out = [];
     let buf = '';
     let i = 0;
     let beginDepth = 0;
+    let delimiter = ';'; // modifié par la directive client MySQL « DELIMITER xx »
 
     function flush() {
       const text = buf.trim();
@@ -38,6 +39,12 @@
       const ch = src[i];
       const next = src[i + 1];
 
+      if (delimiter !== ';' && src.startsWith(delimiter, i)) {
+        flush();
+        beginDepth = 0;
+        i += delimiter.length;
+        continue;
+      }
       if (ch === '-' && next === '-') {
         const end = src.indexOf('\n', i);
         const stop = end === -1 ? src.length : end;
@@ -76,6 +83,17 @@
         let j = i;
         while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
         const word = src.slice(i, j).toUpperCase();
+        if (word === 'DELIMITER' && !stripComments(buf).trim()) {
+          const end = src.indexOf('\n', j);
+          const stop = end === -1 ? src.length : end;
+          const value = src.slice(j, stop).trim();
+          if (value) {
+            delimiter = value.split(/\s+/)[0];
+            buf = '';
+            i = stop;
+            continue;
+          }
+        }
         if (word === 'BEGIN' && /\bTRIGGER\b/i.test(stripComments(buf))) beginDepth++;
         else if (word === 'CASE' && beginDepth > 0) beginDepth++;
         else if (word === 'END' && beginDepth > 0) beginDepth--;
@@ -83,7 +101,7 @@
         i = j;
         continue;
       }
-      if (ch === ';' && beginDepth === 0) {
+      if (ch === ';' && delimiter === ';' && beginDepth === 0) {
         buf += ch;
         flush();
         i++;
@@ -347,36 +365,20 @@
   }
 
   /* ---------------------------------- Façade ---------------------------------- */
-  function loadScript(src) {
-    return new Promise(function (resolve, reject) {
-      // Évite le conflit UMD/AMD entre Monaco loader.js (window.define.amd) et Emscripten sql-wasm.js
-      const prevDefine = root.define;
-      let restored = false;
-      function restore() {
-        if (restored) return;
-        restored = true;
-        if (prevDefine !== undefined) root.define = prevDefine;
-      }
-      if (prevDefine && prevDefine.amd) {
-        root.define = undefined;
-      }
-      const s = document.createElement('script');
-      s.src = src;
-      s.onload = function () { restore(); resolve(); };
-      s.onerror = function () { restore(); reject(new Error('introuvable : ' + src)); };
-      document.head.appendChild(s);
-    });
-  }
-
   function createEngine() {
     let backend = null;
+    let pending = null;
     const sessionId = 's' + Math.random().toString(36).slice(2, 10);
 
-    async function init() {
-      if (backend) return backend;
+    // Une seule initialisation, même si plusieurs appels arrivent en parallèle.
+    function init() {
+      if (!pending) pending = pickBackend();
+      return pending;
+    }
+
+    async function pickBackend() {
       // 1) SQLite WebAssembly local (vendor/) — hors ligne, compatible Tauri.
       try {
-        if (typeof root.initSqlJs !== 'function') await loadScript('vendor/sqljs/sql-wasm.js');
         const SQL = await root.initSqlJs({ locateFile: function (f) { return 'vendor/sqljs/' + f; } });
         backend = createSqlJsBackend(SQL);
         return backend;

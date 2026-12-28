@@ -447,9 +447,24 @@
     };
 
     // Initialisation asynchrone de Monaco Editor (exactement comme Java Academy)
-    if (monacoContainer && typeof window.require === 'function' && window.require.config) {
+    const MONACO_BASE = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
+
+    // Si loader.js n'a pas pu être chargé avec la page, nouvel essai (2 fois).
+    function ensureLoader(retries) {
+      if (typeof window.require === 'function' && window.require.config) return startMonaco();
+      if (!retries) return;
+      setTimeout(function () {
+        const s = document.createElement('script');
+        s.src = MONACO_BASE + '/loader.js';
+        s.onload = function () { ensureLoader(0); };
+        s.onerror = function () { s.remove(); ensureLoader(retries - 1); };
+        document.head.appendChild(s);
+      }, 1500);
+    }
+
+    function startMonaco() {
       try {
-        window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs' } });
+        window.require.config({ paths: { vs: MONACO_BASE } });
         window.require(['vs/editor/editor.main'], function (monaco) {
           monacoApi = monaco;
           applySiteTheme(monaco);
@@ -505,6 +520,11 @@
       } catch (_e) {
         if (fallbackWrap) fallbackWrap.classList.remove('hidden');
       }
+    }
+
+    if (monacoContainer) {
+      if (fallbackWrap && !(window.require && window.require.config)) fallbackWrap.classList.remove('hidden');
+      ensureLoader(2);
     } else if (fallbackWrap) {
       fallbackWrap.classList.remove('hidden');
     }
