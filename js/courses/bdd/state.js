@@ -7,8 +7,10 @@
 
   /* --------------------------- Configuration BDD --------------------------- */
   const STORAGE_KEY = 'bdd-academy:state:v1';
+  const USER_DBS_KEY = 'bdd-academy:user-dbs:v1';
   const ONBOARDING_KEY = 'bdd-academy:onboarding-dismissed:v1';
   JA.STORAGE_KEY = STORAGE_KEY;
+  JA.USER_DBS_KEY = USER_DBS_KEY;
   JA.ONBOARDING_KEY = ONBOARDING_KEY;
   JA.SAVE_DEBOUNCE_MS = 350;
   JA.DEFAULT_SETTINGS = { provider: 'local' };
@@ -189,6 +191,7 @@
     expandedTopics: {},
     projectName: 'entreprise',
     dataset: 'entreprise',
+    sqlEngine: 'sqlite',
     labTab: 'schema', // 'schema' | 'results' | 'check'
     sqlQuery: '',
     filesOrder: [],
@@ -259,8 +262,24 @@
     st.openChapters = (s.openChapters && typeof s.openChapters === 'object') ? Object.assign({}, s.openChapters) : {};
     st.expandedTopics = (s.expandedTopics && typeof s.expandedTopics === 'object') ? Object.assign({}, s.expandedTopics) : {};
 
-    st.dataset = (s.dataset && window.BDD_DATASETS && window.BDD_DATASETS[s.dataset]) ? s.dataset : 'entreprise';
+    let customDbs = null;
+    try {
+      const rawDbs = JA.auth && JA.auth.readScoped ? JA.auth.readScoped(localStorage, USER_DBS_KEY) : localStorage.getItem(USER_DBS_KEY);
+      const parsedDbs = JSON.parse(rawDbs || 'null');
+      if (parsedDbs && parsedDbs.customDbs && typeof parsedDbs.customDbs === 'object') {
+        customDbs = parsedDbs.customDbs;
+      }
+    } catch (_e) { /* ignore */ }
+
+    const hasDataset = Boolean(
+      s.dataset && (
+        (window.BDD_DATASETS && window.BDD_DATASETS[s.dataset]) ||
+        (customDbs && customDbs[s.dataset])
+      )
+    );
+    st.dataset = hasDataset ? s.dataset : 'entreprise';
     st.projectName = st.dataset;
+    st.sqlEngine = s.sqlEngine === 'mysql' ? 'mysql' : 'sqlite';
     st.labTab = ['schema', 'results'].indexOf(s.labTab) !== -1 ? s.labTab : 'schema';
     st.sqlQuery = typeof s.sqlQuery === 'string' ? s.sqlQuery : '';
 
@@ -299,6 +318,7 @@
         revisionMode: st.revisionMode,
         expandedTopics: st.expandedTopics,
         dataset: st.dataset,
+        sqlEngine: st.sqlEngine || 'sqlite',
         labTab: st.labTab,
         sqlQuery: st.sqlQuery
       });

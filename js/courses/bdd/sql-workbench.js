@@ -31,6 +31,143 @@
   let sqlEditor = null;
   let diagTimer = null;
 
+  /* ---------------- Persistance localStorage (bases, données, vues) --------- */
+  const USER_DBS_KEY = JA.USER_DBS_KEY || 'bdd-academy:user-dbs:v1';
+  const MAX_STATEMENTS_PER_DB = 400;
+
+  function loadUserStore() {
+    const empty = { customDbs: {}, patches: {}, queries: {}, cardPositions: {} };
+    try {
+      const raw = JA.auth && JA.auth.readScoped ? JA.auth.readScoped(localStorage, USER_DBS_KEY) : localStorage.getItem(USER_DBS_KEY);
+      const parsed = JSON.parse(raw || 'null');
+      if (!parsed || typeof parsed !== 'object') return empty;
+      return {
+        customDbs: (parsed.customDbs && typeof parsed.customDbs === 'object') ? parsed.customDbs : {},
+        patches: (parsed.patches && typeof parsed.patches === 'object') ? parsed.patches : {},
+        queries: (parsed.queries && typeof parsed.queries === 'object') ? parsed.queries : {},
+        cardPositions: (parsed.cardPositions && typeof parsed.cardPositions === 'object') ? parsed.cardPositions : {}
+      };
+    } catch (_e) {
+      return empty;
+    }
+  }
+
+  let userStore = loadUserStore();
+  let querySaveTimer = null;
+  Object.keys(userStore.cardPositions || {}).forEach(function (k) {
+    cardPositions[k] = Object.assign({}, userStore.cardPositions[k]);
+  });
+
+  function saveUserStore() {
+    userStore.cardPositions = cardPositions;
+    const payload = JSON.stringify(userStore);
+    try {
+      if (JA.auth && JA.auth.writeScoped) JA.auth.writeScoped(localStorage, USER_DBS_KEY, payload);
+      else localStorage.setItem(USER_DBS_KEY, payload);
+    } catch (_e) {
+      // Si le quota localStorage est atteint, on réduit l'historique des plus anciennes instructions
+      Object.keys(userStore.customDbs).forEach(function (k) {
+        const list = userStore.customDbs[k] && userStore.customDbs[k].statements;
+        if (Array.isArray(list) && list.length > 100) userStore.customDbs[k].statements = list.slice(-100);
+      });
+      Object.keys(userStore.patches).forEach(function (k) {
+        const list = userStore.patches[k];
+        if (Array.isArray(list) && list.length > 100) userStore.patches[k] = list.slice(-100);
+      });
+      try {
+        const smaller = JSON.stringify(userStore);
+        if (JA.auth && JA.auth.writeScoped) JA.auth.writeScoped(localStorage, USER_DBS_KEY, smaller);
+        else localStorage.setItem(USER_DBS_KEY, smaller);
+      } catch (_e2) {
+        JA.toast('Espace de stockage local saturé : certaines modifications ne seront pas sauvegardées.');
+      }
+    }
+  }
+
+  function isBuiltInDataset(id) {
+    return Boolean(window.BDD_DATASETS && window.BDD_DATASETS[id]);
+  }
+
+  function getDatasetById(id) {
+    const map = window.BDD_DATASETS || {};
+    if (map[id]) return map[id];
+    const custom = userStore.customDbs && userStore.customDbs[id];
+    if (custom) {
+      return {
+        id: custom.id,
+        name: custom.name || custom.id,
+        description: 'Base personnelle créée via SQL (sauvegardée dans votre navigateur).',
+        defaultQuery: '',
+        tables: [],
+        setupSql: '',
+        isCustom: true
+      };
+    }
+    return null;
+  }
+
+  function resolveDbId(rawName) {
+    const needle = String(rawName || '').trim().toLowerCase();
+    if (!needle) return null;
+    const builtIn = window.BDD_DATASETS || {};
+    const builtKeys = Object.keys(builtIn);
+    for (let i = 0; i < builtKeys.length; i++) {
+      if (builtKeys[i].toLowerCase() === needle) return builtKeys[i];
+    }
+    const customKeys = Object.keys(userStore.customDbs || {});
+    for (let i = 0; i < customKeys.length; i++) {
+      const k = customKeys[i];
+      const c = userStore.customDbs[k];
+      if (k.toLowerCase() === needle || (c && String(c.name || '').toLowerCase() === needle)) return k;
+    }
+    return null;
+  }
+
+  function getPatchStatements(dsId) {
+    if (userStore.customDbs && userStore.customDbs[dsId]) {
+      return Array.isArray(userStore.customDbs[dsId].statements) ? userStore.customDbs[dsId].statements : [];
+    }
+    return Array.isArray(userStore.patches[dsId]) ? userStore.patches[dsId] : [];
+  }
+
+  function recordMutatingStatements(dsId, stmts) {
+    const mutating = (stmts || []).filter(function (s) {
+      const k = SQL.statementKind(s);
+      return k && !SQL.isReadOnlyKind(k);
+    });
+    if (!mutating.length) return;
+    if (userStore.customDbs && userStore.customDbs[dsId]) {
+      const list = Array.isArray(userStore.customDbs[dsId].statements) ? userStore.customDbs[dsId].statements : [];
+      userStore.customDbs[dsId].statements = list.concat(mutating).slice(-MAX_STATEMENTS_PER_DB);
+    } else {
+      const list = Array.isArray(userStore.patches[dsId]) ? userStore.patches[dsId] : [];
+      userStore.patches[dsId] = list.concat(mutating).slice(-MAX_STATEMENTS_PER_DB);
+    }
+    saveUserStore();
+  }
+
+  function populateDatasetSelect() {
+    const sel = JA.$('#main-class-select');
+    if (!sel) return;
+    const builtIn = window.BDD_DATASETS || {};
+    const builtOpts = Object.keys(builtIn).map(function (id) {
+      return '<option value="' + esc(id) + '">' + esc(builtIn[id].name) + '</option>';
+    }).join('');
+    const customIds = Object.keys(userStore.customDbs || {});
+    if (customIds.length) {
+      const customOpts = customIds.map(function (id) {
+        const c = userStore.customDbs[id];
+        return '<option value="' + esc(id) + '">' + esc(c.name || id) + '</option>';
+      }).join('');
+      sel.innerHTML =
+        '<optgroup label="Bases du cours">' + builtOpts + '</optgroup>' +
+        '<optgroup label="Mes bases">' + customOpts + '</optgroup>';
+    } else {
+      sel.innerHTML = builtOpts;
+    }
+    if (getDatasetById(JA.state.dataset)) sel.value = JA.state.dataset;
+  }
+
   /* ------------------------------ Icônes SVG ------------------------------- */
   const ICON_KEY =
     '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -47,8 +184,7 @@
 
   /* ------------------------------ Utilitaires ------------------------------- */
   function getDataset() {
-    const map = window.BDD_DATASETS || {};
-    return map[JA.state.dataset] || map.entreprise || null;
+    return getDatasetById(JA.state.dataset) || (window.BDD_DATASETS && window.BDD_DATASETS.entreprise) || null;
   }
 
   function currentTables(ds) {
@@ -62,7 +198,13 @@
   function activeEngine() { return isMysql() ? mysql : engine; }
   function splitForEngine(sql) { return SQL.splitStatements(sql, { mysql: isMysql() }); }
   function isBlankSql(sql) { return !SQL.stripComments(sql).trim(); }
-  function datasetReq(ds, extra) { return Object.assign({ dataset: ds.id, setupSql: ds.setupSql }, extra); }
+  function datasetReq(ds, extra) {
+    const base = { dataset: ds.id, setupSql: ds.setupSql };
+    if (!extra || (!extra.isolated && extra.patchStatements === undefined)) {
+      base.patchStatements = getPatchStatements(ds.id);
+    }
+    return Object.assign(base, extra);
+  }
 
   function shortType(raw) {
     const t = String(raw || '').trim().toUpperCase();
@@ -135,8 +277,10 @@
     const stmts = SQL.splitStatements(fullSql);
     if (!stmts.length) { sqlEditor.setDiagnostics([]); return; }
 
-    // Ne valide via EXPLAIN que les requêtes qui ne dépendent pas d'un CREATE TABLE dans le même script
-    const hasDdl = stmts.some(function (s) { return /^(CREATE|ALTER|DROP)$/i.test(SQL.statementKind(s)); });
+    // Ne valide via EXPLAIN que les requêtes qui ne dépendent pas d'un CREATE TABLE / commande de base dans le même script
+    const hasDdl = stmts.some(function (s) {
+      return /^(CREATE|ALTER|DROP|USE)$/i.test(SQL.statementKind(s)) || Boolean(SQL.parseDbCommand && SQL.parseDbCommand(s));
+    });
     if (hasDdl) { sqlEditor.setDiagnostics([]); return; }
 
     const markers = [];
@@ -587,8 +731,8 @@
         '<div class="er-canvas is-empty">' +
           '<div class="er-empty-card">' +
             '<div class="er-empty-ico">' + ICON_TABLE + '</div>' +
-            '<strong>Base vierge prête</strong>' +
-            '<p>Exécutez <code>CREATE TABLE</code> dans l’éditeur (<kbd>Ctrl</kbd> + <kbd>Entrée</kbd>) pour voir vos tables, clés et relations apparaître en direct ici.</p>' +
+            '<strong>' + (ds.isCustom ? ('Base « ' + esc(ds.name) + ' » vide') : 'Base vierge prête') + '</strong>' +
+            '<p>Exécutez <code>CREATE TABLE</code> (ou <code>CREATE DATABASE ma_base; USE ma_base;</code>) dans l’éditeur (<kbd>Ctrl</kbd> + <kbd>Entrée</kbd>) pour créer vos bases et voir le schéma ER en direct.</p>' +
             (ds.defaultQuery ? '<button type="button" class="sqlwb-btn sqlwb-btn-sm" data-load-scratch-demo>Insérer un exemple CREATE TABLE</button>' : '') +
           '</div>' +
         '</div>';
@@ -715,9 +859,11 @@
     const statuses = results.filter(function (r) { return r.type === 'status'; });
     if (results.length > 1 && statuses.length) {
       html += '<ul class="sqlwb-log">' + results.map(function (r, i) {
-        const text = r.type === 'rows'
-          ? plural(r.total, 'ligne', 'lignes')
-          : (/^(INSERT|UPDATE|DELETE|REPLACE)$/.test(r.kind) ? plural(r.changes, 'ligne affectée', 'lignes affectées') : 'OK');
+        const text = r.message
+          ? r.message
+          : (r.type === 'rows'
+            ? plural(r.total, 'ligne', 'lignes')
+            : (/^(INSERT|UPDATE|DELETE|REPLACE)$/.test(r.kind) ? plural(r.changes, 'ligne affectée', 'lignes affectées') : 'OK'));
         return '<li><span class="sqlwb-log-n">' + (i + 1) + '</span><span class="sqlwb-log-k">' + esc(r.kind || 'SQL') + '</span><span>' + esc(text) + '</span></li>';
       }).join('') + '</ul>';
     }
@@ -741,8 +887,9 @@
       if (timing) timing.textContent = plural(set.total, 'ligne', 'lignes') + ' · ' + ms;
     } else if (last) {
       const dml = /^(INSERT|UPDATE|DELETE|REPLACE)$/.test(last.kind);
-      const label = dml ? plural(last.changes, 'ligne affectée', 'lignes affectées') : 'Schéma mis à jour';
-      html += '<div class="sqlwb-status is-ok"><strong>' + esc(last.kind || 'SQL') + '</strong><span>' + esc(label) + '. Consultez le Schéma ER mis à jour.</span></div>';
+      const label = last.message || (dml ? plural(last.changes, 'ligne affectée', 'lignes affectées') : 'Schéma mis à jour');
+      const suffix = last.message ? '' : '. Consultez le Schéma ER mis à jour.';
+      html += '<div class="sqlwb-status is-ok"><strong>' + esc(last.kind || 'SQL') + '</strong><span>' + esc(label + suffix) + '</span></div>';
       tsv = (last.kind || 'SQL') + ' : ' + label;
       if (timing) timing.textContent = (dml ? plural(last.changes, 'ligne', 'lignes') : plural(results.length, 'instruction', 'instructions')) + ' · ' + ms;
     }
@@ -841,10 +988,138 @@
     if (JA.state.labTab === 'schema') renderErCanvas();
   }
 
+  function isPgSchemaPrefix(cmd, fullSql) {
+    if (!cmd || cmd.keyword !== 'SCHEMA' || isMysql()) return false;
+    const escaped = String(cmd.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return Boolean(escaped && new RegExp('\\b' + escaped + '\\.[A-Za-z_]\\w*', 'i').test(fullSql));
+  }
+
+  async function execDbCommand(cmd) {
+    if (cmd.type === 'create') {
+      const rawName = String(cmd.name || '').trim();
+      const id = rawName.toLowerCase();
+      if (!SQL.isValidDbName(rawName)) {
+        return { error: 'Nom de base invalide : « ' + rawName + ' ». Utilisez uniquement lettres, chiffres et _ (commençant par une lettre ou _).' };
+      }
+      if (SQL.RESERVED_DB_NAMES && SQL.RESERVED_DB_NAMES.has(id)) {
+        return { error: 'Le nom « ' + rawName + ' » est réservé par le SGBD.' };
+      }
+      const existing = resolveDbId(rawName);
+      if (existing) {
+        if (cmd.ifNotExists) {
+          return { result: { type: 'status', kind: 'CREATE DATABASE', changes: 0, message: 'Base « ' + existing + ' » existe déjà' } };
+        }
+        return { error: 'La base de données « ' + rawName + ' » existe déjà. Utilisez CREATE DATABASE IF NOT EXISTS ' + rawName + '; ou USE ' + existing + ';' };
+      }
+      userStore.customDbs[id] = {
+        id: id,
+        name: rawName,
+        createdAt: new Date().toISOString(),
+        statements: []
+      };
+      populateDatasetSelect();
+      saveUserStore();
+      return {
+        result: { type: 'status', kind: 'CREATE DATABASE', changes: 0, message: 'Base « ' + rawName + ' » créée (exécutez USE ' + rawName + '; pour l’activer)' }
+      };
+    }
+
+    if (cmd.type === 'use') {
+      const targetId = resolveDbId(cmd.name);
+      if (!targetId) {
+        return { error: 'Base de données inconnue : « ' + cmd.name + ' ». Créez-la d’abord avec CREATE DATABASE ' + cmd.name + ';' };
+      }
+      JA.state.dataset = targetId;
+      JA.state.projectName = targetId;
+      const sel = JA.$('#main-class-select');
+      if (sel) sel.value = targetId;
+      setExercise(null);
+      JA.saveSoon();
+      return {
+        switched: true,
+        result: { type: 'status', kind: 'USE', changes: 0, message: 'Base active : ' + targetId }
+      };
+    }
+
+    if (cmd.type === 'drop') {
+      const targetId = resolveDbId(cmd.name);
+      if (!targetId) {
+        if (cmd.ifExists) {
+          return { result: { type: 'status', kind: 'DROP DATABASE', changes: 0, message: 'Base « ' + cmd.name + ' » inexistante (ignoré)' } };
+        }
+        return { error: 'Impossible de supprimer : la base de données « ' + cmd.name + ' » n’existe pas.' };
+      }
+      if (isBuiltInDataset(targetId)) {
+        return { error: 'La base intégrée « ' + targetId + ' » est protégée (utilisez Réinitialiser pour la remettre à zéro).' };
+      }
+      if (activeEngine() && typeof activeEngine().dropDatabase === 'function') {
+        await activeEngine().dropDatabase(targetId);
+      }
+      delete userStore.customDbs[targetId];
+      delete userStore.queries[targetId];
+      delete userStore.cardPositions[targetId];
+      delete tableCounts[targetId];
+      delete prevCounts[targetId];
+      delete liveSchemas[targetId];
+      delete cardPositions[targetId];
+      let switched = false;
+      if (JA.state.dataset === targetId) {
+        JA.state.dataset = 'entreprise';
+        JA.state.projectName = 'entreprise';
+        setExercise(null);
+        switched = true;
+      }
+      populateDatasetSelect();
+      saveUserStore();
+      JA.saveSoon();
+      return {
+        switched: switched,
+        result: { type: 'status', kind: 'DROP DATABASE', changes: 0, message: 'Base « ' + targetId + ' » supprimée' }
+      };
+    }
+
+    if (cmd.type === 'show_databases') {
+      const rows = [];
+      Object.keys(window.BDD_DATASETS || {}).forEach(function (id) {
+        rows.push([id, 'intégrée', id === JA.state.dataset ? 'oui' : '']);
+      });
+      Object.keys(userStore.customDbs || {}).forEach(function (id) {
+        const c = userStore.customDbs[id];
+        rows.push([c.name || id, 'personnalisée', id === JA.state.dataset ? 'oui' : '']);
+      });
+      return {
+        result: {
+          type: 'rows',
+          kind: 'SHOW',
+          columns: ['Database', 'Type', 'Active'],
+          rows: rows,
+          total: rows.length,
+          truncated: false
+        }
+      };
+    }
+
+    if (cmd.type === 'select_database') {
+      const cur = JA.state.dataset || 'entreprise';
+      return {
+        result: {
+          type: 'rows',
+          kind: 'SELECT',
+          columns: ['DATABASE()'],
+          rows: [[cur]],
+          total: 1,
+          truncated: false
+        }
+      };
+    }
+
+    return null;
+  }
+
   JA.runCode = async function () {
     if (running) return;
-    const ds = getDataset();
-    if (!ds) return;
+    const initialDs = getDataset();
+    if (!initialDs) return;
 
     const selected = sqlEditor ? sqlEditor.getSelectedText() : '';
     const sql = selected || getEditorValue();
@@ -864,22 +1139,100 @@
       switchLabTab('results');
     }
 
+    const started = performance.now();
+    const allResults = [];
+    let finalError = null;
+    let tablesMutated = false;
+    let switchedDb = false;
+
+    async function flushBatch(batch, batchStartIdx) {
+      if (!batch.length) return true;
+      const curDs = getDataset();
+      const res = await activeEngine().run(datasetReq(curDs, { statements: batch }));
+      if (Array.isArray(res.results)) {
+        res.results.forEach(function (r) { allResults.push(r); });
+      }
+      if (!res.ok) {
+        if (isMysql()) tablesMutated = true;
+        const err = res.error || { message: 'Erreur SQL', index: 0, count: batch.length };
+        finalError = {
+          message: err.message,
+          index: batchStartIdx + (err.index || 0),
+          count: statements.length,
+          statement: err.statement || batch[err.index || 0]
+        };
+        // Persister les instructions mutantes qui ont réussi avant l'erreur
+        if (err.index > 0) {
+          const succeeded = batch.slice(0, err.index);
+          recordMutatingStatements(curDs.id, succeeded);
+          if (succeeded.some(function (s) { return !SQL.isReadOnlyKind(SQL.statementKind(s)); })) tablesMutated = true;
+        }
+        return false;
+      }
+      const mutatedInBatch = batch.some(function (s) { return !SQL.isReadOnlyKind(SQL.statementKind(s)); });
+      if (mutatedInBatch) {
+        tablesMutated = true;
+        recordMutatingStatements(curDs.id, batch);
+      }
+      return true;
+    }
+
     try {
-      const res = await activeEngine().run(datasetReq(ds, { statements: statements }));
-      // Avec MySQL, un script en erreur ou interrompu a pu modifier la base.
-      const mutated = (isMysql() && !res.ok) || (res.ok && res.results.some(function (r) { return !SQL.isReadOnlyKind(r.kind); }));
-      const hasRows = res.ok && res.results.some(function (r) { return r.type === 'rows'; });
-      renderRun(res, ds);
-      if (mutated) {
-        await refreshSchemaState(true);
-        if (res.ok && !hasRows) switchLabTab('schema');
+      let batch = [];
+      let batchStartIdx = 0;
+
+      for (let i = 0; i < statements.length; i++) {
+        const stmt = statements[i];
+        const cmd = SQL.parseDbCommand ? SQL.parseDbCommand(stmt) : null;
+        const intercept = Boolean(
+          cmd &&
+          !isPgSchemaPrefix(cmd, sql) &&
+          !(cmd.type === 'select_database' && isMysql())
+        );
+
+        if (intercept) {
+          if (batch.length) {
+            const ok = await flushBatch(batch, batchStartIdx);
+            batch = [];
+            if (!ok) break;
+          }
+          const out = await execDbCommand(cmd);
+          if (out && out.error) {
+            finalError = { message: out.error, index: i, count: statements.length, statement: stmt };
+            break;
+          }
+          if (out && out.switched) switchedDb = true;
+          if (out && out.result) allResults.push(out.result);
+        } else {
+          if (!batch.length) batchStartIdx = i;
+          batch.push(stmt);
+        }
+      }
+
+      if (!finalError && batch.length) {
+        await flushBatch(batch, batchStartIdx);
+      }
+
+      const activeDs = getDataset();
+      const combined = {
+        ok: !finalError,
+        results: allResults,
+        error: finalError,
+        durationMs: Math.max(1, Math.round(performance.now() - started))
+      };
+      const hasRows = combined.ok && allResults.some(function (r) { return r.type === 'rows'; });
+      renderRun(combined, activeDs);
+
+      if (tablesMutated || switchedDb) {
+        await refreshSchemaState(tablesMutated);
+        if (combined.ok && !hasRows && tablesMutated) switchLabTab('schema');
         else switchLabTab('results');
       } else {
         switchLabTab('results');
       }
       scheduleDiagnostics();
     } catch (err) {
-      renderRun({ ok: false, results: [], durationMs: 0, error: { message: String(err && err.message ? err.message : err), index: 0, count: 1 } }, ds);
+      renderRun({ ok: false, results: [], durationMs: 0, error: { message: String(err && err.message ? err.message : err), index: 0, count: 1 } }, getDataset());
       switchLabTab('results');
     } finally {
       running = false;
@@ -890,16 +1243,25 @@
   async function wipeActiveDatabase(clearCode) {
     const ds = getDataset();
     if (!ds) return;
+    if (userStore.customDbs && userStore.customDbs[ds.id]) {
+      userStore.customDbs[ds.id].statements = [];
+    } else {
+      delete userStore.patches[ds.id];
+    }
+    delete cardPositions[ds.id];
+    delete userStore.cardPositions[ds.id];
+    if (clearCode) delete userStore.queries[ds.id];
+    saveUserStore();
+
     try {
-      await activeEngine().reset(datasetReq(ds));
+      await activeEngine().reset(datasetReq(ds, { patchStatements: [] }));
     } catch (err) {
       JA.toast(err.message);
       return;
     }
     tableCounts[ds.id] = {};
     prevCounts[ds.id] = {};
-    liveSchemas[ds.id] = ds.id === 'scratch' ? [] : (ds.tables || []).slice();
-    delete cardPositions[ds.id];
+    liveSchemas[ds.id] = (ds.id === 'scratch' || ds.isCustom) ? [] : (ds.tables || []).slice();
     if (clearCode) setEditorValue('');
     await refreshSchemaState(false);
     renderEmpty();
@@ -910,8 +1272,8 @@
   JA.resetCode = async function () {
     const ds = getDataset();
     if (!ds) return;
-    await wipeActiveDatabase(ds.id === 'scratch');
-    JA.toast(ds.id === 'scratch' ? 'Nouvelle base, tables ER et éditeur vidés.' : ('Base « ' + ds.name + ' » réinitialisée.'));
+    await wipeActiveDatabase(ds.id === 'scratch' || ds.isCustom);
+    JA.toast((ds.id === 'scratch' || ds.isCustom) ? ('Base « ' + ds.name + ' », tables ER et éditeur vidés.') : ('Base « ' + ds.name + ' » réinitialisée.'));
   };
 
   JA.toggleExplorer = function () {
@@ -937,6 +1299,8 @@
   async function setEngineMode(mode) {
     const select = JA.$('#sql-engine-select');
     engineMode = mode === 'mysql' && mysql ? 'mysql' : 'sqlite';
+    JA.state.sqlEngine = engineMode;
+    JA.saveSoon();
     if (select) select.value = engineMode;
     [tableCounts, prevCounts, liveSchemas].forEach(function (cache) {
       Object.keys(cache).forEach(function (k) { delete cache[k]; });
@@ -1088,13 +1452,22 @@
 
   /* ------------------------ Base active & chargement ------------------------ */
   function setDataset(dsId, resetQuery) {
-    if (!window.BDD_DATASETS || !window.BDD_DATASETS[dsId]) return;
+    const target = getDatasetById(dsId);
+    if (!target) return;
+    const prevId = JA.state.dataset;
+    if (prevId && prevId !== dsId) {
+      userStore.queries[prevId] = getEditorValue();
+      saveUserStore();
+    }
     JA.state.dataset = dsId;
     JA.state.projectName = dsId;
     const sel = JA.$('#main-class-select');
     if (sel) sel.value = dsId;
     const ds = getDataset();
-    if (resetQuery || isBlankSql(getEditorValue())) setEditorValue(ds.id === 'scratch' ? '' : ds.defaultQuery);
+    if (resetQuery || isBlankSql(getEditorValue())) {
+      const savedQ = userStore.queries && userStore.queries[dsId];
+      setEditorValue(savedQ !== undefined ? savedQ : ((ds.id === 'scratch' || ds.isCustom) ? '' : ds.defaultQuery));
+    }
     setExercise(null);
     renderEmpty();
     refreshSchemaState(false);
@@ -1246,6 +1619,7 @@
       if (dragCard) {
         dragCard.el.classList.remove('is-dragging');
         dragCard = null;
+        saveUserStore();
       }
       if (panDrag) {
         if (panDrag.canvas) panDrag.canvas.classList.remove('is-panning');
@@ -1356,18 +1730,24 @@
 
   /* --------------------------------- Init --------------------------------- */
   JA.initPlayground = function () {
+    userStore = loadUserStore();
+    Object.keys(userStore.cardPositions || {}).forEach(function (k) {
+      cardPositions[k] = Object.assign({}, userStore.cardPositions[k]);
+    });
+
     const ds0 = getDataset();
     if (!ds0) return;
     const sel = JA.$('#main-class-select');
     if (sel) {
-      sel.innerHTML = Object.keys(window.BDD_DATASETS).map(function (id) {
-        return '<option value="' + esc(id) + '">' + esc(window.BDD_DATASETS[id].name) + '</option>';
-      }).join('');
+      populateDatasetSelect();
       sel.value = JA.state.dataset;
       sel.addEventListener('change', function () { setDataset(sel.value, true); });
     }
 
-    const initial = JA.state.sqlQuery && JA.state.sqlQuery.trim() ? JA.state.sqlQuery : (ds0.id === 'scratch' ? '' : ds0.defaultQuery);
+    const savedForDs = userStore.queries && userStore.queries[ds0.id];
+    const initial = JA.state.sqlQuery && JA.state.sqlQuery.trim()
+      ? JA.state.sqlQuery
+      : (savedForDs !== undefined ? savedForDs : ((ds0.id === 'scratch' || ds0.isCustom) ? '' : ds0.defaultQuery));
     JA.state.sqlQuery = initial;
 
     if (typeof JA.createSqlEditor === 'function') {
@@ -1384,6 +1764,12 @@
         },
         onChange: function (val) {
           JA.state.sqlQuery = val;
+          const cur = getDataset();
+          if (cur) {
+            userStore.queries[cur.id] = val;
+            clearTimeout(querySaveTimer);
+            querySaveTimer = setTimeout(saveUserStore, 400);
+          }
           scheduleDiagnostics();
           JA.saveSoon();
         },
@@ -1399,10 +1785,10 @@
     if (btnClearEditor) {
       btnClearEditor.addEventListener('click', async function () {
         const ds = getDataset();
-        if (ds && ds.id === 'scratch') {
+        if (ds && (ds.id === 'scratch' || ds.isCustom)) {
           await wipeActiveDatabase(true);
           if (sqlEditor) sqlEditor.focus();
-          JA.toast('Nouvelle base, schéma ER et éditeur nettoyés.', 1600);
+          JA.toast('Base « ' + ds.name + ' », schéma ER et éditeur nettoyés.', 1600);
         } else {
           setEditorValue('');
           if (sqlEditor) sqlEditor.focus();
@@ -1414,7 +1800,7 @@
     if (btnReset) btnReset.addEventListener('click', function () { JA.resetCode(); });
     const engineSelect = JA.$('#sql-engine-select');
     if (engineSelect) {
-      engineSelect.value = engineMode;
+      engineSelect.value = JA.state.sqlEngine === 'mysql' && mysql ? 'mysql' : 'sqlite';
       engineSelect.addEventListener('change', function () { setEngineMode(engineSelect.value); });
     }
     const btnNewDb = JA.$('#btn-new-db');
@@ -1428,7 +1814,7 @@
         switchLabTab('schema');
         if (sqlEditor) sqlEditor.focus();
         JA.saveSoon();
-        JA.toast('Nouvelle base vierge prête.');
+        JA.toast('Nouvelle base vierge prête (ou créez-en une avec CREATE DATABASE nom;).');
       });
     }
     const btnErZoomOut = JA.$('#btn-er-zoom-out');
@@ -1439,7 +1825,11 @@
     if (btnErReset) {
       btnErReset.addEventListener('click', function () {
         const ds = getDataset();
-        if (ds) delete cardPositions[ds.id];
+        if (ds) {
+          delete cardPositions[ds.id];
+          delete userStore.cardPositions[ds.id];
+          saveUserStore();
+        }
         activeSchemaFilter = 'all';
         renderErCanvas(true);
       });
@@ -1482,11 +1872,15 @@
     initErInteractions();
     renderEmpty();
     switchLabTab(JA.state.labTab === 'results' ? 'results' : 'schema');
-    refreshSchemaState(false);
+    if (JA.state.sqlEngine === 'mysql' && mysql) {
+      setEngineMode('mysql');
+    } else {
+      refreshSchemaState(false);
+    }
   };
 
   JA.initExecution = function () {
-    showSqliteStatus();
+    if (JA.state.sqlEngine !== 'mysql') showSqliteStatus();
     const healthPromise = JA.env && typeof JA.env.probe === 'function'
       ? JA.env.probe()
       : fetch('/api/health').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });

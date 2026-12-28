@@ -132,7 +132,62 @@
   }
 
   function isReadOnlyKind(kind) {
-    return kind === 'SELECT' || kind === 'EXPLAIN' || kind === 'VALUES';
+    return kind === 'SELECT' || kind === 'EXPLAIN' || kind === 'VALUES' || kind === 'SHOW' || kind === 'DESCRIBE' || kind === 'DESC' || kind === 'PRAGMA';
+  }
+
+  const RESERVED_DB_NAMES = new Set(['mysql', 'information_schema', 'performance_schema', 'sys', 'sqlite_master', 'sqlite_temp_master']);
+
+  function unquoteDbIdent(raw) {
+    const s = String(raw || '').trim();
+    if ((s.startsWith('`') && s.endsWith('`')) || (s.startsWith('"') && s.endsWith('"'))) {
+      return s.slice(1, -1).trim();
+    }
+    return s;
+  }
+
+  function isValidDbName(name) {
+    return /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(String(name || ''));
+  }
+
+  /** Détecte les commandes de gestion de bases (CREATE/DROP DATABASE, USE, SHOW DATABASES, SELECT DATABASE()). */
+  function parseDbCommand(stmt) {
+    const clean = stripComments(stmt).trim().replace(/;+\s*$/, '').trim();
+    if (!clean) return null;
+
+    let m = clean.match(/^CREATE\s+(DATABASE|SCHEMA)\s+(IF\s+NOT\s+EXISTS\s+)?(`[^`]+`|"[^"]+"|[A-Za-z0-9_$-]+)(?:\s+.*)?$/i);
+    if (m) {
+      return {
+        type: 'create',
+        keyword: m[1].toUpperCase(),
+        ifNotExists: Boolean(m[2]),
+        name: unquoteDbIdent(m[3])
+      };
+    }
+
+    m = clean.match(/^DROP\s+(DATABASE|SCHEMA)\s+(IF\s+EXISTS\s+)?(`[^`]+`|"[^"]+"|[A-Za-z0-9_$-]+)$/i);
+    if (m) {
+      return {
+        type: 'drop',
+        keyword: m[1].toUpperCase(),
+        ifExists: Boolean(m[2]),
+        name: unquoteDbIdent(m[3])
+      };
+    }
+
+    m = clean.match(/^USE\s+(`[^`]+`|"[^"]+"|[A-Za-z0-9_$-]+)$/i);
+    if (m) {
+      return { type: 'use', name: unquoteDbIdent(m[1]) };
+    }
+
+    if (/^SHOW\s+(?:DATABASES|SCHEMAS)$/i.test(clean)) {
+      return { type: 'show_databases' };
+    }
+
+    if (/^SELECT\s+DATABASE\s*\(\s*\)$/i.test(clean)) {
+      return { type: 'select_database' };
+    }
+
+    return null;
   }
 
   /* --------------------------- Comparaison de résultats --------------------------- */
@@ -239,6 +294,10 @@
       if (/^CREATE\s+SCHEMA\b/i.test(clean)) return;
       if (/^SET\s+(?:SQL_SAFE_UPDATES|GLOBAL|NAMES)\b/i.test(clean)) return;
       if (/^USE\s+[A-Za-z_]\w*\s*;?$/i.test(clean)) return;
+      if (/^SHOW\s+TABLES\s*;?$/i.test(clean)) {
+        out.push("SELECT name AS Tables FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+        return;
+      }
 
       let s = raw;
       if (schemaRe) {
@@ -266,10 +325,16 @@
   function createSqlJsBackend(SQL, getSetup) {
     const dbs = new Map();
 
-    function open(setupSql) {
+    function open(setupSql, patchStatements) {
       const db = new SQL.Database();
       db.run('PRAGMA foreign_keys = ON;');
       if (setupSql) db.run(setupSql);
+      if (Array.isArray(patchStatements) && patchStatements.length) {
+        const normalized = normalizeForSqlite(patchStatements);
+        for (let i = 0; i < normalized.length; i++) {
+          try { db.run(normalized[i]); } catch (_e) { /* ignorer les instructions incompatibles (ex. MySQL uniquement) */ }
+        }
+      }
       return db;
     }
 
@@ -322,7 +387,7 @@
         if (req.isolated) {
           db = open(req.setupSql);
         } else {
-          if (!dbs.has(key)) dbs.set(key, open(req.setupSql));
+          if (!dbs.has(key)) dbs.set(key, open(req.setupSql, req.patchStatements));
           db = dbs.get(key);
         }
         const stmts = normalizeForSqlite(req.statements || []);
@@ -335,6 +400,13 @@
       reset: function (req) {
         if (dbs.has(req.dataset)) { try { dbs.get(req.dataset).close(); } catch (_e) { /* ignoré */ } }
         dbs.set(req.dataset, open(req.setupSql));
+        return Promise.resolve({ ok: true });
+      },
+      dropDatabase: function (name) {
+        if (dbs.has(name)) {
+          try { dbs.get(name).close(); } catch (_e) { /* ignoré */ }
+          dbs.delete(name);
+        }
         return Promise.resolve({ ok: true });
       }
     };
@@ -367,7 +439,8 @@
         if (!stmts.length) return Promise.resolve({ ok: true, results: [{ type: 'status', kind: 'SQL', changes: 0 }], error: null, durationMs: 1 });
         return post({ action: 'run', dataset: req.dataset, setupSql: req.setupSql, statements: stmts, isolated: Boolean(req.isolated), snapshot: req.snapshot || null });
       },
-      reset: function (req) { return post({ action: 'reset', dataset: req.dataset, setupSql: req.setupSql }); }
+      reset: function (req) { return post({ action: 'reset', dataset: req.dataset, setupSql: req.setupSql }); },
+      dropDatabase: function (name) { return post({ action: 'reset', dataset: name, setupSql: '' }); }
     };
   }
 
@@ -416,7 +489,8 @@
       init: init,
       get backend() { return backend; },
       run: async function (req) { await init(); return backend.run(req); },
-      reset: async function (req) { await init(); return backend.reset(req); }
+      reset: async function (req) { await init(); return backend.reset(req); },
+      dropDatabase: async function (name) { await init(); return backend.dropDatabase ? backend.dropDatabase(name) : { ok: true }; }
     };
   }
 
@@ -425,6 +499,9 @@
     splitStatements: splitStatements,
     statementKind: statementKind,
     isReadOnlyKind: isReadOnlyKind,
+    RESERVED_DB_NAMES: RESERVED_DB_NAMES,
+    isValidDbName: isValidDbName,
+    parseDbCommand: parseDbCommand,
     stripComments: stripComments,
     normalizeForSqlite: normalizeForSqlite,
     compareResults: compareResults,

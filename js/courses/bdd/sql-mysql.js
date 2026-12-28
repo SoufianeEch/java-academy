@@ -148,6 +148,14 @@
         await query(s, 'USE ' + name);
         const setup = SQL.splitStatements(toMysqlSetup(req.setupSql), { mysql: true });
         for (const stmt of setup) await query(s, stmt);
+        if (Array.isArray(req.patchStatements) && req.patchStatements.length) {
+          for (let i = 0; i < req.patchStatements.length; i++) {
+            const pStmts = SQL.splitStatements(req.patchStatements[i], { mysql: true });
+            for (const ps of pStmts) {
+              try { await query(s, ps); } catch (_e) { /* ignorer les instructions incompatibles (ex. SQLite uniquement) */ }
+            }
+          }
+        }
         s.built.add(req.dataset);
       }
       s.current = req.dataset;
@@ -237,7 +245,17 @@
           const s = await start();
           s.built.delete(req.dataset);
           s.current = null;
-          await withSession(req, function () {});
+          await withSession(Object.assign({}, req, { patchStatements: [] }), function () {});
+          return { ok: true };
+        });
+      },
+      dropDatabase: function (name) {
+        return serial(async function () {
+          if (!session) return { ok: true };
+          const s = await start();
+          try { await query(s, 'DROP DATABASE IF EXISTS ' + quoteName(name)); } catch (_e) { /* ignoré */ }
+          s.built.delete(name);
+          if (s.current === name) s.current = null;
           return { ok: true };
         });
       }

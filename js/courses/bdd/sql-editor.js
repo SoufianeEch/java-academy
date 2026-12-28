@@ -14,6 +14,9 @@
 
   /* --------------------------- SQL Snippets & LSP -------------------------- */
   const SQL_SNIPPETS = [
+    { label: 'cdb', detail: 'CREATE DATABASE … USE …', body: 'CREATE DATABASE ${1:ma_base};\nUSE ${1:ma_base};\n\nCREATE TABLE ${2:ma_table} (\n  id INT PRIMARY KEY,\n  nom VARCHAR(60) NOT NULL\n);' },
+    { label: 'ddb', detail: 'DROP DATABASE IF EXISTS', body: 'DROP DATABASE IF EXISTS ${1:ma_base};' },
+    { label: 'sdb', detail: 'SHOW DATABASES', body: 'SHOW DATABASES;' },
     { label: 'sel', detail: 'SELECT … FROM … WHERE', body: 'SELECT ${1:*}\nFROM ${2:table}\nWHERE ${3:condition}\nORDER BY ${4:colonne};' },
     { label: 'selj', detail: 'SELECT avec INNER JOIN', body: 'SELECT ${1:a.*, b.*}\nFROM ${2:table_a} ${3:a}\nINNER JOIN ${4:table_b} ${5:b} ON ${3:a}.${6:id} = ${5:b}.${6:id};' },
     { label: 'sellj', detail: 'SELECT avec LEFT JOIN (orphelins)', body: 'SELECT ${1:a.*}\nFROM ${2:table_a} ${3:a}\nLEFT JOIN ${4:table_b} ${5:b} ON ${3:a}.${6:id} = ${5:b}.${6:id}\nWHERE ${5:b}.${6:id} IS NULL;' },
@@ -51,6 +54,8 @@
     'SELECT', 'FROM', 'WHERE', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'CROSS JOIN', 'ON',
     'GROUP BY', 'HAVING', 'ORDER BY', 'ASC', 'DESC', 'LIMIT', 'OFFSET', 'DISTINCT', 'AS',
     'AND', 'OR', 'NOT', 'IN', 'BETWEEN', 'LIKE', 'IS NULL', 'IS NOT NULL', 'EXISTS', 'UNION', 'UNION ALL',
+    'CREATE DATABASE', 'CREATE DATABASE IF NOT EXISTS', 'DROP DATABASE', 'DROP DATABASE IF EXISTS',
+    'USE', 'SHOW DATABASES', 'SHOW TABLES', 'DESCRIBE', 'SELECT DATABASE()',
     'CREATE TABLE', 'PRIMARY KEY', 'FOREIGN KEY', 'REFERENCES', 'NOT NULL', 'UNIQUE', 'DEFAULT', 'CHECK',
     'ON UPDATE CASCADE', 'ON DELETE RESTRICT', 'ON DELETE CASCADE',
     'INSERT INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE FROM', 'DROP TABLE', 'ALTER TABLE',
