@@ -4,7 +4,7 @@
 'use strict';
 
 const { sendJson, readBody } = require('./http');
-const { recordAiUsage } = require('./admin-store');
+const { recordAiUsage, checkServerAiDailyCap } = require('./admin-store');
 
 const GROQ_BASE_URL = process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -440,6 +440,17 @@ async function handleAskAI(req, res) {
     return sendJson(res, 401, {
       error: 'Clé API Groq manquante. Ajoutez-la dans le panneau Tuteur IA ou définissez GROQ_API_KEY dans votre environnement.'
     });
+  }
+
+  const isClientByok = Boolean(body && typeof body.apiKey === 'string' && body.apiKey.trim());
+  if (!isClientByok) {
+    const capCheck = checkServerAiDailyCap();
+    if (!capCheck.allowed) {
+      return sendJson(res, 429, {
+        error: 'Le quota quotidien de la clé IA serveur (' + capCheck.cap + ' requêtes/jour) est atteint. Ajoutez votre propre clé gratuite Groq dans le panneau Tuteur IA pour continuer.',
+        dailyCapReached: true
+      });
+    }
   }
 
   const selectedText = typeof body.selectedText === 'string' ? body.selectedText.trim() : '';

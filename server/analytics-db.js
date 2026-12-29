@@ -1353,6 +1353,41 @@ function createAnalyticsDb(opts) {
     return { traffic: traffic, auth: auth };
   }
 
+  function countTodayServerAiCalls() {
+    if (!db) return 0;
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const row = db.prepare("SELECT COUNT(*) AS c FROM ai_usage WHERE day = ? AND source = 'student' AND byok = 0").get(today);
+      return Number(row && row.c) || 0;
+    } catch (_e) { return 0; }
+  }
+
+  function exportDailyStats() {
+    if (!db) return [];
+    try {
+      return db.prepare('SELECT day, requests, pageviews FROM daily_stats ORDER BY day DESC LIMIT 400').all();
+    } catch (_e) { return []; }
+  }
+
+  function runMaintenance(action) {
+    if (!db) return { ok: false, error: 'SQLite indisponible' };
+    try {
+      if (action === 'checkpoint_wal') {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        return { ok: true, action: action, dbSizeKb: getDbSizeKb() };
+      }
+      if (action === 'prune_raw') {
+        lastPruneMs = 0;
+        maybePruneRaw();
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        return { ok: true, action: action, dbSizeKb: getDbSizeKb() };
+      }
+      return { ok: false, error: 'Action maintenance SQLite inconnue.' };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
   function getDbSizeKb() {
     try { return Number((fs.statSync(dbPath).size / 1024).toFixed(1)); } catch (_e) { return 0; }
   }
@@ -1381,6 +1416,9 @@ function createAnalyticsDb(opts) {
     queryAuditLog: queryAuditLog,
     queryServiceHealth: queryServiceHealth,
     queryUserActivity: queryUserActivity,
+    countTodayServerAiCalls: countTodayServerAiCalls,
+    exportDailyStats: exportDailyStats,
+    runMaintenance: runMaintenance,
     getDbSizeKb: getDbSizeKb,
     close: close
   };

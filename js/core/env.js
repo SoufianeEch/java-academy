@@ -75,8 +75,106 @@
     hasEnvGroqKey: false,
     reviewsApi: false,
     aiProxyApi: false,
-    authRequired: false
+    authRequired: false,
+    flags: {},
+    banner: null,
+    catalog: {}
   };
+
+  function applyRuntimeConfigToUi() {
+    if (typeof document === 'undefined') return;
+    const flags = envState.flags || {};
+
+    // Feature flags côté client (appliqués dynamiquement sans redéploiement)
+    if (flags.aiTutor === false) {
+      const btnAi = document.getElementById('btn-ai-toggle');
+      if (btnAi) btnAi.hidden = true;
+      if (JA.AI && JA.AI.isOpen && JA.AI.isOpen()) JA.AI.close();
+    }
+    if (flags.mysqlWasm === false) {
+      const sel = document.getElementById('sql-engine-select');
+      if (sel) {
+        const opt = sel.querySelector('option[value="mysql"]');
+        if (opt) opt.disabled = true;
+        if (sel.value === 'mysql') {
+          sel.value = 'sqlite';
+          sel.dispatchEvent(new Event('change'));
+        }
+      }
+    }
+    if (detectedPageKey === 'bdd') {
+      if (flags.sqlTerminal === false) {
+        const t = document.getElementById('tab-terminal');
+        if (t) t.hidden = true;
+      }
+      if (flags.sqlEr === false) {
+        const t = document.getElementById('tab-schema');
+        if (t) t.hidden = true;
+      }
+    }
+    if (detectedPageKey === 'java') {
+      if (flags.javaTerminal === false) {
+        const t = document.getElementById('tab-terminal');
+        if (t) t.hidden = true;
+      }
+      if (flags.javaUml === false) {
+        const t = document.getElementById('tab-uml');
+        if (t) t.hidden = true;
+      }
+    }
+
+    // Bannière d'annonce globale (discrète, fermable pour la session)
+    const b = envState.banner;
+    const existing = document.getElementById('academy-banner');
+    if (!b || !b.enabled || !b.text) {
+      if (existing) existing.remove();
+      return;
+    }
+    const dismissKey = 'academy:banner-dismissed:' + String(b.updatedAt || b.text).slice(0, 64);
+    try {
+      if (sessionStorage.getItem(dismissKey) === '1') return;
+    } catch (_e) { /* ignore */ }
+    if (existing) existing.remove();
+
+    const bar = document.createElement('div');
+    bar.id = 'academy-banner';
+    bar.className = 'academy-banner is-' + (b.level || 'info');
+    bar.setAttribute('role', 'status');
+
+    const dot = document.createElement('span');
+    dot.className = 'academy-banner-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    bar.appendChild(dot);
+
+    const msg = document.createElement('span');
+    msg.className = 'academy-banner-text';
+    msg.textContent = b.text;
+    bar.appendChild(msg);
+
+    if (b.linkUrl && /^https?:\/\/|^[a-z0-9_./#-]+$/i.test(b.linkUrl)) {
+      const a = document.createElement('a');
+      a.className = 'academy-banner-link';
+      a.href = b.linkUrl;
+      if (/^https?:\/\//i.test(b.linkUrl)) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      a.textContent = b.linkLabel || 'En savoir plus';
+      bar.appendChild(a);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'academy-banner-close';
+    closeBtn.setAttribute('aria-label', 'Fermer l’annonce');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', function () {
+      bar.remove();
+      try { sessionStorage.setItem(dismissKey, '1'); } catch (_e) { /* ignore */ }
+    });
+    bar.appendChild(closeBtn);
+    document.body.appendChild(bar);
+  }
 
   function probe(force) {
     if (probePromise && !force) return probePromise;
@@ -110,7 +208,14 @@
           envState.reviewsApi = data.reviews !== false;
           envState.aiProxyApi = data.aiProxy !== false;
           envState.authRequired = Boolean(data.authRequired);
+          envState.flags = (data.flags && typeof data.flags === 'object') ? data.flags : {};
+          envState.banner = data.banner || null;
+          envState.catalog = (data.catalog && typeof data.catalog === 'object') ? data.catalog : {};
           envState.mode = data.service === 'java-academy-local' ? 'local' : 'edge';
+          applyRuntimeConfigToUi();
+          if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('academy:config-ready', { detail: { flags: envState.flags, banner: envState.banner, catalog: envState.catalog } }));
+          }
         } else {
           envState.mode = 'static';
           envState.localJava = false;
@@ -139,6 +244,9 @@
     probe: probe,
     apiUrl: apiUrl,
     wsUrl: wsUrl,
+    isFlagEnabled: function (id) {
+      return !envState.flags || envState.flags[id] !== false;
+    },
     isPublicHost: function () {
       return envState.mode !== 'local';
     }
@@ -206,6 +314,11 @@
     };
     sendBeaconPing('/api/pageview');
     if (typeof document !== 'undefined') {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { probe(); }, { once: true });
+      } else {
+        probe();
+      }
       const hbTimer = setInterval(function () {
         if (document.visibilityState === 'visible') sendBeaconPing('/api/heartbeat');
       }, 60000);

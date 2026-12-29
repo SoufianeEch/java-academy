@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, handleRun } = require
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isServerOnline, getPowerState, isServiceEnabled, getServicesState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordFeatureTelemetry, recordAuthEvent, recordError, flushStateSync, closeAnalyticsDb, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, getPublicRuntimeConfig, getRuntimeLimits, isServiceEnabled, getServicesState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordFeatureTelemetry, recordAuthEvent, recordError, flushStateSync, closeAnalyticsDb, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -147,6 +147,7 @@ const server = http.createServer(function (req, res) {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     const javaInfo = getJavaInfo();
     if (!javaInfo.ok) detectJava();
+    const pubCfg = getPublicRuntimeConfig();
     return sendJson(res, 200, {
       ok: true,
       local: javaInfo.ok,
@@ -162,6 +163,9 @@ const server = http.createServer(function (req, res) {
       authRequired: isAuthRequired(),
       lsp: lspStatus(),
       services: getServicesState(),
+      flags: pubCfg.flags,
+      banner: pubCfg.banner,
+      catalog: pubCfg.catalog,
       limits: LIMITS
     });
   }
@@ -211,7 +215,8 @@ const server = http.createServer(function (req, res) {
         trackUser({ email: user.email, type: 'verified', ip: getClientIp(request), incRequest: true });
         rateKey = 'user:' + user.id;
       }
-      if (!enforceRateLimit(request, response, 'run', RUN_LIMIT, RUN_WINDOW_MS, 'exécutions Java', rateKey)) return;
+      const lim = getRuntimeLimits();
+      if (!enforceRateLimit(request, response, 'run', lim.runRateLimit, lim.runWindowMin * 60000, 'exécutions Java', rateKey)) return;
       return handleRun(request, response);
     }, req, res, 'Erreur interne : ');
   }
@@ -219,20 +224,24 @@ const server = http.createServer(function (req, res) {
   if (pathname === '/api/groq-models') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     if (!isServiceEnabled('ai')) return sendJson(res, 503, { error: 'Le service Tuteur IA est temporairement désactivé.', serviceDisabled: 'ai' });
-    if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
+    const lim = getRuntimeLimits();
+    if (!enforceRateLimit(req, res, 'ai', lim.aiRateLimit, lim.aiWindowMin * 60000, 'requêtes IA')) return;
     return dispatchAsync(handleGroqModels, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/ask') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     if (!isServiceEnabled('ai')) return sendJson(res, 503, { error: 'Le service Tuteur IA est temporairement désactivé.', serviceDisabled: 'ai' });
-    if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
+    const lim = getRuntimeLimits();
+    if (!enforceRateLimit(req, res, 'ai', lim.aiRateLimit, lim.aiWindowMin * 60000, 'requêtes IA')) return;
     return dispatchAsync(handleAskAI, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/sql') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     if (!isServiceEnabled('sql')) return sendJson(res, 503, { error: 'Le service Moteur SQL est temporairement désactivé.', serviceDisabled: 'sql' });
+    const lim = getRuntimeLimits();
+    if (!enforceRateLimit(req, res, 'sql', lim.sqlRateLimit, 10 * 60000, 'requêtes SQL')) return;
     return dispatchAsync(handleSql, req, res, 'Erreur SQL interne : ');
   }
 

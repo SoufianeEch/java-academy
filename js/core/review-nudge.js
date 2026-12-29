@@ -71,7 +71,7 @@
   function hasBlockingOverlay() {
     const settings = document.getElementById('settings-modal');
     if (settings && !settings.hidden) return true;
-    const cmd = document.getElementById('cmd-palette-backdrop');
+    const cmd = document.getElementById('cmd-modal') || document.getElementById('cmd-palette-backdrop');
     if (cmd && !cmd.hidden) return true;
     return false;
   }
@@ -88,6 +88,7 @@
   }
 
   function showNudge() {
+    if (JA.env && JA.env.isFlagEnabled && !JA.env.isFlagEnabled('reviewNudge')) return;
     if (shown || !isEligible() || hasBlockingOverlay()) return;
     shown = true;
 

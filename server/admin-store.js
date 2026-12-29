@@ -18,6 +18,7 @@ const { sendJson, readBody } = require('./http');
 const { getClientIp } = require('./rate-limit');
 const { resolveGeoFast, scheduleGeoLookup, buildVisitorHash } = require('./geoip');
 const { createAnalyticsDb } = require('./analytics-db');
+const platformConfig = require('./platform-config');
 
 const DATA_DIR = path.join(__dirname, '..', '.data');
 const analyticsDb = createAnalyticsDb({ dataDir: DATA_DIR });
@@ -371,6 +372,58 @@ function flushStateSync() {
   } catch (_e) { /* ignore on exit */ }
 }
 
+function getPublicRuntimeConfig() {
+  const plat = platformConfig.getPlatformConfig();
+  return {
+    flags: platformConfig.getFlagsMap(),
+    banner: platformConfig.getPublicBanner(),
+    catalog: plat.catalog || {}
+  };
+}
+
+function getRuntimeLimits() {
+  return platformConfig.getLimits();
+}
+
+function checkServerAiDailyCap() {
+  const lim = platformConfig.getLimits();
+  if (!lim.aiDailyServerCap || lim.aiDailyServerCap <= 0) {
+    return { allowed: true, used: 0, cap: 0 };
+  }
+  const used = analyticsDb.countTodayServerAiCalls();
+  return { allowed: used < lim.aiDailyServerCap, used: used, cap: lim.aiDailyServerCap };
+}
+
+function buildLiveAlerts(meta) {
+  const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
+  const freeMemMb = Math.round(os.freemem() / (1024 * 1024));
+  const usedMemPct = totalMemMb ? Math.round(((totalMemMb - freeMemMb) / totalMemMb) * 100) : 0;
+  const fileSizeKb = function (p) {
+    try { return Number((fs.statSync(p).size / 1024).toFixed(1)); } catch (_e) { return 0; }
+  };
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const yestIso = new Date(Date.now() - 86400 * 1000).toISOString().slice(0, 10);
+  const alerts = platformConfig.evaluateAlerts({
+    power: getPowerState(),
+    services: getServicesState(),
+    routes: analyticsDb.queryServiceHealth(24),
+    errors: safeErrorLogs,
+    features: analyticsDb.queryFeatureTelemetry({ from: yestIso, to: todayIso }),
+    security: analyticsDb.queryAuthSecurity({ from: yestIso, to: todayIso }),
+    todayServerAiCalls: analyticsDb.countTodayServerAiCalls(),
+    storageKb: {
+      reviews: fileSizeKb(REVIEWS_PATH),
+      users: fileSizeKb(USERS_PATH),
+      traffic: fileSizeKb(TRAFFIC_PATH),
+      analytics: analyticsDb.getDbSizeKb(),
+      blocked: fileSizeKb(BLOCKED_PATH),
+      errors: fileSizeKb(ERRORS_PATH)
+    },
+    host: { totalMemMb: totalMemMb, freeMemMb: freeMemMb, usedMemPct: usedMemPct }
+  });
+  platformConfig.maybeDispatchCriticalAlerts(alerts);
+  return alerts;
+}
 function closeAnalyticsDb() {
   try { analyticsDb.close(); } catch (_e) { /* ignore */ }
 }
@@ -1169,6 +1222,144 @@ async function handleAdmin(req, res, meta) {
     });
   }
 
+  if (pathname === '/api/admin/config' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      ok: true,
+      flags: platformConfig.getFlagsDetailed(),
+      limits: platformConfig.getLimits(),
+      todayServerAiCalls: analyticsDb.countTodayServerAiCalls(),
+      platform: platformConfig.getPlatformConfig(),
+      catalog: platformConfig.readCatalogSummary(),
+      alertsConfig: platformConfig.getAlertsConfig()
+    });
+  }
+
+  if (pathname === '/api/admin/flags' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    try {
+      const target = body.all !== undefined ? 'all' : String(body.flag || '').trim();
+      const enabled = body.all !== undefined ? Boolean(body.all) : Boolean(body.enabled);
+      const before = platformConfig.getFlagsMap();
+      const updated = await platformConfig.setFlag(target, enabled);
+      recordAuditAction('toggle_flag', target, { before: before[target], after: { enabled: enabled } }, req);
+      return sendJson(res, 200, { ok: true, flags: updated });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/admin/limits' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const before = platformConfig.getLimits();
+    const updated = await platformConfig.updateLimits(body || {});
+    recordAuditAction('update_limits', 'rate-limits', { before: before, after: updated }, req);
+    return sendJson(res, 200, { ok: true, limits: updated });
+  }
+
+  if (pathname === '/api/admin/platform' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const before = platformConfig.getPlatformConfig();
+    const updated = await platformConfig.updatePlatformConfig(body || {});
+    recordAuditAction('update_platform', 'banner-catalog', { before: before, after: updated }, req);
+    return sendJson(res, 200, { ok: true, platform: updated, catalog: platformConfig.readCatalogSummary() });
+  }
+
+  if (pathname === '/api/admin/alerts' && req.method === 'GET') {
+    const alerts = buildLiveAlerts(meta);
+    return sendJson(res, 200, { ok: true, count: alerts.length, alerts: alerts, config: platformConfig.getAlertsConfig() });
+  }
+
+  if (pathname === '/api/admin/alerts-config' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    try {
+      const before = platformConfig.getAlertsConfig();
+      const updated = await platformConfig.updateAlertsConfig(body || {});
+      recordAuditAction('update_alerts_config', 'alerts', { before: { enabled: before.enabled, cooldownMin: before.cooldownMin }, after: { enabled: updated.enabled, cooldownMin: updated.cooldownMin } }, req);
+      return sendJson(res, 200, { ok: true, config: updated });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/admin/alerts-test' && req.method === 'POST') {
+    try {
+      const resTest = await platformConfig.sendWebhookNotification([{
+        id: 'test-alert',
+        severity: 'info',
+        title: 'Test webhook Learn Academy',
+        detail: 'Notification déclenchée manuellement depuis la console Admin.'
+      }], true);
+      recordAuditAction('test_webhook', 'alerts', { after: resTest }, req);
+      return sendJson(res, 200, { ok: true, status: resTest.status });
+    } catch (err) {
+      return sendJson(res, 502, { error: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  if (pathname === '/api/admin/backup' && req.method === 'GET') {
+    const reviews = await readAllReviews();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const snapshot = {
+      schema: 'learn-academy-backup-v1',
+      exportedAt: new Date().toISOString(),
+      power: getPowerState(),
+      services: getServicesState(),
+      flags: platformConfig.getFlagsMap(),
+      limits: platformConfig.getLimits(),
+      platform: platformConfig.getPlatformConfig(),
+      blocked: blockedState,
+      users: usersState,
+      revoked: revokedState,
+      reviews: reviews,
+      dailyStats: analyticsDb.exportDailyStats(),
+      recentAuditLog: analyticsDb.queryAuditLog({ limit: 300 })
+    };
+    recordAuditAction('export_backup', 'full-snapshot', { after: { reviews: reviews.length, users: Object.keys(usersState).length } }, req);
+    const raw = JSON.stringify(snapshot, null, 2);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="learn-academy-backup-' + stamp + '.json"',
+      'Content-Length': Buffer.byteLength(raw),
+      'Cache-Control': 'no-store'
+    });
+    res.end(raw);
+    return;
+  }
+
+  if (pathname === '/api/admin/maintenance' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const action = String(body.action || '').trim();
+    if (action === 'clear_errors') {
+      const prevCount = safeErrorLogs.length;
+      safeErrorLogs.length = 0;
+      errorsDirty = false;
+      await atomicWriteJson(ERRORS_PATH, safeErrorLogs);
+      recordAuditAction('maintenance_clear_errors', 'errors.json', { before: { count: prevCount }, after: { count: 0 } }, req);
+      return sendJson(res, 200, { ok: true, action: action, cleared: prevCount });
+    }
+    if (action === 'checkpoint_wal' || action === 'prune_raw') {
+      const result = analyticsDb.runMaintenance(action);
+      recordAuditAction('maintenance_' + action, 'analytics.db', { after: result }, req);
+      return sendJson(res, result.ok ? 200 : 500, result);
+    }
+    return sendJson(res, 400, { error: 'Action de maintenance inconnue.' });
+  }
+
   if (pathname === '/api/admin/power' && req.method === 'POST') {
     let body;
     try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
@@ -1371,6 +1562,9 @@ module.exports = {
   isValidEmail,
   isServerOnline,
   getPowerState,
+  getPublicRuntimeConfig,
+  getRuntimeLimits,
+  checkServerAiDailyCap,
   isServiceEnabled,
   getServicesState,
   isTokenRevoked,
