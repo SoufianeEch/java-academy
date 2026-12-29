@@ -94,8 +94,13 @@
         if (!a) return;
         applyRadius(a.defaultRadius);
         var userCustom = false;
-        try { userCustom = localStorage.getItem('academy:appearance:user-custom') === '1'; } catch (_e) {}
-        if (!userCustom || a.enforceGlobal) {
+        var userCustomTs = 0;
+        var serverTs = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+        try {
+          userCustom = localStorage.getItem('academy:appearance:user-custom') === '1';
+          userCustomTs = Number(localStorage.getItem('academy:appearance:user-custom-ts')) || 0;
+        } catch (_e) {}
+        if (!userCustom || a.enforceGlobal || (serverTs && serverTs > userCustomTs)) {
           if (a.defaultPalette) setPalette(a.defaultPalette);
           if (a.defaultMonoFont) applyMonoFont(a.defaultMonoFont);
         }

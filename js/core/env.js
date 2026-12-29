@@ -151,12 +151,16 @@
       document.documentElement.style.setProperty('--radius-lg', rad[3]);
 
       let userCustomized = false;
+      let userCustomTs = 0;
+      const serverUpdatedTs = appCfg.updatedAt ? Date.parse(appCfg.updatedAt) : 0;
       try {
         userCustomized = localStorage.getItem('academy:appearance:user-custom') === '1';
+        userCustomTs = Number(localStorage.getItem('academy:appearance:user-custom-ts')) || 0;
         localStorage.setItem('academy:platform-appearance:v1', JSON.stringify(appCfg));
       } catch (_e) {}
 
-      if (!userCustomized || appCfg.enforceGlobal) {
+      const adminPushedNewer = Boolean(serverUpdatedTs && serverUpdatedTs > userCustomTs);
+      if (!userCustomized || appCfg.enforceGlobal || adminPushedNewer) {
         if (appCfg.defaultPalette) {
           const isLight = Boolean(LIGHT_PALS[appCfg.defaultPalette]);
           document.documentElement.dataset.palette = appCfg.defaultPalette;
