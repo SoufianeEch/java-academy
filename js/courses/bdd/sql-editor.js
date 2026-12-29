@@ -545,6 +545,12 @@
           monacoEditor.addCommand(monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, function () {
             if (JA.formatSqlEditor) JA.formatSqlEditor();
           });
+          monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backquote, function () {
+            if (JA.toggleTerminal) JA.toggleTerminal();
+          });
+          monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Backquote, function () {
+            if (JA.toggleTerminal) JA.toggleTerminal();
+          });
 
           if (opts.onReady) opts.onReady(wrapper);
         }, function () {

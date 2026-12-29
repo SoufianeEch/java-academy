@@ -947,6 +947,25 @@
     JA.saveSoon();
   }
 
+  function toggleTerminal() {
+    if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) {
+      JA.setWorkspaceMode('split');
+    }
+    const isTerminalOpen = !JA.state.consoleCollapsed && JA.state.labTab === 'terminal';
+    if (isTerminalOpen) {
+      setConsoleCollapsed(true);
+      if (sqlEditor && sqlEditor.focus) sqlEditor.focus();
+    } else {
+      switchLabTab('terminal');
+      if (sqlTerminal && sqlTerminal.focus) sqlTerminal.focus();
+      else {
+        const inp = JA.$('#term-input');
+        if (inp) inp.focus();
+      }
+    }
+  }
+  JA.toggleTerminal = toggleTerminal;
+
   /* ---------------------- Schéma ER Interactif (Corrigé & Live) ------------- */
   function splitSchemaName(fullName) {
     const idx = String(fullName || '').indexOf('__');

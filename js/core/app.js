@@ -721,6 +721,19 @@
         return;
       }
 
+      // Ctrl + ~ / Ctrl + ` (et Ctrl + ² sur AZERTY) : ouvrir/fermer le terminal (comme VS Code)
+      if (
+        (event.ctrlKey || event.metaKey) && !event.altKey &&
+        (event.code === 'Backquote' || event.key === '`' || event.key === '~' || event.key === '²')
+      ) {
+        if (JA.isSettingsOpen && JA.isSettingsOpen()) return;
+        if (typeof JA.toggleTerminal === 'function') {
+          event.preventDefault();
+          JA.toggleTerminal();
+          return;
+        }
+      }
+
       // Ctrl/Cmd + E : explorateur de projet
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e' && !typing) {
         event.preventDefault();

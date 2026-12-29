@@ -1413,6 +1413,22 @@
   }
   JA.switchConsoleTab = switchConsoleTab;
 
+  function toggleTerminal() {
+    if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) {
+      JA.setWorkspaceMode('split');
+    }
+    const isTerminalOpen = !JA.state.consoleCollapsed && JA.state.consoleTab === 'terminal';
+    if (isTerminalOpen) {
+      setConsoleCollapsed(true);
+      if (JA.runtime.editor && JA.runtime.editor.focus) JA.runtime.editor.focus();
+    } else {
+      switchConsoleTab('terminal');
+      const inp = JA.$('#jterm-input');
+      if (inp) inp.focus();
+    }
+  }
+  JA.toggleTerminal = toggleTerminal;
+
   function updateStdinIndicator() {
     const dot = JA.$('#stdin-indicator');
     if (!dot) return;

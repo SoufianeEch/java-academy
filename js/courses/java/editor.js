@@ -1052,6 +1052,12 @@
           monacoEditor.addCommand(monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, function () {
             if (JA.formatActiveJavaFile) JA.formatActiveJavaFile();
           });
+          monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Backquote, function () {
+            if (JA.toggleTerminal) JA.toggleTerminal();
+          });
+          monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Backquote, function () {
+            if (JA.toggleTerminal) JA.toggleTerminal();
+          });
           monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Space, function () {
             monacoEditor.trigger('lsp', 'editor.action.triggerSuggest', {});
           });
