@@ -125,6 +125,222 @@
     return String(sql || '').replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
   }
 
+  /** Extrait les instructions avec leurs offsets exacts [start, end] dans le texte source. */
+  function splitStatementsWithRanges(sql, opts) {
+    const mysql = Boolean(opts && opts.mysql);
+    const src = String(sql || '');
+    const out = [];
+    let buf = '';
+    let startIdx = 0;
+    let i = 0;
+    let beginDepth = 0;
+    let delimiter = ';';
+
+    function flush(endIdx) {
+      const text = buf.trim();
+      const rawStart = startIdx;
+      buf = '';
+      startIdx = endIdx;
+      if (!text) return;
+      if (!stripComments(text).trim()) return;
+      out.push({ text: text, start: rawStart, end: endIdx });
+    }
+
+    while (i < src.length) {
+      const ch = src[i];
+      const next = src[i + 1];
+
+      if (delimiter !== ';' && src.startsWith(delimiter, i)) {
+        flush(i + delimiter.length);
+        beginDepth = 0;
+        i += delimiter.length;
+        continue;
+      }
+      if (ch === '-' && next === '-') {
+        const end = src.indexOf('\n', i);
+        const stop = end === -1 ? src.length : end;
+        buf += src.slice(i, stop);
+        i = stop;
+        continue;
+      }
+      if (mysql && ch === '#') {
+        const end = src.indexOf('\n', i);
+        const stop = end === -1 ? src.length : end;
+        buf += src.slice(i, stop);
+        i = stop;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        const end = src.indexOf('*/', i + 2);
+        const stop = end === -1 ? src.length : end + 2;
+        buf += src.slice(i, stop);
+        i = stop;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        let j = i + 1;
+        while (j < src.length) {
+          if (mysql && ch !== '`' && src[j] === '\\') { j += 2; continue; }
+          if (src[j] === ch) {
+            if (src[j + 1] === ch) { j += 2; continue; }
+            break;
+          }
+          j++;
+        }
+        buf += src.slice(i, j + 1);
+        i = j + 1;
+        continue;
+      }
+      if (ch === '[' && !mysql) {
+        const end = src.indexOf(']', i);
+        const stop = end === -1 ? src.length : end + 1;
+        buf += src.slice(i, stop);
+        i = stop;
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch) && (i === 0 || !/[A-Za-z0-9_]/.test(src[i - 1]))) {
+        let j = i;
+        while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
+        const word = src.slice(i, j).toUpperCase();
+        if (word === 'DELIMITER' && !stripComments(buf).trim()) {
+          const end = src.indexOf('\n', j);
+          const stop = end === -1 ? src.length : end;
+          const value = src.slice(j, stop).trim();
+          if (value) {
+            delimiter = value.split(/\s+/)[0];
+            buf = '';
+            startIdx = stop;
+            i = stop;
+            continue;
+          }
+        }
+        if (word === 'BEGIN' && /\bTRIGGER\b/i.test(stripComments(buf))) beginDepth++;
+        else if (word === 'CASE' && beginDepth > 0) beginDepth++;
+        else if (word === 'END' && beginDepth > 0) beginDepth--;
+        buf += src.slice(i, j);
+        i = j;
+        continue;
+      }
+      if (ch === ';' && delimiter === ';' && beginDepth === 0) {
+        buf += ch;
+        flush(i + 1);
+        i++;
+        continue;
+      }
+      buf += ch;
+      i++;
+    }
+    flush(src.length);
+    return out;
+  }
+
+  /** Retourne l'instruction SQL sous un offset curseur donné. */
+  function statementAtOffset(sql, offset, opts) {
+    const list = splitStatementsWithRanges(sql, opts);
+    if (!list.length) return '';
+    const pos = Math.max(0, Number(offset) || 0);
+    for (let i = 0; i < list.length; i++) {
+      if (pos >= list[i].start && pos <= list[i].end) return list[i].text;
+    }
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].start <= pos) return list[i].text;
+    }
+    return list[0].text;
+  }
+
+  /** Formate proprement un script SQL (mots-clés majuscules, retours à la ligne sur clauses). */
+  function formatSql(sql) {
+    const src = String(sql || '').trim();
+    if (!src) return '';
+    const clauses = [
+      'LEFT OUTER JOIN', 'RIGHT OUTER JOIN', 'INNER JOIN', 'LEFT JOIN',
+      'RIGHT JOIN', 'FULL JOIN', 'CROSS JOIN', 'JOIN',
+      'GROUP BY', 'ORDER BY', 'UNION ALL', 'UNION',
+      'SELECT', 'FROM', 'WHERE', 'HAVING', 'LIMIT', 'OFFSET', 'VALUES', 'SET'
+    ];
+    // Protéger chaînes et commentaires
+    const stash = [];
+    const masked = src.replace(/(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|\\.|[^'])*'|"(?:""|\\.|[^"])*"|`(?:``|[^`])*`)/g, function (m) {
+      stash.push(m);
+      return '\u0000' + (stash.length - 1) + '\u0000';
+    });
+
+    let out = masked
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\s*;\s*/g, ';\n\n');
+
+    const clauseRe = new RegExp(
+      '[ \\t]+\\b(' + clauses.map(function (kw) { return kw.replace(/ /g, '\\s+'); }).join('|') + ')\\b',
+      'gi'
+    );
+    out = out.replace(clauseRe, function (_m, kw) {
+      return '\n' + kw.replace(/\s+/g, ' ').toUpperCase();
+    });
+    // Majuscules sur les mots-clés SQL principaux
+    const kwRe = /\b(select|distinct|from|where|and|or|not|in|is|null|like|between|exists|as|on|join|inner|left|right|outer|cross|group|by|having|order|asc|desc|limit|offset|union|all|insert|into|values|update|set|delete|create|table|database|schema|view|index|trigger|procedure|function|drop|alter|add|column|primary|key|foreign|references|unique|default|check|constraint|cascade|restrict|begin|commit|rollback|case|when|then|else|end|use|show|tables|databases|describe|desc|explain)\b/gi;
+    out = out.replace(kwRe, function (m) { return m.toUpperCase(); });
+    out = out.replace(/\n{3,}/g, '\n\n').trim();
+
+    return out.replace(/\u0000(\d+)\u0000/g, function (_m, idx) { return stash[Number(idx)]; });
+  }
+
+  /** Formate un jeu de résultats en tableau ASCII style client mysql / sqlite3. */
+  function formatAsciiTable(columns, rows, opts) {
+    opts = opts || {};
+    const maxColW = opts.maxColWidth || 42;
+    const cols = (columns || []).map(String);
+    if (!cols.length) return '';
+    const strRows = (rows || []).map(function (r) {
+      return cols.map(function (_c, ci) {
+        const v = r[ci];
+        if (v === null || v === undefined) return 'NULL';
+        const s = String(v).replace(/\r?\n/g, ' ');
+        return s.length > maxColW ? s.slice(0, maxColW - 1) + '…' : s;
+      });
+    });
+    const isNum = cols.map(function (_c, ci) {
+      let seen = false;
+      for (let i = 0; i < (rows || []).length; i++) {
+        const v = rows[i][ci];
+        if (v === null || v === undefined) continue;
+        if (typeof v !== 'number') return false;
+        seen = true;
+      }
+      return seen;
+    });
+    const widths = cols.map(function (c, ci) {
+      let w = c.length;
+      strRows.forEach(function (r) { if (r[ci].length > w) w = r[ci].length; });
+      return Math.min(w, maxColW);
+    });
+    const sep = '+' + widths.map(function (w) { return '-'.repeat(w + 2); }).join('+') + '+';
+    function pad(text, w, right) {
+      const gap = Math.max(0, w - text.length);
+      return right ? (' '.repeat(gap) + text) : (text + ' '.repeat(gap));
+    }
+    const header = '| ' + cols.map(function (c, ci) { return pad(c, widths[ci], false); }).join(' | ') + ' |';
+    const body = strRows.map(function (r) {
+      return '| ' + r.map(function (val, ci) { return pad(val, widths[ci], isNum[ci]); }).join(' | ') + ' |';
+    });
+    return [sep, header, sep].concat(body, [sep]).join('\n');
+  }
+
+  /** Formate un jeu de résultats en vue verticale MySQL (\G). */
+  function formatVerticalRecords(columns, rows) {
+    const cols = (columns || []).map(String);
+    if (!cols.length || !rows || !rows.length) return '';
+    const maxLen = cols.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
+    return rows.map(function (r, ri) {
+      const head = '*************************** ' + (ri + 1) + '. row ***************************';
+      const lines = cols.map(function (c, ci) {
+        const v = r[ci];
+        const pad = ' '.repeat(Math.max(0, maxLen - c.length));
+        return pad + c + ': ' + (v === null || v === undefined ? 'NULL' : String(v));
+      });
+      return head + '\n' + lines.join('\n');
+    }).join('\n');
+  }
+
   /** Mot-clé initial de l'instruction (SELECT, INSERT, CREATE…). */
   function statementKind(sql) {
     const m = stripComments(sql).trim().match(/^[A-Za-z]+/);
@@ -270,15 +486,14 @@
     const schemas = new Set();
     const out = [];
 
-    // 1. Collecter les schémas déclarés (CREATE SCHEMA ...) ou préfixes connus
+    // 1. Collecter uniquement les vrais schémas déclarés (CREATE SCHEMA ...) ou préfixes DDL (CREATE TABLE/VIEW / REFERENCES)
     statements.forEach(function (stmt) {
-      const m = stripComments(stmt).trim().match(/^CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_]\w*)/i);
+      const clean = stripComments(stmt).trim();
+      const m = clean.match(/^CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_]\w*)/i);
       if (m) schemas.add(m[1].toLowerCase());
-      const tMatches = stripComments(stmt).matchAll(/\b(?:CREATE\s+(?:TABLE|VIEW)|REFERENCES|FROM|JOIN|ON)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)/gi);
-      for (const tm of tMatches) {
-        const prefix = tm[1].toLowerCase();
-        // Ignorer les alias courts (1-2 lettres) dans FROM/JOIN/ON sauf si déclaré CREATE SCHEMA
-        if (prefix.length > 2 || schemas.has(prefix)) schemas.add(prefix);
+      const ddlMatches = clean.matchAll(/\b(?:CREATE\s+(?:TABLE|VIEW)|REFERENCES)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)/gi);
+      for (const tm of ddlMatches) {
+        schemas.add(tm[1].toLowerCase());
       }
     });
 
@@ -296,6 +511,36 @@
       if (/^USE\s+[A-Za-z_]\w*\s*;?$/i.test(clean)) return;
       if (/^SHOW\s+TABLES\s*;?$/i.test(clean)) {
         out.push("SELECT name AS Tables FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+        return;
+      }
+      if (/^SHOW\s+FULL\s+TABLES\s*;?$/i.test(clean)) {
+        out.push("SELECT name AS Tables, CASE type WHEN 'view' THEN 'VIEW' ELSE 'BASE TABLE' END AS Table_type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+        return;
+      }
+      if (/^SHOW\s+VIEWS\s*;?$/i.test(clean)) {
+        out.push("SELECT name AS Views FROM sqlite_master WHERE type = 'view' ORDER BY name;");
+        return;
+      }
+      if (/^SHOW\s+TRIGGERS\s*;?$/i.test(clean)) {
+        out.push("SELECT name AS Trigger, tbl_name AS `Table`, sql AS Statement FROM sqlite_master WHERE type = 'trigger' ORDER BY name;");
+        return;
+      }
+      const descMatch = clean.match(/^(?:DESCRIBE|DESC)\s+(`[^`]+`|"[^"]+"|[A-Za-z_][A-Za-z0-9_]*)\s*;?$/i);
+      if (descMatch) {
+        const tbl = unquoteDbIdent(descMatch[1]).replace(/"/g, '""');
+        out.push('PRAGMA table_info("' + tbl + '");');
+        return;
+      }
+      const showCreateMatch = clean.match(/^SHOW\s+CREATE\s+TABLE\s+(`[^`]+`|"[^"]+"|[A-Za-z_][A-Za-z0-9_]*)\s*;?$/i);
+      if (showCreateMatch) {
+        const tbl = unquoteDbIdent(showCreateMatch[1]).replace(/'/g, "''");
+        out.push("SELECT name AS `Table`, sql AS `Create Table` FROM sqlite_master WHERE type = 'table' AND lower(name) = lower('" + tbl + "');");
+        return;
+      }
+      const showIdxMatch = clean.match(/^SHOW\s+(?:INDEX|INDEXES|KEYS)\s+FROM\s+(`[^`]+`|"[^"]+"|[A-Za-z_][A-Za-z0-9_]*)\s*;?$/i);
+      if (showIdxMatch) {
+        const tbl = unquoteDbIdent(showIdxMatch[1]).replace(/"/g, '""');
+        out.push('PRAGMA index_list("' + tbl + '");');
         return;
       }
 
@@ -497,6 +742,11 @@
   return {
     MAX_ROWS: MAX_ROWS,
     splitStatements: splitStatements,
+    splitStatementsWithRanges: splitStatementsWithRanges,
+    statementAtOffset: statementAtOffset,
+    formatSql: formatSql,
+    formatAsciiTable: formatAsciiTable,
+    formatVerticalRecords: formatVerticalRecords,
     statementKind: statementKind,
     isReadOnlyKind: isReadOnlyKind,
     RESERVED_DB_NAMES: RESERVED_DB_NAMES,

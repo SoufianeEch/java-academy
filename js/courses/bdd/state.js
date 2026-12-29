@@ -179,9 +179,9 @@
     sidebarCollapsed: true,
     sidebarFilter: 'all',
     workspaceMode: 'split',
-    explorerOpen: false, // aperçu rapide du schéma (bouton « Schéma »)
-    explorerWidth: null,
-    consoleHeight: 260,
+    explorerOpen: true, // explorateur BDD & scripts SQL (Ctrl+E)
+    explorerWidth: 215,
+    consoleHeight: 280,
     consoleCollapsed: false,
     stdinOpen: false,
     openChapters: {},
@@ -192,7 +192,7 @@
     projectName: 'entreprise',
     dataset: 'entreprise',
     sqlEngine: 'sqlite',
-    labTab: 'schema', // 'schema' | 'results' | 'check'
+    labTab: 'terminal', // 'terminal' | 'results' | 'schema' | 'history' | 'check'
     sqlQuery: '',
     filesOrder: [],
     openTabs: [],
@@ -252,8 +252,8 @@
     st.sidebarCollapsed = typeof s.sidebarCollapsed === 'boolean' ? s.sidebarCollapsed : true;
     st.sidebarFilter = ['all', 'todo', 'checkpoint'].indexOf(s.sidebarFilter) !== -1 ? s.sidebarFilter : 'all';
     st.workspaceMode = ['course', 'split', 'studio'].indexOf(s.workspaceMode) !== -1 ? s.workspaceMode : 'split';
-    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : false;
-    st.explorerWidth = Number.isFinite(Number(s.explorerWidth)) ? JA.clamp(Math.round(Number(s.explorerWidth)), 176, 340) : null;
+    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : true;
+    st.explorerWidth = Number.isFinite(Number(s.explorerWidth)) ? JA.clamp(Math.round(Number(s.explorerWidth)), 176, 360) : 215;
     st.consoleHeight = Number.isFinite(Number(s.consoleHeight)) ? JA.clamp(Math.round(Number(s.consoleHeight)), 140, 520) : 260;
     st.consoleCollapsed = typeof s.consoleCollapsed === 'boolean' ? s.consoleCollapsed : false;
     st.courseWidth = Number.isFinite(Number(s.courseWidth)) ? JA.clamp(Number(s.courseWidth), 0.28, 0.72) : null;
@@ -280,7 +280,7 @@
     st.dataset = hasDataset ? s.dataset : 'entreprise';
     st.projectName = st.dataset;
     st.sqlEngine = s.sqlEngine === 'mysql' ? 'mysql' : 'sqlite';
-    st.labTab = ['schema', 'results'].indexOf(s.labTab) !== -1 ? s.labTab : 'schema';
+    st.labTab = ['terminal', 'results', 'schema', 'history'].indexOf(s.labTab) !== -1 ? s.labTab : 'terminal';
     st.sqlQuery = typeof s.sqlQuery === 'string' ? s.sqlQuery : '';
 
     const ch = JA.COURSE[st.chapterIndex];
