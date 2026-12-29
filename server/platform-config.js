@@ -35,6 +35,13 @@ const DEFAULT_LIMITS = {
   aiDailyServerCap: Math.max(0, Number(process.env.AI_DAILY_SERVER_CAP) || 0) // 0 = illimité
 };
 
+const VALID_PALETTES = new Set([
+  'daylight', 'cahier', 'sage', 'mist', 'blush', 'chalk', 'honey', 'lilac', 'coral', 'orchid', 'latte', 'mint', 'cyberlight', 'sunset',
+  'obsidian', 'carbon', 'roast', 'forest', 'midnight', 'dusk', 'solar', 'wine', 'lagoon', 'ember', 'synthwave', 'matcha', 'cyber', 'nordic'
+]);
+const VALID_MONO_FONTS = new Set(['ibm-plex', 'source-code', 'fira-code', 'jetbrains', 'basically-a-mono', 'intel-one-mono']);
+const VALID_RADII = new Set(['sharp', 'compact', 'soft', 'round']);
+
 const DEFAULT_PLATFORM = {
   banner: {
     enabled: false,
@@ -42,6 +49,13 @@ const DEFAULT_PLATFORM = {
     text: '',
     linkUrl: '',
     linkLabel: '',
+    updatedAt: null
+  },
+  appearance: {
+    defaultPalette: 'daylight',
+    defaultMonoFont: 'ibm-plex',
+    defaultRadius: 'compact',
+    enforceGlobal: false,
     updatedAt: null
   },
   catalog: {} // { [projectId]: 'active' | 'soon' | 'hidden' }
@@ -141,17 +155,30 @@ async function updateLimits(patch) {
   return getLimits();
 }
 
-/* --------------------- Announcement Banner & Catalog --------------------- */
+/* --------------------- Announcement Banner, Appearance & Catalog --------- */
 const rawPlatform = readJsonSync(PLATFORM_PATH, {});
 const platformState = {
   banner: Object.assign({}, DEFAULT_PLATFORM.banner, (rawPlatform && rawPlatform.banner) || {}),
+  appearance: Object.assign({}, DEFAULT_PLATFORM.appearance, (rawPlatform && rawPlatform.appearance) || {}),
   catalog: Object.assign({}, (rawPlatform && rawPlatform.catalog) || {})
 };
 
 function getPlatformConfig() {
   return {
     banner: Object.assign({}, platformState.banner),
+    appearance: Object.assign({}, platformState.appearance),
     catalog: Object.assign({}, platformState.catalog)
+  };
+}
+
+function getPublicAppearance() {
+  const a = platformState.appearance || DEFAULT_PLATFORM.appearance;
+  return {
+    defaultPalette: VALID_PALETTES.has(a.defaultPalette) ? a.defaultPalette : 'daylight',
+    defaultMonoFont: VALID_MONO_FONTS.has(a.defaultMonoFont) ? a.defaultMonoFont : 'ibm-plex',
+    defaultRadius: VALID_RADII.has(a.defaultRadius) ? a.defaultRadius : 'compact',
+    enforceGlobal: Boolean(a.enforceGlobal),
+    updatedAt: a.updatedAt || null
   };
 }
 
@@ -180,6 +207,16 @@ async function updatePlatformConfig(patch) {
       text: typeof b.text === 'string' ? b.text.trim().slice(0, 260) : platformState.banner.text,
       linkUrl: safeLink,
       linkLabel: typeof b.linkLabel === 'string' ? b.linkLabel.trim().slice(0, 48) : platformState.banner.linkLabel,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  if (patch && patch.appearance && typeof patch.appearance === 'object') {
+    const a = patch.appearance;
+    platformState.appearance = {
+      defaultPalette: VALID_PALETTES.has(a.defaultPalette) ? a.defaultPalette : platformState.appearance.defaultPalette,
+      defaultMonoFont: VALID_MONO_FONTS.has(a.defaultMonoFont) ? a.defaultMonoFont : platformState.appearance.defaultMonoFont,
+      defaultRadius: VALID_RADII.has(a.defaultRadius) ? a.defaultRadius : platformState.appearance.defaultRadius,
+      enforceGlobal: a.enforceGlobal !== undefined ? Boolean(a.enforceGlobal) : Boolean(platformState.appearance.enforceGlobal),
       updatedAt: new Date().toISOString()
     };
   }
@@ -447,6 +484,7 @@ module.exports = {
   updateLimits,
   getPlatformConfig,
   getPublicBanner,
+  getPublicAppearance,
   updatePlatformConfig,
   readCatalogSummary,
   getAlertsConfig,

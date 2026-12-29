@@ -478,6 +478,7 @@ function getPublicRuntimeConfig() {
   return {
     flags: platformConfig.getFlagsMap(),
     banner: platformConfig.getPublicBanner(),
+    appearance: platformConfig.getPublicAppearance(),
     catalog: plat.catalog || {}
   };
 }

@@ -73,6 +73,33 @@
     setPalette('daylight');
   }
 
+  function applyRadius(rad) {
+    var map = { sharp: ['0px', '0px', '0px', '0px'], compact: ['2px', '3px', '5px', '6px'], soft: ['4px', '6px', '10px', '14px'], round: ['6px', '10px', '16px', '22px'] };
+    var v = map[rad] || map.compact;
+    document.documentElement.dataset.radius = map[rad] ? rad : 'compact';
+    document.documentElement.style.setProperty('--radius-xs', v[0]);
+    document.documentElement.style.setProperty('--radius-sm', v[1]);
+    document.documentElement.style.setProperty('--radius-md', v[2]);
+    document.documentElement.style.setProperty('--radius-lg', v[3]);
+  }
+
+  if (/^https?:$/.test(location.protocol)) {
+    fetch('/api/health', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var a = d && d.appearance;
+        if (!a) return;
+        applyRadius(a.defaultRadius);
+        var hasSaved = false;
+        try { hasSaved = Boolean(localStorage.getItem('academy:appearance:v1')); } catch (_e) {}
+        if (!hasSaved || a.enforceGlobal) {
+          if (a.defaultPalette) setPalette(a.defaultPalette);
+          if (a.defaultMonoFont) applyMonoFont(a.defaultMonoFont);
+        }
+      })
+      .catch(function () {});
+  }
+
   window.addEventListener('storage', function (e) {
     if (e.key === 'academy:appearance:v1' || e.key === 'academy:theme:v1') applySavedPalette();
   });

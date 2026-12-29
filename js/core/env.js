@@ -78,6 +78,7 @@
     authRequired: false,
     flags: {},
     banner: null,
+    appearance: null,
     catalog: {}
   };
 
@@ -120,6 +121,52 @@
       if (flags.javaUml === false) {
         const t = document.getElementById('tab-uml');
         if (t) t.hidden = true;
+      }
+    }
+
+    // Apparence par défaut de la plateforme (contrôlée depuis la console Admin)
+    const appCfg = envState.appearance;
+    if (appCfg && typeof appCfg === 'object') {
+      const RADIUS_MAP = {
+        sharp:   ['0px', '0px', '0px', '0px'],
+        compact: ['2px', '3px', '5px', '6px'],
+        soft:    ['4px', '6px', '10px', '14px'],
+        round:   ['6px', '10px', '16px', '22px']
+      };
+      const LIGHT_PALS = { daylight: 1, cahier: 1, sage: 1, mist: 1, blush: 1, chalk: 1, honey: 1, lilac: 1, coral: 1, orchid: 1, latte: 1, mint: 1, cyberlight: 1, sunset: 1 };
+      const MONO_MAP = {
+        'ibm-plex': "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+        'source-code': "'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, monospace",
+        'fira-code': "'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace",
+        'jetbrains': "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+        'basically-a-mono': "'Basically A Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+        'intel-one-mono': "'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+      };
+      const rad = RADIUS_MAP[appCfg.defaultRadius] || RADIUS_MAP.compact;
+      document.documentElement.dataset.radius = RADIUS_MAP[appCfg.defaultRadius] ? appCfg.defaultRadius : 'compact';
+      document.documentElement.style.setProperty('--radius-xs', rad[0]);
+      document.documentElement.style.setProperty('--radius-sm', rad[1]);
+      document.documentElement.style.setProperty('--radius-md', rad[2]);
+      document.documentElement.style.setProperty('--radius-lg', rad[3]);
+
+      let hasUserPref = false;
+      try { hasUserPref = Boolean(localStorage.getItem('academy:appearance:v1')); } catch (_e) {}
+      if (!hasUserPref || appCfg.enforceGlobal) {
+        if (appCfg.defaultPalette) {
+          document.documentElement.dataset.palette = appCfg.defaultPalette;
+          document.documentElement.dataset.theme = LIGHT_PALS[appCfg.defaultPalette] ? 'light' : 'dark';
+          if (JA.state) {
+            JA.state.palette = appCfg.defaultPalette;
+            JA.state.theme = LIGHT_PALS[appCfg.defaultPalette] ? 'light' : 'dark';
+          }
+          if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTheme) JA.runtime.editor.setTheme();
+        }
+        if (appCfg.defaultMonoFont && MONO_MAP[appCfg.defaultMonoFont]) {
+          document.documentElement.dataset.mono = appCfg.defaultMonoFont;
+          document.documentElement.style.setProperty('--font-mono', MONO_MAP[appCfg.defaultMonoFont]);
+          if (JA.state) JA.state.monoFont = appCfg.defaultMonoFont;
+          if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTypography) JA.runtime.editor.setTypography();
+        }
       }
     }
 
@@ -210,6 +257,7 @@
           envState.authRequired = Boolean(data.authRequired);
           envState.flags = (data.flags && typeof data.flags === 'object') ? data.flags : {};
           envState.banner = data.banner || null;
+          envState.appearance = data.appearance || null;
           envState.catalog = (data.catalog && typeof data.catalog === 'object') ? data.catalog : {};
           envState.mode = data.service === 'java-academy-local' ? 'local' : 'edge';
           applyRuntimeConfigToUi();

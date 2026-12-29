@@ -165,6 +165,7 @@ const server = http.createServer(function (req, res) {
       services: getServicesState(),
       flags: pubCfg.flags,
       banner: pubCfg.banner,
+      appearance: pubCfg.appearance,
       catalog: pubCfg.catalog,
       limits: LIMITS
     });
