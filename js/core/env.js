@@ -142,30 +142,38 @@
         'basically-a-mono': "'Basically A Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
         'intel-one-mono': "'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
       };
-      const rad = RADIUS_MAP[appCfg.defaultRadius] || RADIUS_MAP.compact;
-      document.documentElement.dataset.radius = RADIUS_MAP[appCfg.defaultRadius] ? appCfg.defaultRadius : 'compact';
+      const radKey = RADIUS_MAP[appCfg.defaultRadius] ? appCfg.defaultRadius : 'compact';
+      const rad = RADIUS_MAP[radKey];
+      document.documentElement.dataset.radius = radKey;
       document.documentElement.style.setProperty('--radius-xs', rad[0]);
       document.documentElement.style.setProperty('--radius-sm', rad[1]);
       document.documentElement.style.setProperty('--radius-md', rad[2]);
       document.documentElement.style.setProperty('--radius-lg', rad[3]);
 
-      let hasUserPref = false;
-      try { hasUserPref = Boolean(localStorage.getItem('academy:appearance:v1')); } catch (_e) {}
-      if (!hasUserPref || appCfg.enforceGlobal) {
+      let userCustomized = false;
+      try {
+        userCustomized = localStorage.getItem('academy:appearance:user-custom') === '1';
+        localStorage.setItem('academy:platform-appearance:v1', JSON.stringify(appCfg));
+      } catch (_e) {}
+
+      if (!userCustomized || appCfg.enforceGlobal) {
         if (appCfg.defaultPalette) {
+          const isLight = Boolean(LIGHT_PALS[appCfg.defaultPalette]);
           document.documentElement.dataset.palette = appCfg.defaultPalette;
-          document.documentElement.dataset.theme = LIGHT_PALS[appCfg.defaultPalette] ? 'light' : 'dark';
+          document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
           if (JA.state) {
             JA.state.palette = appCfg.defaultPalette;
-            JA.state.theme = LIGHT_PALS[appCfg.defaultPalette] ? 'light' : 'dark';
+            JA.state.theme = isLight ? 'light' : 'dark';
           }
-          if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTheme) JA.runtime.editor.setTheme();
+          if (typeof JA.applyTheme === 'function') JA.applyTheme();
+          else if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTheme) JA.runtime.editor.setTheme();
         }
         if (appCfg.defaultMonoFont && MONO_MAP[appCfg.defaultMonoFont]) {
           document.documentElement.dataset.mono = appCfg.defaultMonoFont;
           document.documentElement.style.setProperty('--font-mono', MONO_MAP[appCfg.defaultMonoFont]);
           if (JA.state) JA.state.monoFont = appCfg.defaultMonoFont;
-          if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTypography) JA.runtime.editor.setTypography();
+          if (typeof JA.applyTypography === 'function') JA.applyTypography();
+          else if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTypography) JA.runtime.editor.setTypography();
         }
       }
     }
@@ -237,6 +245,7 @@
 
     probePromise = fetch(apiUrl('/api/health'), {
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
       signal: controller ? controller.signal : undefined
     })
       .then(function (res) {
@@ -382,8 +391,12 @@
         if (document.visibilityState === 'visible') sendBeaconPing('/api/heartbeat');
       }, 60000);
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') sendBeaconPing('/api/heartbeat');
-        else flushTelemetry();
+        if (document.visibilityState === 'visible') {
+          sendBeaconPing('/api/heartbeat');
+          probe(true);
+        } else {
+          flushTelemetry();
+        }
       });
       window.addEventListener('pagehide', function () {
         flushTelemetry();

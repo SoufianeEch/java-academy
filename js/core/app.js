@@ -117,19 +117,23 @@
     if (!JA.PALETTES[paletteId]) return;
     JA.state.palette = paletteId;
     JA.state.theme = JA.PALETTES[paletteId].theme;
+    try { localStorage.setItem('academy:appearance:user-custom', '1'); } catch (_e) {}
     applyTheme();
     JA.saveState();
   }
   JA.setPalette = setPalette;
+  JA.applyTheme = applyTheme;
 
   function setMonoFont(monoId) {
     if (!JA.MONO_FONTS[monoId]) return;
     JA.state.monoFont = monoId;
+    try { localStorage.setItem('academy:appearance:user-custom', '1'); } catch (_e) {}
     applyTypography();
     JA.saveState();
     JA.toast('Police code : ' + JA.MONO_FONTS[monoId].label, 1800);
   }
   JA.setMonoFont = setMonoFont;
+  JA.applyTypography = applyTypography;
 
   function setCodeSize(size) {
     const n = Number(size);

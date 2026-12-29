@@ -84,15 +84,18 @@
   }
 
   if (/^https?:$/.test(location.protocol)) {
-    fetch('/api/health', { headers: { Accept: 'application/json' } })
+    var host = String(location.hostname || '').toLowerCase();
+    var sameHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local') || host === 'java-academy-production.up.railway.app';
+    var healthUrl = sameHost ? '/api/health' : 'https://java-academy-production.up.railway.app/api/health';
+    fetch(healthUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         var a = d && d.appearance;
         if (!a) return;
         applyRadius(a.defaultRadius);
-        var hasSaved = false;
-        try { hasSaved = Boolean(localStorage.getItem('academy:appearance:v1')); } catch (_e) {}
-        if (!hasSaved || a.enforceGlobal) {
+        var userCustom = false;
+        try { userCustom = localStorage.getItem('academy:appearance:user-custom') === '1'; } catch (_e) {}
+        if (!userCustom || a.enforceGlobal) {
           if (a.defaultPalette) setPalette(a.defaultPalette);
           if (a.defaultMonoFont) applyMonoFont(a.defaultMonoFont);
         }
