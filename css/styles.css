@@ -8448,3 +8448,27 @@ html.from-landing.from-landing-done .landing-splash {
   background: var(--surface-hover);
   color: var(--text);
 }
+
+/* Mobile / touch: prevent automatic viewport zoom on input focus & double-tap */
+@media (pointer: coarse), (max-width: 900px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select,
+  .monaco-editor textarea.inputarea {
+    font-size: 16px !important;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+}
