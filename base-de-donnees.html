@@ -646,6 +646,28 @@
   </div>
 
   <!-- ======================= SCRIPTS (EXACT SHARED ENGINE + BDD LAB) ======================= -->
+  <!-- Isolation inter-origine sur GitHub Pages (requis par SharedArrayBuffer / MySQL WASM) -->
+  <script>
+    if (!window.crossOriginIsolated && 'serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('./coi-sw.js').then(function (reg) {
+        var reloadedKey = 'bdd:coi-reloaded';
+        if (reg.active && !navigator.serviceWorker.controller && !sessionStorage.getItem(reloadedKey)) {
+          sessionStorage.setItem(reloadedKey, '1');
+          location.reload();
+        }
+        reg.addEventListener('updatefound', function () {
+          var sw = reg.installing;
+          if (!sw) return;
+          sw.addEventListener('statechange', function () {
+            if (sw.state === 'activated' && !window.crossOriginIsolated && !sessionStorage.getItem(reloadedKey)) {
+              sessionStorage.setItem(reloadedKey, '1');
+              location.reload();
+            }
+          });
+        });
+      }).catch(function () {});
+    }
+  </script>
   <!-- sql-wasm.js avant Monaco : une fois loader.js chargé, window.define.amd capterait le module. -->
   <script src="vendor/sqljs/sql-wasm.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>

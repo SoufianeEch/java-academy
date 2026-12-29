@@ -141,6 +141,8 @@ function createStaticHandler(rootDir) {
       }
       let file = target;
       if (isEngine) {
+        headers['Access-Control-Allow-Origin'] = '*';
+        headers['Cross-Origin-Resource-Policy'] = 'cross-origin';
         headers.Vary = 'Accept-Encoding';
         if (/\bbr\b/.test(req.headers['accept-encoding'] || '')) {
           const compressed = await fsp.stat(target + '.br').catch(function () { return null; });

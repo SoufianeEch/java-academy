@@ -20,7 +20,8 @@ const PUBLIC_FILES = [
   'reviews.html',
   'projects.json',
   'manifest.webmanifest',
-  'favicon.ico'
+  'favicon.ico',
+  'coi-sw.js'
 ];
 
 const PUBLIC_DIRS = [
