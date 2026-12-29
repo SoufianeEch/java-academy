@@ -113,14 +113,23 @@
     }
   }
 
+  function markUserAppearanceCustom() {
+    try {
+      localStorage.setItem('academy:appearance:user-custom', '1');
+      let srvVer = JA.env && JA.env.state && JA.env.state.appearance && JA.env.state.appearance.updatedAt;
+      if (!srvVer) {
+        const cached = JSON.parse(localStorage.getItem('academy:platform-appearance:v1') || 'null');
+        if (cached && cached.updatedAt) srvVer = cached.updatedAt;
+      }
+      if (srvVer) localStorage.setItem('academy:appearance:applied-server-version', String(srvVer));
+    } catch (_e) {}
+  }
+
   function setPalette(paletteId) {
     if (!JA.PALETTES[paletteId]) return;
     JA.state.palette = paletteId;
     JA.state.theme = JA.PALETTES[paletteId].theme;
-    try {
-      localStorage.setItem('academy:appearance:user-custom', '1');
-      localStorage.setItem('academy:appearance:user-custom-ts', String(Date.now()));
-    } catch (_e) {}
+    markUserAppearanceCustom();
     applyTheme();
     JA.saveState();
   }
@@ -130,10 +139,7 @@
   function setMonoFont(monoId) {
     if (!JA.MONO_FONTS[monoId]) return;
     JA.state.monoFont = monoId;
-    try {
-      localStorage.setItem('academy:appearance:user-custom', '1');
-      localStorage.setItem('academy:appearance:user-custom-ts', String(Date.now()));
-    } catch (_e) {}
+    markUserAppearanceCustom();
     applyTypography();
     JA.saveState();
     JA.toast('Police code : ' + JA.MONO_FONTS[monoId].label, 1800);

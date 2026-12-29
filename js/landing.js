@@ -83,7 +83,8 @@
     document.documentElement.style.setProperty('--radius-lg', v[3]);
   }
 
-  if (/^https?:$/.test(location.protocol)) {
+  function syncPlatformAppearance() {
+    if (!/^https?:$/.test(location.protocol)) return;
     var host = String(location.hostname || '').toLowerCase();
     var sameHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local') || host === 'java-academy-production.up.railway.app';
     var healthUrl = sameHost ? '/api/health' : 'https://java-academy-production.up.railway.app/api/health';
@@ -94,19 +95,39 @@
         if (!a) return;
         applyRadius(a.defaultRadius);
         var userCustom = false;
-        var userCustomTs = 0;
-        var serverTs = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+        var appliedServerVer = '';
+        var serverVer = a.updatedAt ? String(a.updatedAt) : '';
         try {
           userCustom = localStorage.getItem('academy:appearance:user-custom') === '1';
-          userCustomTs = Number(localStorage.getItem('academy:appearance:user-custom-ts')) || 0;
+          appliedServerVer = localStorage.getItem('academy:appearance:applied-server-version') || '';
+          localStorage.setItem('academy:platform-appearance:v1', JSON.stringify(a));
         } catch (_e) {}
-        if (!userCustom || a.enforceGlobal || (serverTs && serverTs > userCustomTs)) {
+        var isNewAdminPush = Boolean(serverVer && serverVer !== appliedServerVer);
+        if (!userCustom || a.enforceGlobal || isNewAdminPush) {
           if (a.defaultPalette) setPalette(a.defaultPalette);
           if (a.defaultMonoFont) applyMonoFont(a.defaultMonoFont);
+          try {
+            var prevPref = {};
+            try { prevPref = JSON.parse(localStorage.getItem('academy:appearance:v1') || '{}') || {}; } catch (_e) { prevPref = {}; }
+            if (a.defaultPalette) {
+              prevPref.palette = a.defaultPalette;
+              prevPref.theme = PALETTE_THEME[a.defaultPalette] ? 'light' : 'dark';
+            }
+            if (a.defaultMonoFont && MONO_STACKS[a.defaultMonoFont]) {
+              prevPref.monoFont = a.defaultMonoFont;
+            }
+            localStorage.setItem('academy:appearance:v1', JSON.stringify(prevPref));
+            if (serverVer) localStorage.setItem('academy:appearance:applied-server-version', serverVer);
+            if (isNewAdminPush) localStorage.setItem('academy:appearance:user-custom', '0');
+          } catch (_e) {}
         }
       })
       .catch(function () {});
   }
+  syncPlatformAppearance();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncPlatformAppearance();
+  });
 
   window.addEventListener('storage', function (e) {
     if (e.key === 'academy:appearance:v1' || e.key === 'academy:theme:v1') applySavedPalette();

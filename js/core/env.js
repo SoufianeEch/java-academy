@@ -151,33 +151,55 @@
       document.documentElement.style.setProperty('--radius-lg', rad[3]);
 
       let userCustomized = false;
-      let userCustomTs = 0;
-      const serverUpdatedTs = appCfg.updatedAt ? Date.parse(appCfg.updatedAt) : 0;
+      let appliedServerVer = '';
+      const serverVer = appCfg.updatedAt ? String(appCfg.updatedAt) : '';
       try {
         userCustomized = localStorage.getItem('academy:appearance:user-custom') === '1';
-        userCustomTs = Number(localStorage.getItem('academy:appearance:user-custom-ts')) || 0;
+        appliedServerVer = localStorage.getItem('academy:appearance:applied-server-version') || '';
         localStorage.setItem('academy:platform-appearance:v1', JSON.stringify(appCfg));
       } catch (_e) {}
 
-      const adminPushedNewer = Boolean(serverUpdatedTs && serverUpdatedTs > userCustomTs);
-      if (!userCustomized || appCfg.enforceGlobal || adminPushedNewer) {
-        if (appCfg.defaultPalette) {
-          const isLight = Boolean(LIGHT_PALS[appCfg.defaultPalette]);
-          document.documentElement.dataset.palette = appCfg.defaultPalette;
-          document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+      const isNewAdminPush = Boolean(serverVer && serverVer !== appliedServerVer);
+      if (!userCustomized || appCfg.enforceGlobal || isNewAdminPush) {
+        const nextPal = appCfg.defaultPalette || '';
+        const nextTheme = nextPal ? (LIGHT_PALS[nextPal] ? 'light' : 'dark') : '';
+        const nextMono = (appCfg.defaultMonoFont && MONO_MAP[appCfg.defaultMonoFont]) ? appCfg.defaultMonoFont : '';
+
+        if (nextPal) {
+          document.documentElement.dataset.palette = nextPal;
+          document.documentElement.dataset.theme = nextTheme;
           if (JA.state) {
-            JA.state.palette = appCfg.defaultPalette;
-            JA.state.theme = isLight ? 'light' : 'dark';
+            JA.state.palette = nextPal;
+            JA.state.theme = nextTheme;
           }
           if (typeof JA.applyTheme === 'function') JA.applyTheme();
           else if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTheme) JA.runtime.editor.setTheme();
         }
-        if (appCfg.defaultMonoFont && MONO_MAP[appCfg.defaultMonoFont]) {
-          document.documentElement.dataset.mono = appCfg.defaultMonoFont;
-          document.documentElement.style.setProperty('--font-mono', MONO_MAP[appCfg.defaultMonoFont]);
-          if (JA.state) JA.state.monoFont = appCfg.defaultMonoFont;
+        if (nextMono) {
+          document.documentElement.dataset.mono = nextMono;
+          document.documentElement.style.setProperty('--font-mono', MONO_MAP[nextMono]);
+          if (JA.state) JA.state.monoFont = nextMono;
           if (typeof JA.applyTypography === 'function') JA.applyTypography();
           else if (JA.runtime && JA.runtime.editor && JA.runtime.editor.setTypography) JA.runtime.editor.setTypography();
+        }
+
+        // Persist so synchronous <head> boot matches on reload (zero flash) and mark this admin version as applied
+        try {
+          let prevPref = {};
+          try { prevPref = JSON.parse(localStorage.getItem('academy:appearance:v1') || '{}') || {}; } catch (_e) { prevPref = {}; }
+          if (nextPal) {
+            prevPref.palette = nextPal;
+            prevPref.theme = nextTheme;
+          }
+          if (nextMono) {
+            prevPref.monoFont = nextMono;
+          }
+          localStorage.setItem('academy:appearance:v1', JSON.stringify(prevPref));
+          if (serverVer) localStorage.setItem('academy:appearance:applied-server-version', serverVer);
+          if (isNewAdminPush) localStorage.setItem('academy:appearance:user-custom', '0');
+        } catch (_e) {}
+        if (typeof JA.saveState === 'function') {
+          try { JA.saveState(); } catch (_e) {}
         }
       }
     }
