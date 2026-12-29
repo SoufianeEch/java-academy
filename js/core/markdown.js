@@ -244,6 +244,10 @@
     try {
       const svg = renderer.render(spec);
       if (!svg) return '';
+      if (global.JA && typeof global.JA.track === 'function') {
+        const dType = (spec && spec.type) ? String(spec.type) : (spec && spec.classes ? 'class' : spec && spec.participants ? 'sequence' : spec && spec.states ? 'state' : spec && (spec.stack || spec.heap) ? 'memory' : spec && spec.boxes ? 'nested' : spec && spec.items ? 'tree' : 'flow');
+        global.JA.track('diagram.render', dType, { ok: true });
+      }
       const titleText = spec.title ? String(spec.title).trim() : '';
       const headHtml =
         '<div class="diagram-head">' +

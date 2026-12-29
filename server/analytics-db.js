@@ -117,6 +117,83 @@ function createAnalyticsDb(opts) {
         k TEXT PRIMARY KEY,
         v TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS feature_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts_ms INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        page TEXT NOT NULL DEFAULT '',
+        feature TEXT NOT NULL,
+        action TEXT NOT NULL DEFAULT 'use',
+        ok INTEGER NOT NULL DEFAULT 1,
+        ms INTEGER NOT NULL DEFAULT 0,
+        meta TEXT NOT NULL DEFAULT '',
+        visitor_hash TEXT NOT NULL DEFAULT '',
+        ip_hash TEXT NOT NULL DEFAULT '',
+        user_type TEXT NOT NULL DEFAULT 'guest',
+        country_code TEXT NOT NULL DEFAULT 'XX'
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_fe_ts ON feature_events(ts_ms);
+      CREATE INDEX IF NOT EXISTS idx_fe_day_feat ON feature_events(day, feature);
+      CREATE INDEX IF NOT EXISTS idx_fe_page_feat ON feature_events(page, feature, day);
+
+      CREATE TABLE IF NOT EXISTS ai_usage (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts_ms INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'student',
+        subject TEXT NOT NULL DEFAULT 'java',
+        tier TEXT NOT NULL DEFAULT 'simple',
+        model TEXT NOT NULL DEFAULT '',
+        byok INTEGER NOT NULL DEFAULT 0,
+        ok INTEGER NOT NULL DEFAULT 1,
+        status INTEGER NOT NULL DEFAULT 200,
+        retries INTEGER NOT NULL DEFAULT 0,
+        repaired INTEGER NOT NULL DEFAULT 0,
+        prompt_tokens INTEGER NOT NULL DEFAULT 0,
+        completion_tokens INTEGER NOT NULL DEFAULT 0,
+        ms INTEGER NOT NULL DEFAULT 0,
+        visitor_hash TEXT NOT NULL DEFAULT '',
+        ip_hash TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ai_ts ON ai_usage(ts_ms);
+      CREATE INDEX IF NOT EXISTS idx_ai_day_src ON ai_usage(day, source);
+      CREATE INDEX IF NOT EXISTS idx_ai_model_day ON ai_usage(model, day);
+
+      CREATE TABLE IF NOT EXISTS auth_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts_ms INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        event TEXT NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        ok INTEGER NOT NULL DEFAULT 1,
+        status INTEGER NOT NULL DEFAULT 200,
+        reason TEXT NOT NULL DEFAULT '',
+        ip_hash TEXT NOT NULL DEFAULT '',
+        country_code TEXT NOT NULL DEFAULT 'XX'
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ae_ts ON auth_events(ts_ms);
+      CREATE INDEX IF NOT EXISTS idx_ae_day_evt ON auth_events(day, event);
+      CREATE INDEX IF NOT EXISTS idx_ae_ip_ts ON auth_events(ip_hash, ts_ms);
+
+      CREATE TABLE IF NOT EXISTS admin_audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts_ms INTEGER NOT NULL,
+        ts TEXT NOT NULL,
+        action TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT 'ui',
+        reason TEXT NOT NULL DEFAULT '',
+        before_json TEXT NOT NULL DEFAULT '',
+        after_json TEXT NOT NULL DEFAULT '',
+        ip_hash TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_aal_ts ON admin_audit_log(ts_ms);
+      CREATE INDEX IF NOT EXISTS idx_aal_action ON admin_audit_log(action, ts_ms);
     `);
 
     migrateLegacyTrafficOnce();
@@ -300,6 +377,9 @@ function createAnalyticsDb(opts) {
       const cutoffMs = now - RAW_RETENTION_DAYS * 86400 * 1000;
       db.prepare('DELETE FROM traffic_events WHERE ts_ms < ?').run(cutoffMs);
       db.prepare('DELETE FROM page_views WHERE ts_ms < ?').run(cutoffMs);
+      db.prepare('DELETE FROM feature_events WHERE ts_ms < ?').run(cutoffMs);
+      db.prepare('DELETE FROM ai_usage WHERE ts_ms < ?').run(cutoffMs);
+      db.prepare('DELETE FROM auth_events WHERE ts_ms < ?').run(cutoffMs);
     } catch (_e) { /* ignore */ }
   }
 
@@ -763,6 +843,516 @@ function createAnalyticsDb(opts) {
     });
   }
 
+  /* -------------------- Feature, AI, Security & Audit -------------------- */
+  function insertFeatureEvents(rows) {
+    if (!db || !Array.isArray(rows) || !rows.length) return 0;
+    let inserted = 0;
+    try {
+      const stmt = db.prepare(`
+        INSERT INTO feature_events(
+          ts_ms, day, page, feature, action, ok, ms, meta,
+          visitor_hash, ip_hash, user_type, country_code
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      db.exec('BEGIN');
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || !r.feature) continue;
+        stmt.run(
+          Number(r.tsMs) || Date.now(),
+          String(r.day || new Date().toISOString().slice(0, 10)),
+          String(r.page || '').slice(0, 24),
+          String(r.feature).slice(0, 64),
+          String(r.action || 'use').slice(0, 64),
+          r.ok === false ? 0 : 1,
+          Math.max(0, Math.min(600000, Math.round(Number(r.ms) || 0))),
+          String(r.meta || '').slice(0, 180),
+          String(r.visitorHash || '').slice(0, 32),
+          String(r.ipHash || '').slice(0, 32),
+          String(r.userType || 'guest').slice(0, 16),
+          String(r.countryCode || 'XX').slice(0, 8)
+        );
+        inserted++;
+      }
+      db.exec('COMMIT');
+    } catch (_e) {
+      try { db.exec('ROLLBACK'); } catch (_e2) { /* ignore */ }
+    }
+    return inserted;
+  }
+
+  function insertAiUsage(r) {
+    if (!db || !r) return;
+    try {
+      const tsMs = Number(r.tsMs) || Date.now();
+      const day = String(r.day || new Date(tsMs).toISOString().slice(0, 10));
+      db.prepare(`
+        INSERT INTO ai_usage(
+          ts_ms, day, source, subject, tier, model, byok, ok, status,
+          retries, repaired, prompt_tokens, completion_tokens, ms, visitor_hash, ip_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        tsMs, day,
+        String(r.source || 'student').slice(0, 16),
+        String(r.subject || 'java').slice(0, 32),
+        String(r.tier || 'simple').slice(0, 24),
+        String(r.model || '').slice(0, 96),
+        r.byok ? 1 : 0,
+        r.ok === false ? 0 : 1,
+        Number(r.status) || 200,
+        Math.max(0, Math.round(Number(r.retries) || 0)),
+        r.repaired ? 1 : 0,
+        Math.max(0, Math.round(Number(r.promptTokens) || 0)),
+        Math.max(0, Math.round(Number(r.completionTokens) || 0)),
+        Math.max(0, Math.round(Number(r.ms) || 0)),
+        String(r.visitorHash || '').slice(0, 32),
+        String(r.ipHash || '').slice(0, 32)
+      );
+    } catch (_e) { /* ignore */ }
+  }
+
+  function insertAuthEvent(r) {
+    if (!db || !r || !r.event) return;
+    try {
+      const tsMs = Number(r.tsMs) || Date.now();
+      const day = String(r.day || new Date(tsMs).toISOString().slice(0, 10));
+      db.prepare(`
+        INSERT INTO auth_events(ts_ms, day, event, email, ok, status, reason, ip_hash, country_code)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        tsMs, day,
+        String(r.event).slice(0, 32),
+        String(r.email || '').slice(0, 120),
+        r.ok === false ? 0 : 1,
+        Number(r.status) || 200,
+        String(r.reason || '').slice(0, 180),
+        String(r.ipHash || '').slice(0, 32),
+        String(r.countryCode || 'XX').slice(0, 8)
+      );
+    } catch (_e) { /* ignore */ }
+  }
+
+  function insertAuditLog(entry) {
+    if (!db || !entry || !entry.action) return null;
+    try {
+      const tsMs = Number(entry.tsMs) || Date.now();
+      const ts = new Date(tsMs).toISOString();
+      const info = db.prepare(`
+        INSERT INTO admin_audit_log(ts_ms, ts, action, target, source, reason, before_json, after_json, ip_hash)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        tsMs, ts,
+        String(entry.action).slice(0, 64),
+        String(entry.target || '').slice(0, 160),
+        String(entry.source || 'ui').slice(0, 16),
+        String(entry.reason || '').slice(0, 240),
+        entry.before !== undefined ? JSON.stringify(entry.before).slice(0, 1000) : '',
+        entry.after !== undefined ? JSON.stringify(entry.after).slice(0, 1000) : '',
+        String(entry.ipHash || '').slice(0, 32)
+      );
+      return Number(info && info.lastInsertRowid) || null;
+    } catch (_e) { return null; }
+  }
+
+  function buildDayRangeClause(rawFilters) {
+    const conds = [];
+    const params = [];
+    const from = isValidDay(rawFilters && rawFilters.from) ? rawFilters.from : '';
+    const to = isValidDay(rawFilters && rawFilters.to) ? rawFilters.to : '';
+    if (from) { conds.push('day >= ?'); params.push(from); }
+    if (to) { conds.push('day <= ?'); params.push(to); }
+    return { conds: conds, params: params, from: from, to: to };
+  }
+
+  function queryFeatureTelemetry(rawFilters) {
+    if (!db) return { totalEvents: 0, failures: 0, features: [], byPage: [], topics: [], zeroHitSearches: [], daily: [] };
+    const r = buildDayRangeClause(rawFilters);
+    const page = String((rawFilters && rawFilters.page) || 'all').trim();
+    const featureFilter = String((rawFilters && rawFilters.feature) || 'all').trim();
+    if (page && page !== 'all') { r.conds.push('page = ?'); r.params.push(page); }
+    if (featureFilter && featureFilter !== 'all') { r.conds.push('feature = ?'); r.params.push(featureFilter); }
+    const where = r.conds.length ? ('WHERE ' + r.conds.join(' AND ')) : '';
+
+    const totals = db.prepare(`
+      SELECT COUNT(*) AS total,
+             SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures,
+             COUNT(DISTINCT CASE WHEN visitor_hash != '' THEN visitor_hash ELSE ip_hash END) AS unique_users
+      FROM feature_events ${where}
+    `).get(...r.params) || { total: 0, failures: 0, unique_users: 0 };
+
+    const features = db.prepare(`
+      SELECT feature, page,
+             COUNT(*) AS count,
+             COUNT(DISTINCT CASE WHEN visitor_hash != '' THEN visitor_hash ELSE ip_hash END) AS users,
+             SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures,
+             ROUND(AVG(CASE WHEN ms > 0 THEN ms END)) AS avg_ms,
+             MAX(ts_ms) AS last_ts
+      FROM feature_events ${where}
+      GROUP BY feature, page
+      ORDER BY count DESC
+      LIMIT 60
+    `).all(...r.params).map(function (row) {
+      const cnt = Number(row.count) || 0;
+      const fail = Number(row.failures) || 0;
+      return {
+        feature: row.feature,
+        page: row.page || 'other',
+        count: cnt,
+        users: Number(row.users) || 0,
+        failures: fail,
+        failureRate: cnt ? Number(((fail / cnt) * 100).toFixed(1)) : 0,
+        avgMs: Number(row.avg_ms) || 0,
+        lastSeen: row.last_ts ? new Date(Number(row.last_ts)).toISOString() : null
+      };
+    });
+
+    const byPage = db.prepare(`
+      SELECT page, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures
+      FROM feature_events ${where}
+      GROUP BY page
+      ORDER BY count DESC
+    `).all(...r.params).map(function (row) {
+      return { page: row.page || 'other', count: Number(row.count) || 0, failures: Number(row.failures) || 0 };
+    });
+
+    const topics = db.prepare(`
+      SELECT meta AS topic, page,
+             SUM(CASE WHEN action = 'view' THEN 1 ELSE 0 END) AS views,
+             SUM(CASE WHEN action = 'complete' THEN 1 ELSE 0 END) AS completions
+      FROM feature_events
+      ${where ? (where + " AND feature = 'course.topic'") : "WHERE feature = 'course.topic'"}
+      GROUP BY meta, page
+      ORDER BY views DESC, completions DESC
+      LIMIT 25
+    `).all(...r.params).map(function (row) {
+      const views = Number(row.views) || 0;
+      const comp = Number(row.completions) || 0;
+      return {
+        topic: row.topic || '(unknown)',
+        page: row.page || '',
+        views: views,
+        completions: comp,
+        completionRate: views ? Math.min(100, Math.round((comp / views) * 100)) : 0
+      };
+    });
+
+    const zeroHitSearches = db.prepare(`
+      SELECT meta AS query, page, COUNT(*) AS count
+      FROM feature_events
+      ${where ? (where + " AND feature = 'course.search' AND action = 'zero_hits'") : "WHERE feature = 'course.search' AND action = 'zero_hits'"}
+      GROUP BY meta, page
+      ORDER BY count DESC
+      LIMIT 15
+    `).all(...r.params).map(function (row) {
+      return { query: row.query || '', page: row.page || '', count: Number(row.count) || 0 };
+    });
+
+    const daily = db.prepare(`
+      SELECT day, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures
+      FROM feature_events ${where}
+      GROUP BY day
+      ORDER BY day ASC
+      LIMIT 90
+    `).all(...r.params).map(function (row) {
+      return { day: row.day, count: Number(row.count) || 0, failures: Number(row.failures) || 0 };
+    });
+
+    return {
+      totalEvents: Number(totals.total) || 0,
+      failures: Number(totals.failures) || 0,
+      uniqueUsers: Number(totals.unique_users) || 0,
+      features: features,
+      byPage: byPage,
+      topics: topics,
+      zeroHitSearches: zeroHitSearches,
+      daily: daily
+    };
+  }
+
+  function queryAiUsage(rawFilters) {
+    if (!db) return { total: 0, failures: 0, byok: 0, serverKey: 0, retries: 0, repairs: 0, promptTokens: 0, completionTokens: 0, avgMs: 0, byTier: [], byModel: [], bySource: [], daily: [] };
+    const r = buildDayRangeClause(rawFilters);
+    const where = r.conds.length ? ('WHERE ' + r.conds.join(' AND ')) : '';
+
+    const t = db.prepare(`
+      SELECT COUNT(*) AS total,
+             SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures,
+             SUM(CASE WHEN byok = 1 THEN 1 ELSE 0 END) AS byok,
+             SUM(CASE WHEN byok = 0 THEN 1 ELSE 0 END) AS server_key,
+             SUM(retries) AS retries,
+             SUM(repaired) AS repairs,
+             SUM(prompt_tokens) AS prompt_tokens,
+             SUM(completion_tokens) AS completion_tokens,
+             ROUND(AVG(CASE WHEN ms > 0 THEN ms END)) AS avg_ms
+      FROM ai_usage ${where}
+    `).get(...r.params) || {};
+
+    const byTier = db.prepare(`
+      SELECT tier, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures, ROUND(AVG(ms)) AS avg_ms
+      FROM ai_usage ${where}
+      GROUP BY tier ORDER BY count DESC
+    `).all(...r.params).map(function (row) {
+      return { tier: row.tier || 'simple', count: Number(row.count) || 0, failures: Number(row.failures) || 0, avgMs: Number(row.avg_ms) || 0 };
+    });
+
+    const byModel = db.prepare(`
+      SELECT model, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures,
+             SUM(prompt_tokens + completion_tokens) AS tokens, ROUND(AVG(ms)) AS avg_ms
+      FROM ai_usage ${where}
+      GROUP BY model ORDER BY count DESC LIMIT 12
+    `).all(...r.params).map(function (row) {
+      return { model: row.model || 'unknown', count: Number(row.count) || 0, failures: Number(row.failures) || 0, tokens: Number(row.tokens) || 0, avgMs: Number(row.avg_ms) || 0 };
+    });
+
+    const bySource = db.prepare(`
+      SELECT source, subject, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures
+      FROM ai_usage ${where}
+      GROUP BY source, subject ORDER BY count DESC
+    `).all(...r.params).map(function (row) {
+      return { source: row.source || 'student', subject: row.subject || 'java', count: Number(row.count) || 0, failures: Number(row.failures) || 0 };
+    });
+
+    const daily = db.prepare(`
+      SELECT day, COUNT(*) AS count, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failures,
+             SUM(CASE WHEN byok = 0 THEN 1 ELSE 0 END) AS server_key,
+             SUM(prompt_tokens + completion_tokens) AS tokens
+      FROM ai_usage ${where}
+      GROUP BY day ORDER BY day ASC LIMIT 90
+    `).all(...r.params).map(function (row) {
+      return { day: row.day, count: Number(row.count) || 0, failures: Number(row.failures) || 0, serverKey: Number(row.server_key) || 0, tokens: Number(row.tokens) || 0 };
+    });
+
+    const total = Number(t.total) || 0;
+    const failures = Number(t.failures) || 0;
+    return {
+      total: total,
+      failures: failures,
+      failureRate: total ? Number(((failures / total) * 100).toFixed(1)) : 0,
+      byok: Number(t.byok) || 0,
+      serverKey: Number(t.server_key) || 0,
+      retries: Number(t.retries) || 0,
+      repairs: Number(t.repairs) || 0,
+      promptTokens: Number(t.prompt_tokens) || 0,
+      completionTokens: Number(t.completion_tokens) || 0,
+      avgMs: Number(t.avg_ms) || 0,
+      byTier: byTier,
+      byModel: byModel,
+      bySource: bySource,
+      daily: daily
+    };
+  }
+
+  function queryAuthSecurity(rawFilters) {
+    if (!db) return { counts: {}, failedOtp: 0, rateLimited: 0, blockedHits: 0, suspiciousIps: [], recent: [] };
+    const r = buildDayRangeClause(rawFilters);
+    const where = r.conds.length ? ('WHERE ' + r.conds.join(' AND ')) : '';
+
+    const byEvent = db.prepare(`
+      SELECT event, COUNT(*) AS total, SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failed
+      FROM auth_events ${where}
+      GROUP BY event
+    `).all(...r.params);
+
+    const counts = {};
+    let failedOtp = 0;
+    let rateLimited = 0;
+    let blockedHits = 0;
+    byEvent.forEach(function (row) {
+      counts[row.event] = { total: Number(row.total) || 0, failed: Number(row.failed) || 0 };
+      if (row.event === 'otp_verify') failedOtp += Number(row.failed) || 0;
+      if (row.event === 'rate_limit') rateLimited += Number(row.total) || 0;
+      if (row.event === 'blocked') blockedHits += Number(row.total) || 0;
+    });
+
+    const suspiciousIps = db.prepare(`
+      SELECT ip_hash, country_code, COUNT(*) AS hits, MAX(ts_ms) AS last_ts,
+             GROUP_CONCAT(DISTINCT event) AS events
+      FROM auth_events
+      ${where ? (where + ' AND ok = 0') : 'WHERE ok = 0'}
+      GROUP BY ip_hash
+      HAVING hits >= 3
+      ORDER BY hits DESC
+      LIMIT 20
+    `).all(...r.params).map(function (row) {
+      return {
+        ipHash: row.ip_hash,
+        countryCode: row.country_code || 'XX',
+        hits: Number(row.hits) || 0,
+        events: String(row.events || '').split(',').filter(Boolean),
+        lastSeen: row.last_ts ? new Date(Number(row.last_ts)).toISOString() : null
+      };
+    });
+
+    const recent = db.prepare(`
+      SELECT ts_ms, event, email, ok, status, reason, ip_hash, country_code
+      FROM auth_events ${where}
+      ORDER BY ts_ms DESC
+      LIMIT 80
+    `).all(...r.params).map(function (row) {
+      return {
+        ts: new Date(Number(row.ts_ms)).toISOString(),
+        event: row.event,
+        email: row.email || '',
+        ok: Number(row.ok) === 1,
+        status: Number(row.status) || 200,
+        reason: row.reason || '',
+        ipHash: row.ip_hash || '',
+        countryCode: row.country_code || 'XX'
+      };
+    });
+
+    return {
+      counts: counts,
+      failedOtp: failedOtp,
+      rateLimited: rateLimited,
+      blockedHits: blockedHits,
+      suspiciousIps: suspiciousIps,
+      recent: recent
+    };
+  }
+
+  function queryAuditLog(opts) {
+    if (!db) return [];
+    const o = opts || {};
+    const conds = [];
+    const params = [];
+    if (o.action && o.action !== 'all') { conds.push('action = ?'); params.push(String(o.action)); }
+    if (o.source && o.source !== 'all') { conds.push('source = ?'); params.push(String(o.source)); }
+    if (o.q) {
+      const like = '%' + String(o.q).trim().toLowerCase() + '%';
+      conds.push('(LOWER(action) LIKE ? OR LOWER(target) LIKE ? OR LOWER(reason) LIKE ?)');
+      params.push(like, like, like);
+    }
+    const where = conds.length ? ('WHERE ' + conds.join(' AND ')) : '';
+    const limit = Math.min(300, Math.max(10, Number(o.limit) || 100));
+    return db.prepare(`
+      SELECT id, ts, action, target, source, reason, before_json, after_json, ip_hash
+      FROM admin_audit_log ${where}
+      ORDER BY ts_ms DESC
+      LIMIT ?
+    `).all(...params, limit).map(function (row) {
+      let before = null;
+      let after = null;
+      try { if (row.before_json) before = JSON.parse(row.before_json); } catch (_e) { before = row.before_json; }
+      try { if (row.after_json) after = JSON.parse(row.after_json); } catch (_e) { after = row.after_json; }
+      return {
+        id: Number(row.id),
+        ts: row.ts,
+        action: row.action,
+        target: row.target,
+        source: row.source || 'ui',
+        reason: row.reason || '',
+        before: before,
+        after: after,
+        ipHash: row.ip_hash || ''
+      };
+    });
+  }
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return 0;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+    return sorted[idx];
+  }
+
+  function queryServiceHealth(windowHours) {
+    if (!db) return [];
+    const hours = Math.min(168, Math.max(1, Number(windowHours) || 24));
+    const cutoff = Date.now() - hours * 3600 * 1000;
+    const rows = db.prepare(`
+      SELECT route_bucket, status_group, ms
+      FROM traffic_events
+      WHERE ts_ms >= ? AND route_bucket NOT IN ('assets', 'static', '/api/admin')
+      ORDER BY route_bucket ASC, ms ASC
+    `).all(cutoff);
+
+    const groups = new Map();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      let g = groups.get(r.route_bucket);
+      if (!g) {
+        g = { route: r.route_bucket, total: 0, ok2xx: 0, err4xx: 0, err5xx: 0, latencies: [] };
+        groups.set(r.route_bucket, g);
+      }
+      g.total++;
+      if (r.status_group === '2xx' || r.status_group === '3xx') g.ok2xx++;
+      else if (r.status_group === '4xx') g.err4xx++;
+      else if (r.status_group === '5xx') g.err5xx++;
+      g.latencies.push(Number(r.ms) || 0);
+    }
+
+    return Array.from(groups.values()).map(function (g) {
+      const sum = g.latencies.reduce(function (a, b) { return a + b; }, 0);
+      return {
+        route: g.route,
+        requests: g.total,
+        ok2xx: g.ok2xx,
+        err4xx: g.err4xx,
+        err5xx: g.err5xx,
+        errorRate5xx: g.total ? Number(((g.err5xx / g.total) * 100).toFixed(2)) : 0,
+        errorRateAll: g.total ? Number((((g.err4xx + g.err5xx) / g.total) * 100).toFixed(2)) : 0,
+        avgMs: g.total ? Math.round(sum / g.total) : 0,
+        p50Ms: percentile(g.latencies, 50),
+        p95Ms: percentile(g.latencies, 95),
+        p99Ms: percentile(g.latencies, 99)
+      };
+    }).sort(function (a, b) { return b.requests - a.requests; });
+  }
+
+  function queryUserActivity(email, ipHash, limit) {
+    if (!db) return { traffic: [], auth: [] };
+    const maxRows = Math.min(200, Math.max(10, Number(limit) || 60));
+    const em = String(email || '').trim().toLowerCase();
+    const iph = String(ipHash || '').trim().toLowerCase();
+    if (!em && !iph) return { traffic: [], auth: [] };
+
+    const conds = [];
+    const params = [];
+    if (em) { conds.push('LOWER(email) = ?'); params.push(em); }
+    if (iph) { conds.push('ip_hash = ?'); params.push(iph); }
+    const where = 'WHERE ' + conds.join(' OR ');
+
+    const traffic = db.prepare(`
+      SELECT ts_ms, method, path, route_bucket, page, status, ms, ip_hash, country_code, city
+      FROM traffic_events ${where}
+      ORDER BY ts_ms DESC
+      LIMIT ?
+    `).all(...params, maxRows).map(function (r) {
+      return {
+        ts: new Date(Number(r.ts_ms)).toISOString(),
+        method: r.method,
+        path: r.path,
+        routeBucket: r.route_bucket,
+        page: r.page,
+        status: Number(r.status),
+        ms: Number(r.ms),
+        ipHash: r.ip_hash,
+        countryCode: r.country_code || 'XX',
+        city: r.city || ''
+      };
+    });
+
+    const auth = db.prepare(`
+      SELECT ts_ms, event, email, ok, status, reason, ip_hash, country_code
+      FROM auth_events ${where}
+      ORDER BY ts_ms DESC
+      LIMIT 40
+    `).all(...params).map(function (r) {
+      return {
+        ts: new Date(Number(r.ts_ms)).toISOString(),
+        event: r.event,
+        email: r.email || '',
+        ok: Number(r.ok) === 1,
+        status: Number(r.status) || 200,
+        reason: r.reason || '',
+        ipHash: r.ip_hash || '',
+        countryCode: r.country_code || 'XX'
+      };
+    });
+
+    return { traffic: traffic, auth: auth };
+  }
+
   function getDbSizeKb() {
     try { return Number((fs.statSync(dbPath).size / 1024).toFixed(1)); } catch (_e) { return 0; }
   }
@@ -779,8 +1369,18 @@ function createAnalyticsDb(opts) {
     getLivePresence: getLivePresence,
     insertTrafficEvent: insertTrafficEvent,
     insertPageView: insertPageView,
+    insertFeatureEvents: insertFeatureEvents,
+    insertAiUsage: insertAiUsage,
+    insertAuthEvent: insertAuthEvent,
+    insertAuditLog: insertAuditLog,
     queryAnalytics: queryAnalytics,
     queryTrafficEvents: queryTrafficEvents,
+    queryFeatureTelemetry: queryFeatureTelemetry,
+    queryAiUsage: queryAiUsage,
+    queryAuthSecurity: queryAuthSecurity,
+    queryAuditLog: queryAuditLog,
+    queryServiceHealth: queryServiceHealth,
+    queryUserActivity: queryUserActivity,
     getDbSizeKb: getDbSizeKb,
     close: close
   };

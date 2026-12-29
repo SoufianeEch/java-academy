@@ -144,13 +144,56 @@
     }
   };
 
-  // Compteur de visite léger et anonyme (1 beacon silencieux au chargement + présence active 60s)
-  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+  // Compteur de visite léger et anonyme (1 beacon silencieux au chargement + présence active 60s + télémétrie groupée)
+  const detectedPageKey = (function () {
+    if (typeof location === 'undefined') return 'index';
     const file = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    const pageKey =
-      file.indexOf('java') === 0 ? 'java' :
+    return file.indexOf('java') === 0 ? 'java' :
       file.indexOf('base-de-donnees') === 0 ? 'bdd' :
       file.indexOf('reviews') === 0 ? 'reviews' : 'index';
+  })();
+
+  const trackQueue = [];
+  let trackTimer = null;
+
+  function flushTelemetry() {
+    if (trackTimer) { clearTimeout(trackTimer); trackTimer = null; }
+    if (!trackQueue.length) return;
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) {
+      trackQueue.length = 0;
+      return;
+    }
+    const batch = trackQueue.splice(0, 25);
+    try {
+      fetch(apiUrl('/api/telemetry'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ events: batch }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (_e) { /* ignore */ }
+  }
+
+  JA.track = function (feature, action, opts) {
+    if (!feature) return;
+    const o = opts || {};
+    trackQueue.push({
+      page: o.page || detectedPageKey,
+      feature: String(feature),
+      action: String(action || 'use'),
+      ok: o.ok !== false,
+      ms: Number(o.ms) || 0,
+      meta: o.meta != null ? String(o.meta).slice(0, 140) : ''
+    });
+    if (trackQueue.length >= 10) {
+      flushTelemetry();
+    } else if (!trackTimer) {
+      trackTimer = setTimeout(flushTelemetry, 6000);
+    }
+  };
+
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+    const pageKey = detectedPageKey;
     const sendBeaconPing = function (endpoint) {
       try {
         fetch(apiUrl(endpoint), {
@@ -168,8 +211,12 @@
       }, 60000);
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') sendBeaconPing('/api/heartbeat');
+        else flushTelemetry();
       });
-      window.addEventListener('pagehide', function () { clearInterval(hbTimer); }, { once: true });
+      window.addEventListener('pagehide', function () {
+        flushTelemetry();
+        clearInterval(hbTimer);
+      }, { once: true });
     }
   }
 })(window.JA = window.JA || {});

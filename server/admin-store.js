@@ -284,12 +284,16 @@ function trackUser(opts) {
 /* ----------------------------- Error & Crash Log Ring Buffer ------------- */
 const errorLogs = readJsonSyncSafe(ERRORS_PATH, []);
 const safeErrorLogs = Array.isArray(errorLogs) ? errorLogs.slice(0, MAX_ERROR_LOGS) : [];
+let errorsDirty = false;
 let errorsSaveTimer = null;
 
 function scheduleErrorsSave() {
+  errorsDirty = true;
   if (errorsSaveTimer) return;
   errorsSaveTimer = setTimeout(function () {
     errorsSaveTimer = null;
+    if (!errorsDirty) return;
+    errorsDirty = false;
     atomicWriteJson(ERRORS_PATH, safeErrorLogs).catch(function () {});
   }, 5000);
   if (errorsSaveTimer.unref) errorsSaveTimer.unref();
@@ -342,19 +346,33 @@ trafficState.recent = recentEvents;
 let trafficDirty = false;
 let trafficSaveTimer = null;
 
+function atomicWriteSync(filePath, obj) {
+  const tmp = filePath + '.' + process.pid + '.sync.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), 'utf8');
+  fs.renameSync(tmp, filePath);
+}
+
 function flushStateSync() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (trafficDirty) {
       trafficState.recent = recentEvents;
-      fs.writeFileSync(TRAFFIC_PATH, JSON.stringify(trafficState, null, 2), 'utf8');
+      atomicWriteSync(TRAFFIC_PATH, trafficState);
       trafficDirty = false;
     }
     if (usersDirty) {
-      fs.writeFileSync(USERS_PATH, JSON.stringify(usersState, null, 2), 'utf8');
+      atomicWriteSync(USERS_PATH, usersState);
       usersDirty = false;
     }
+    if (errorsDirty) {
+      atomicWriteSync(ERRORS_PATH, safeErrorLogs);
+      errorsDirty = false;
+    }
   } catch (_e) { /* ignore on exit */ }
+}
+
+function closeAnalyticsDb() {
+  try { analyticsDb.close(); } catch (_e) { /* ignore */ }
 }
 process.on('beforeExit', flushStateSync);
 
@@ -454,6 +472,94 @@ function recordHeartbeat(pageKey, req) {
     city: meta.city
   });
   return true;
+}
+
+const FEATURE_NAME_RE = /^[a-z][a-z0-9._-]{1,62}$/;
+
+function recordFeatureTelemetry(events, req) {
+  if (!Array.isArray(events) || !events.length) return 0;
+  const meta = resolveRequestMeta(req, '');
+  const rows = [];
+  const cap = Math.min(events.length, 25);
+  for (let i = 0; i < cap; i++) {
+    const ev = events[i];
+    if (!ev || typeof ev !== 'object') continue;
+    const feature = String(ev.feature || '').trim().toLowerCase();
+    if (!FEATURE_NAME_RE.test(feature)) continue;
+    const action = String(ev.action || 'use').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 64) || 'use';
+    const rawPage = String(ev.page || '').trim().toLowerCase();
+    const page = ALLOWED_PAGES.has(rawPage) ? rawPage : (meta.page || '');
+    rows.push({
+      tsMs: meta.tsMs,
+      day: meta.day,
+      page: page,
+      feature: feature,
+      action: action,
+      ok: ev.ok !== false,
+      ms: Number(ev.ms) || 0,
+      meta: typeof ev.meta === 'string' ? ev.meta.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 180) : '',
+      visitorHash: meta.visitorHash,
+      ipHash: meta.ipHash,
+      userType: meta.userType,
+      countryCode: meta.countryCode
+    });
+  }
+  return analyticsDb.insertFeatureEvents(rows);
+}
+
+function recordAiUsage(info, req) {
+  if (!info) return;
+  const meta = req ? resolveRequestMeta(req, '') : null;
+  analyticsDb.insertAiUsage({
+    tsMs: (meta && meta.tsMs) || Date.now(),
+    day: (meta && meta.day) || new Date().toISOString().slice(0, 10),
+    source: info.source || 'student',
+    subject: info.subject || 'java',
+    tier: info.tier || 'simple',
+    model: info.model || '',
+    byok: Boolean(info.byok),
+    ok: info.ok !== false,
+    status: Number(info.status) || 200,
+    retries: Number(info.retries) || 0,
+    repaired: Boolean(info.repaired),
+    promptTokens: Number(info.promptTokens) || 0,
+    completionTokens: Number(info.completionTokens) || 0,
+    ms: Number(info.ms) || 0,
+    visitorHash: (meta && meta.visitorHash) || '',
+    ipHash: (meta && meta.ipHash) || ''
+  });
+}
+
+function recordAuthEvent(info, req) {
+  if (!info || !info.event) return;
+  const meta = req ? resolveRequestMeta(req, '') : null;
+  analyticsDb.insertAuthEvent({
+    tsMs: (meta && meta.tsMs) || Date.now(),
+    day: (meta && meta.day) || new Date().toISOString().slice(0, 10),
+    event: info.event,
+    email: info.email ? normalizeEmail(info.email) : '',
+    ok: info.ok !== false,
+    status: Number(info.status) || 200,
+    reason: info.reason || '',
+    ipHash: (meta && meta.ipHash) || '',
+    countryCode: (meta && meta.countryCode) || 'XX'
+  });
+}
+
+function recordAuditAction(action, target, opts, req) {
+  const o = opts || {};
+  const srcHeader = req && req.headers ? String(req.headers['x-admin-source'] || '').toLowerCase() : '';
+  const source = o.source || (srcHeader === 'ai' ? 'ai' : 'ui');
+  const ipHash = req ? hashIp(getClientIp(req)) : '';
+  return analyticsDb.insertAuditLog({
+    action: action,
+    target: target || '',
+    source: source,
+    reason: o.reason || '',
+    before: o.before,
+    after: o.after,
+    ipHash: ipHash
+  });
 }
 
 function classifyRoute(pathname) {
@@ -769,6 +875,7 @@ async function handleAdmin(req, res, meta) {
     const id = decodeURIComponent(pathname.slice('/api/admin/reviews/'.length));
     const ok = await deleteReviewById(id);
     if (!ok) return sendJson(res, 404, { error: 'Avis introuvable.' });
+    recordAuditAction('delete_review', id, { after: { deleted: true } }, req);
     return sendJson(res, 200, { ok: true, deletedId: id });
   }
 
@@ -817,6 +924,7 @@ async function handleAdmin(req, res, meta) {
     }
     try {
       await blockTarget(body.type, body.value, body.reason);
+      recordAuditAction('block_' + body.type, String(body.value || ''), { reason: body.reason || '', after: { blocked: true } }, req);
       return sendJson(res, 200, { ok: true });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -830,6 +938,7 @@ async function handleAdmin(req, res, meta) {
     }
     try {
       await unblockTarget(body.type, body.value);
+      recordAuditAction('unblock_' + body.type, String(body.value || ''), { after: { blocked: false } }, req);
       return sendJson(res, 200, { ok: true });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -846,6 +955,7 @@ async function handleAdmin(req, res, meta) {
       if (meta && typeof meta.onDisconnectUser === 'function') {
         try { meta.onDisconnectUser(normalizeEmail(body.email)); } catch (_e) { /* ignore */ }
       }
+      recordAuditAction('disconnect_user', normalizeEmail(body.email), { after: { revokedAt: revokedAt } }, req);
       return sendJson(res, 200, { ok: true, email: normalizeEmail(body.email), revokedAt: revokedAt });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -958,14 +1068,105 @@ async function handleAdmin(req, res, meta) {
     try {
       const target = body.all !== undefined ? 'all' : String(body.service || '').trim();
       const enabled = body.all !== undefined ? Boolean(body.all) : Boolean(body.enabled);
+      const before = target === 'all' ? Object.assign({}, servicesState) : { enabled: isServiceEnabled(target) };
       const updated = await setServiceState(target, enabled);
       if ((target === 'lsp' || target === 'all') && !enabled && meta && typeof meta.onPowerOff === 'function') {
         try { meta.onPowerOff(); } catch (_e) { /* ignore */ }
       }
+      recordAuditAction('toggle_service', target, { before: before, after: { enabled: enabled } }, req);
       return sendJson(res, 200, { ok: true, services: updated });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
+  }
+
+  if (pathname === '/api/admin/health-matrix' && req.method === 'GET') {
+    const hours = Number(urlObj.searchParams.get('hours')) || 24;
+    const routes = analyticsDb.queryServiceHealth(hours);
+    const fileSizeKb = function (p) {
+      try { return Number((fs.statSync(p).size / 1024).toFixed(1)); } catch (_e) { return 0; }
+    };
+    return sendJson(res, 200, {
+      ok: true,
+      windowHours: Math.min(168, Math.max(1, hours)),
+      power: getPowerState(),
+      services: getServicesState(),
+      routes: routes,
+      subsystems: {
+        java: meta && meta.java ? meta.java : null,
+        javaRunner: meta && meta.javaRunner ? meta.javaRunner : null,
+        lsp: meta && meta.lsp ? meta.lsp : null,
+        sql: meta && meta.sql ? meta.sql : null
+      },
+      storageKb: {
+        reviews: fileSizeKb(REVIEWS_PATH),
+        users: fileSizeKb(USERS_PATH),
+        traffic: fileSizeKb(TRAFFIC_PATH),
+        analytics: analyticsDb.getDbSizeKb(),
+        blocked: fileSizeKb(BLOCKED_PATH),
+        errors: fileSizeKb(ERRORS_PATH)
+      }
+    });
+  }
+
+  if (pathname === '/api/admin/features' && req.method === 'GET') {
+    const data = analyticsDb.queryFeatureTelemetry({
+      from: urlObj.searchParams.get('from') || '',
+      to: urlObj.searchParams.get('to') || '',
+      page: urlObj.searchParams.get('page') || 'all',
+      feature: urlObj.searchParams.get('feature') || 'all'
+    });
+    return sendJson(res, 200, Object.assign({ ok: true }, data));
+  }
+
+  if (pathname === '/api/admin/ai-usage' && req.method === 'GET') {
+    const data = analyticsDb.queryAiUsage({
+      from: urlObj.searchParams.get('from') || '',
+      to: urlObj.searchParams.get('to') || ''
+    });
+    return sendJson(res, 200, Object.assign({ ok: true }, data));
+  }
+
+  if (pathname === '/api/admin/security' && req.method === 'GET') {
+    const data = analyticsDb.queryAuthSecurity({
+      from: urlObj.searchParams.get('from') || '',
+      to: urlObj.searchParams.get('to') || ''
+    });
+    return sendJson(res, 200, Object.assign({ ok: true }, data));
+  }
+
+  if (pathname === '/api/admin/audit' && req.method === 'GET') {
+    const entries = analyticsDb.queryAuditLog({
+      action: urlObj.searchParams.get('action') || 'all',
+      source: urlObj.searchParams.get('source') || 'all',
+      q: urlObj.searchParams.get('q') || '',
+      limit: Number(urlObj.searchParams.get('limit')) || 100
+    });
+    return sendJson(res, 200, { ok: true, count: entries.length, entries: entries });
+  }
+
+  if (pathname === '/api/admin/user-activity' && req.method === 'GET') {
+    const email = normalizeEmail(urlObj.searchParams.get('email') || '');
+    const ipHash = String(urlObj.searchParams.get('ipHash') || '').trim().toLowerCase();
+    const limit = Number(urlObj.searchParams.get('limit')) || 60;
+    const userObj = email ? (usersState[email] || null) : null;
+    const effectiveIp = ipHash || (userObj && userObj.lastIpHash) || '';
+    const act = analyticsDb.queryUserActivity(email, effectiveIp, limit);
+    const allReviews = await readAllReviews();
+    const userReviews = email
+      ? allReviews.filter(function (r) { return normalizeEmail(r.email || r.author || '') === email; })
+      : [];
+    return sendJson(res, 200, {
+      ok: true,
+      email: email,
+      ipHash: effectiveIp,
+      user: userObj,
+      blocked: Boolean((email && blockedState.emails[email]) || (effectiveIp && blockedState.ips[effectiveIp])),
+      revokedAt: (email && revokedState[email]) || null,
+      reviews: userReviews,
+      traffic: act.traffic,
+      auth: act.auth
+    });
   }
 
   if (pathname === '/api/admin/power' && req.method === 'POST') {
@@ -973,15 +1174,18 @@ async function handleAdmin(req, res, meta) {
     try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
       return sendJson(res, 400, { error: 'JSON invalide.' });
     }
+    const beforePower = getPowerState();
     const nextOnline = Boolean(body.online);
     const updated = await setPowerState(nextOnline, body.message);
     if (!nextOnline && meta && typeof meta.onPowerOff === 'function') {
       try { meta.onPowerOff(); } catch (_e) { /* ignore */ }
     }
+    recordAuditAction(nextOnline ? 'power_on' : 'power_off', 'server', { before: beforePower, after: updated, reason: body.message || '' }, req);
     return sendJson(res, 200, { ok: true, power: updated });
   }
 
   if (pathname === '/api/admin/restart' && req.method === 'POST') {
+    recordAuditAction('restart_server', 'node-process', {}, req);
     flushStateSync();
     sendJson(res, 200, { ok: true, restarting: true });
     if (meta && typeof meta.onRestart === 'function') {
@@ -1176,7 +1380,12 @@ module.exports = {
   recordTraffic,
   recordPageview,
   recordHeartbeat,
+  recordFeatureTelemetry,
+  recordAiUsage,
+  recordAuthEvent,
+  recordAuditAction,
   recordError,
   flushStateSync,
+  closeAnalyticsDb,
   handleAdmin
 };

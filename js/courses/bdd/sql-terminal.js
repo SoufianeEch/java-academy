@@ -356,6 +356,11 @@
       const line = String(rawLine || '');
       const trimmed = line.trim();
       hideSuggestions();
+      if (trimmed && !bufferLines.length && JA.track) {
+        const firstTok = trimmed.split(/\s+/)[0].toLowerCase().slice(0, 24);
+        const isMeta = firstTok.startsWith('\\') || firstTok.startsWith('.') || ['help', 'clear', 'status', 'reset', 'source'].indexOf(firstTok) !== -1;
+        JA.track('sql.terminal', isMeta ? 'meta_cmd' : 'sql', { meta: firstTok });
+      }
 
       // Début d'une nouvelle commande (buffer vide)
       if (!bufferLines.length) {

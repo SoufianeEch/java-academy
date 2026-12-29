@@ -242,6 +242,10 @@
         appendHtml(echo(''));
         return;
       }
+      if (JA.track) {
+        const cmdTok = line.split(/\s+/)[0].toLowerCase().slice(0, 24);
+        JA.track('java.terminal', 'cmd', { meta: cmdTok });
+      }
       if (!history.length || history[history.length - 1] !== line) {
         history.push(line);
         if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);

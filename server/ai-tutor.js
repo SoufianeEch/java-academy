@@ -4,6 +4,7 @@
 'use strict';
 
 const { sendJson, readBody } = require('./http');
+const { recordAiUsage } = require('./admin-store');
 
 const GROQ_BASE_URL = process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -503,11 +504,15 @@ async function handleAskAI(req, res) {
   }
   req.on('close', onClientClose);
 
+  const askStartMs = Date.now();
+  const isByok = Boolean(body && typeof body.apiKey === 'string' && body.apiKey.trim());
+
   try {
     let groqRes = null;
     let activeModel = candidates[0] || DEFAULT_GROQ_MODEL;
     let lastErrStatus = 502;
     let lastErrData = {};
+    let retriesUsed = 0;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       activeModel = candidates[attempt];
@@ -529,14 +534,21 @@ async function handleAskAI(req, res) {
 
       if (attemptRes.ok) {
         groqRes = attemptRes;
+        retriesUsed = attempt;
         break;
       }
 
       lastErrStatus = attemptRes.status;
       lastErrData = await attemptRes.json().catch(function () { return {}; });
       if (attempt + 1 < maxAttempts && isFallbackableGroqStatus(attemptRes.status)) {
+        retriesUsed = attempt + 1;
         continue;
       }
+      recordAiUsage({
+        source: 'student', subject: subject, tier: routingIntent, model: activeModel,
+        byok: isByok, ok: false, status: lastErrStatus, retries: retriesUsed,
+        ms: Date.now() - askStartMs
+      }, req);
       return sendJson(res, lastErrStatus, {
         error: formatGroqHttpError(lastErrStatus, lastErrData)
       });
@@ -598,16 +610,28 @@ async function handleAskAI(req, res) {
           sse.send({ delta: tail });
         }
 
+        let didRepair = false;
         if (sse.isOpen() && visibleAccum.indexOf('```diagram') !== -1) {
           const repaired = await maybeRepairDiagramInAnswer(visibleAccum, apiKey, model, controller.signal);
           if (repaired.repaired && sse.isOpen()) {
+            didRepair = true;
             visibleAccum = repaired.answer;
             sse.send({ replace: visibleAccum });
           }
         }
 
+        recordAiUsage({
+          source: 'student', subject: subject, tier: routingIntent, model: model,
+          byok: isByok, ok: true, status: 200, retries: retriesUsed, repaired: didRepair,
+          ms: Date.now() - askStartMs
+        }, req);
         sse.send({ done: true, model: model, mode: modelMode, intent: routingIntent });
       } catch (streamErr) {
+        recordAiUsage({
+          source: 'student', subject: subject, tier: routingIntent, model: model,
+          byok: isByok, ok: false, status: timedOut ? 504 : 502, retries: retriesUsed,
+          ms: Date.now() - askStartMs
+        }, req);
         if (!clientClosed && sse.isOpen()) {
           const msg = timedOut
             ? 'Délai dépassé pendant la réponse de Groq.'
@@ -628,11 +652,23 @@ async function handleAskAI(req, res) {
       : '';
     let answer = stripThinkTags(rawAnswer) || 'Aucune réponse retournée.';
 
+    let didRepairJson = false;
     if (answer.indexOf('```diagram') !== -1) {
       const repaired = await maybeRepairDiagramInAnswer(answer, apiKey, model, controller.signal);
-      if (repaired.repaired) answer = repaired.answer;
+      if (repaired.repaired) {
+        didRepairJson = true;
+        answer = repaired.answer;
+      }
     }
 
+    const usage = (data && data.usage) || {};
+    recordAiUsage({
+      source: 'student', subject: subject, tier: routingIntent, model: model,
+      byok: isByok, ok: true, status: 200, retries: retriesUsed, repaired: didRepairJson,
+      promptTokens: usage.prompt_tokens || 0,
+      completionTokens: usage.completion_tokens || 0,
+      ms: Date.now() - askStartMs
+    }, req);
     return sendJson(res, 200, { answer: answer, model: model, mode: modelMode, intent: routingIntent });
   } catch (err) {
     if (clientClosed || res.headersSent || res.writableEnded) return;

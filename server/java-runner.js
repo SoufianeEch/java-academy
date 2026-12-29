@@ -32,6 +32,18 @@ const LIMITS = {
 let javaInfo = { ok: false, version: null, error: null };
 let detectPromise = null;
 let activeRuns = 0;
+const runnerStats = {
+  totalRuns: 0,
+  compileOnlyRuns: 0,
+  compileErrors: 0,
+  runtimeErrors: 0,
+  timeouts: 0,
+  rejectedBusy: 0
+};
+
+function getRunnerMetrics() {
+  return Object.assign({ activeRuns: activeRuns, maxConcurrent: MAX_CONCURRENT }, runnerStats);
+}
 
 function detectJava() {
   if (detectPromise) return detectPromise;
@@ -371,6 +383,8 @@ async function handleRun(req, res) {
     const entryClass = pickEntryClass(javaMetas, outDir, requestedMain, activeFile);
 
     if (compileOnly) {
+      runnerStats.totalRuns++;
+      runnerStats.compileOnlyRuns++;
       const compiledClasses = [];
       (function collectClasses(dir, prefix) {
         let entries = [];
@@ -405,9 +419,15 @@ async function handleRun(req, res) {
     );
 
     if (run.spawnError) {
+      runnerStats.totalRuns++;
+      runnerStats.runtimeErrors++;
       sendJson(res, 503, { error: 'Impossible de lancer java : ' + run.spawnError });
       return;
     }
+
+    runnerStats.totalRuns++;
+    if (run.timedOut) runnerStats.timeouts++;
+    else if (run.exitCode !== 0) runnerStats.runtimeErrors++;
 
     sendJson(res, 200, {
       provider: 'local',
@@ -435,5 +455,6 @@ module.exports = {
   MAX_OUTPUT,
   detectJava,
   getJavaInfo,
+  getRunnerMetrics,
   handleRun
 };

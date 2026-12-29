@@ -742,6 +742,7 @@
   JA.formatSqlEditor = function () {
     const raw = getEditorValue();
     if (!raw.trim()) return;
+    if (JA.track) JA.track('sql.formatter', 'format');
     const formatted = SQL.formatSql(raw);
     setEditorValue(formatted);
     saveUserStore();
@@ -938,6 +939,7 @@
       const ds = getDataset();
       const needsFit = ds ? !erFitted[ds.id] : true;
       renderErCanvas(needsFit);
+      if (JA.track) JA.track('sql.er_canvas', 'open', { meta: isMysql() ? 'mysql' : 'sqlite' });
     }
     if (tabId === 'history') renderHistoryPanel();
     if (tabId === 'check') renderCheckPanel();
@@ -2007,6 +2009,7 @@
             if (!ok) break;
           }
           const out = await execDbCommand(cmd);
+          if (JA.track) JA.track('sql.custom_db', cmd.type || 'cmd', { ok: !(out && out.error) });
           if (out && out.error) {
             finalError = { message: out.error, index: i, count: statements.length, statement: stmt };
             break;
@@ -2033,6 +2036,13 @@
       const hasRows = combined.ok && allResults.some(function (r) { return r.type === 'rows'; });
       renderRun(combined, activeDs);
       recordHistoryEntry(sql, activeDs ? activeDs.id : initialDs.id, combined, opts.source || 'editor');
+      if (JA.track) {
+        JA.track(isMysql() ? 'sql.mysql_run' : 'sql.sqlite_run', opts.source || 'editor', {
+          ok: combined.ok,
+          ms: combined.durationMs,
+          meta: activeDs ? activeDs.id : ''
+        });
+      }
 
       if (tablesMutated || switchedDb) {
         await refreshSchemaState(tablesMutated, { fit: switchedDb });
@@ -2167,14 +2177,17 @@
     renderDatabaseTree();
     if (JA.state.labTab === 'schema') renderErCanvas(false);
     if (sqlTerminal) sqlTerminal.logNotice('Démarrage du serveur MySQL WebAssembly…');
+    const mysqlBootStart = performance.now();
     try {
       const label = await mysql.init();
       if (!isMysql()) return;
+      if (JA.track) JA.track('sql.mysql_boot', 'ready', { ok: true, ms: Math.round(performance.now() - mysqlBootStart) });
       setEngineStatus(label, true);
       await refreshSchemaState(false, { fit: true });
       if (sqlTerminal) sqlTerminal.printBanner('serveur MySQL prêt');
     } catch (err) {
       if (!isMysql()) return;
+      if (JA.track) JA.track('sql.mysql_boot', 'failed', { ok: false, ms: Math.round(performance.now() - mysqlBootStart), meta: String(err && err.message ? err.message : err).slice(0, 100) });
       schemaLoading = false;
       await setEngineMode('sqlite');
       if (sqlTerminal) sqlTerminal.logNotice('MySQL indisponible : ' + err.message, 'warn');
@@ -2280,9 +2293,11 @@
       const summary = eSet ? plural(eSet.total, 'ligne', 'lignes') + ' · ' + plural(eSet.columns.length, 'colonne', 'colonnes') : 'tables dans l’état attendu';
       renderCheckPanel('<div class="sqlwb-status is-ok"><strong>Conforme</strong><span>Même résultat que la solution (' + esc(summary) + ').</span></div>');
       setCheckDot('pass');
+      if (JA.track) JA.track('sql.td_verify', 'pass', { ok: true, meta: exercise.id || '' });
     } else {
       renderCheckPanel('<div class="sqlwb-status is-fail"><strong>Différent de la solution</strong></div>' + problems);
       setCheckDot('fail');
+      if (JA.track) JA.track('sql.td_verify', 'fail', { ok: false, meta: exercise.id || '' });
     }
   }
 
@@ -2948,6 +2963,7 @@
       btnExportCsv.addEventListener('click', function () {
         const set = activeResultSet();
         if (!set || !set.rows.length) return JA.toast('Aucun résultat à exporter.');
+        if (JA.track) JA.track('sql.csv_export', 'download');
         const blob = new Blob([toCsv(set)], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

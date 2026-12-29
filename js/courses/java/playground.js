@@ -1221,6 +1221,7 @@
       return;
     }
     if (!JA.formatJavaCode) return;
+    if (JA.track) JA.track('java.formatter', 'format');
     const formatted = JA.formatJavaCode(JA.state.codeByFile[active] || '');
     JA.state.codeByFile[active] = formatted;
     if (JA.runtime.editor) JA.runtime.editor.setValue(formatted, active);
@@ -1402,9 +1403,15 @@
     const timing = JA.$('#console-timing');
     if (timing) timing.hidden = valid !== 'console';
 
-    if (valid === 'problems') JA.renderProblemsPanel();
+    if (valid === 'problems') {
+      JA.renderProblemsPanel();
+      if (JA.track) JA.track('java.problems', 'open');
+    }
     if (valid === 'history') renderRunHistoryPanel();
-    if (valid === 'uml' && JA.runtime.umlView) JA.runtime.umlView.render(false);
+    if (valid === 'uml' && JA.runtime.umlView) {
+      JA.runtime.umlView.render(false);
+      if (JA.track) JA.track('java.uml', 'open');
+    }
     if (valid === 'terminal' && JA.runtime.javaTerminal) {
       JA.runtime.javaTerminal.updatePrompt();
       JA.runtime.javaTerminal.focus();

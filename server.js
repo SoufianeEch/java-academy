@@ -14,11 +14,11 @@
 const http = require('http');
 const os = require('os');
 const { sendJson, readBody, createStaticHandler } = require('./server/http');
-const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-runner');
+const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, handleRun } = require('./server/java-runner');
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isServerOnline, getPowerState, isServiceEnabled, getServicesState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, isServiceEnabled, getServicesState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordFeatureTelemetry, recordAuthEvent, recordError, flushStateSync, closeAnalyticsDb, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -44,6 +44,7 @@ function enforceRateLimit(req, res, bucket, limit, windowMs, label, keyOverride)
   res.setHeader('X-RateLimit-Limit', String(limit));
   res.setHeader('X-RateLimit-Remaining', String(verdict.remaining));
   if (!verdict.ok) {
+    recordAuthEvent({ event: 'rate_limit', ok: false, status: 429, reason: bucket }, req);
     res.setHeader('Retry-After', String(verdict.retryAfterSec));
     sendJson(res, 429, {
       error: 'Trop de requêtes (' + label + '). Réessayez dans ' + verdict.retryAfterSec + ' s.',
@@ -104,6 +105,7 @@ const server = http.createServer(function (req, res) {
     return dispatchAsync(function (request, response) {
       return handleAdmin(request, response, {
         java: getJavaInfo(),
+        javaRunner: getRunnerMetrics(),
         lsp: lspStatus(),
         sql: { engine: getSqlEngine() },
         onPowerOff: function () { shutdownLspSessions(); },
@@ -128,11 +130,15 @@ const server = http.createServer(function (req, res) {
   if (
     pathname === '/api/run' ||
     pathname === '/api/ask' ||
+    pathname === '/api/groq-models' ||
     pathname === '/api/sql' ||
-    pathname === '/api/auth/request-otp'
+    pathname === '/api/auth/request-otp' ||
+    pathname === '/api/auth/verify-otp' ||
+    pathname === '/api/auth/refresh'
   ) {
     const ipBlock = isBlocked({ ip: getClientIp(req) });
     if (ipBlock.blocked) {
+      recordAuthEvent({ event: 'blocked', ok: false, status: 403, reason: pathname }, req);
       return sendJson(res, 403, { error: 'Accès bloqué par l’administrateur.' });
     }
   }
@@ -254,6 +260,20 @@ const server = http.createServer(function (req, res) {
     }, req, res, 'Erreur heartbeat : ');
   }
 
+  if (pathname === '/api/telemetry') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('analytics')) { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); return; }
+    if (!enforceRateLimit(req, res, 'telemetry', 120, 10 * 60 * 1000, 'télémétrie')) return;
+    return dispatchAsync(async function (request, response) {
+      let body = {};
+      try { body = JSON.parse((await readBody(request, 16 * 1024)) || '{}'); } catch (_e) {}
+      const list = Array.isArray(body && body.events) ? body.events : (body && body.feature ? [body] : []);
+      recordFeatureTelemetry(list, request);
+      response.writeHead(204, { 'Cache-Control': 'no-store' });
+      response.end();
+    }, req, res, 'Erreur telemetry : ');
+  }
+
   if (pathname === '/api/reviews') {
     if (req.method !== 'POST' && req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
     if (!isServiceEnabled('reviews')) return sendJson(res, 503, { error: 'Le service Avis étudiants est temporairement désactivé.', serviceDisabled: 'reviews' });
@@ -321,6 +341,7 @@ detectJava().then(function () {
 
 function shutdown() {
   flushStateSync();
+  closeAnalyticsDb();
   const active = shutdownLspSessions();
   let exited = false;
   function finish() {
