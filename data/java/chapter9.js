@@ -525,10 +525,6 @@ public class ProfesseurDAO {
   5. **Retour à la View** : résultat booléen → message de confirmation (\`JOptionPane\`) → actualisation du \`JTable\` + réinitialisation du formulaire (\`vider()\`).
 - La même séquence en 5 étapes s’applique à **Modifier** (avec \`idSelectionne\`), **Supprimer** (avec confirmation) et **Rechercher**.
 
-:::lab mvc-dao-stepper Simulateur pas-à-pas du flux complet MVC + Service + DAO + MySQL
-Avancez étape par étape (ou testez un email invalide) pour voir comment chaque couche réagit et quel code Java s’exécute.
-:::
-
 ## Diagramme de séquence d’un ajout complet
 
 \`\`\`diagram
@@ -854,10 +850,6 @@ public class Main {
 
 :::analogie En mots simples : formulaire à cases fixes vs feuille libre
 Concaténer du SQL avec \`+\` revient à laisser l’utilisateur écrire directement dans votre contrat : il peut rajouter \`OR '1'='1'\` pour contourner la signature. Un \`PreparedStatement\` pré-imprime le contrat avec des cases fixes \`?\` : tout ce que tape l’utilisateur reste une simple donnée texte, jamais une commande SQL.
-:::
-
-:::lab sql-injection-lab Simulateur Injection SQL vs PreparedStatement & Matrice 3 Profils
-Comparez Statement (vulnérable) et PreparedStatement (sécurisé) avec de vrais payloads d’attaque, puis explorez les droits des 3 profils du TD5.
 :::
 
 ## Principe et 3 exemples d’attaques SQL Injection (Rattrapage 2026 Q3)

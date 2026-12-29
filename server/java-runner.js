@@ -7,8 +7,25 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { sendJson, readBody } = require('./http');
+
+const GUI_JAR_TTL_MS = 10 * 60 * 1000;
+const MAX_GUI_JARS = 40;
+const guiJarCache = new Map(); // jarId -> { buf, createdAt, mainClass }
+
+function pruneGuiJars() {
+  const now = Date.now();
+  for (const [k, v] of guiJarCache.entries()) {
+    if (!v || now - v.createdAt > GUI_JAR_TTL_MS) guiJarCache.delete(k);
+  }
+  while (guiJarCache.size > MAX_GUI_JARS) {
+    const oldest = guiJarCache.keys().next().value;
+    if (!oldest) break;
+    guiJarCache.delete(oldest);
+  }
+}
 
 const MAX_BODY = 640 * 1024;        // 640 Ko de JSON max
 const MAX_SOURCE = 320 * 1024;      // 320 Ko de code Java total max
@@ -450,11 +467,236 @@ async function handleRun(req, res) {
   }
 }
 
+async function handleCompileJar(req, res) {
+  let raw;
+  try {
+    raw = await readBody(req, MAX_BODY);
+  } catch (err) {
+    sendJson(res, err.statusCode || 400, { error: err.message });
+    return;
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(raw || '{}');
+  } catch (_e) {
+    sendJson(res, 400, { error: 'JSON invalide.' });
+    return;
+  }
+
+  const normalizedFiles = [];
+  let totalBytes = 0;
+
+  if (Array.isArray(payload.files) && payload.files.length > 0) {
+    if (payload.files.length > MAX_FILES) {
+      sendJson(res, 400, { error: 'Trop de fichiers dans le projet (limite : ' + MAX_FILES + ').' });
+      return;
+    }
+    const seenPaths = new Set();
+    for (let i = 0; i < payload.files.length; i++) {
+      const f = payload.files[i];
+      if (!f || typeof f.content !== 'string') continue;
+      const rel = sanitizeRelPath(f.path || f.name);
+      if (!rel) {
+        sendJson(res, 400, { error: 'Chemin de fichier invalide : ' + String(f.path || f.name || '') });
+        return;
+      }
+      if (seenPaths.has(rel)) continue;
+      seenPaths.add(rel);
+      const content = normalizeNewlines(f.content);
+      totalBytes += content.length;
+      if (totalBytes > MAX_SOURCE) {
+        sendJson(res, 413, { error: 'Projet trop volumineux (limite : 320 Ko).' });
+        return;
+      }
+      normalizedFiles.push({ path: rel, content: content });
+    }
+  } else {
+    const source = typeof payload.source === 'string' ? normalizeNewlines(payload.source) : '';
+    if (!source.trim()) {
+      sendJson(res, 400, { error: 'Aucun code à compiler.' });
+      return;
+    }
+    normalizedFiles.push({ path: 'Main.java', content: source });
+  }
+
+  const javaFiles = normalizedFiles.filter(function (f) { return f.path.endsWith('.java'); });
+  if (!javaFiles.length) {
+    sendJson(res, 400, { error: 'Aucun fichier .java à compiler.' });
+    return;
+  }
+
+  if (!javaInfo.ok) await detectJava();
+  if (!javaInfo.ok) {
+    sendJson(res, 503, { error: javaInfo.error || 'JDK indisponible sur ce serveur.' });
+    return;
+  }
+  if (activeRuns >= MAX_CONCURRENT) {
+    runnerStats.rejectedBusy++;
+    sendJson(res, 429, { error: 'Le serveur compile déjà plusieurs projets. Réessayez dans un instant.' });
+    return;
+  }
+
+  activeRuns++;
+  let workDir = null;
+  const startedAt = Date.now();
+
+  try {
+    workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'java-academy-gui-'));
+    const projectDir = path.join(workDir, 'project');
+    const outDir = path.join(workDir, 'out');
+    const jarPath = path.join(workDir, 'app.jar');
+    await fsp.mkdir(projectDir, { recursive: true });
+    await fsp.mkdir(outDir, { recursive: true });
+
+    const javaAbsPaths = [];
+    const javaMetas = [];
+
+    for (let i = 0; i < normalizedFiles.length; i++) {
+      const f = normalizedFiles[i];
+      const abs = path.join(projectDir, f.path);
+      await fsp.mkdir(path.dirname(abs), { recursive: true });
+      await fsp.writeFile(abs, f.content, 'utf8');
+      if (f.path.endsWith('.java')) {
+        javaAbsPaths.push(abs);
+        javaMetas.push(extractJavaMeta(f.path, f.content));
+      } else {
+        // Copier les ressources non-.java (ex. .txt, .properties) dans le JAR
+        const resDest = path.join(outDir, f.path.replace(/^src\//, ''));
+        await fsp.mkdir(path.dirname(resDest), { recursive: true });
+        await fsp.writeFile(resDest, f.content, 'utf8');
+      }
+    }
+
+    // Compiler en bytecode Java 17 compatible CheerpJ 5.1 WebAssembly JVM
+    const compileArgs = ['--release', '17', '-encoding', 'UTF-8', '-J-Xmx256m', '-d', outDir].concat(javaAbsPaths);
+    const compile = await runProcess('javac', compileArgs, {
+      timeout: COMPILE_TIMEOUT,
+      input: '',
+      cwd: projectDir
+    });
+
+    if (compile.spawnError) {
+      sendJson(res, 503, { error: 'Impossible de lancer javac : ' + compile.spawnError });
+      return;
+    }
+
+    const compileOutput = cleanWorkDirPaths((compile.stdout + compile.stderr).trim(), projectDir);
+
+    if (compile.timedOut || compile.exitCode !== 0) {
+      runnerStats.totalRuns++;
+      runnerStats.compileErrors++;
+      sendJson(res, 200, {
+        ok: false,
+        provider: 'cheerpj-wasm',
+        runner: javaInfo.version,
+        compileOutput: compile.timedOut
+          ? ((compileOutput ? compileOutput + '\n' : '') + 'Compilation interrompue : délai dépassé.')
+          : (compileOutput || 'Erreur de compilation.'),
+        exitCode: compile.timedOut ? null : compile.exitCode,
+        timedOut: Boolean(compile.timedOut),
+        timeMs: Date.now() - startedAt
+      });
+      return;
+    }
+
+    const requestedMain = typeof payload.mainClass === 'string' ? payload.mainClass.trim() : '';
+    const activeFile = typeof payload.activeFile === 'string' ? sanitizeRelPath(payload.activeFile) : '';
+    const entryClass = pickEntryClass(javaMetas, outDir, requestedMain, activeFile);
+
+    const jarRes = await runProcess('jar', ['cfe', jarPath, entryClass, '-C', outDir, '.'], {
+      timeout: COMPILE_TIMEOUT,
+      input: '',
+      cwd: workDir
+    });
+    if (jarRes.spawnError || jarRes.exitCode !== 0) {
+      sendJson(res, 500, {
+        error: 'Échec empaquetage JAR : ' + (jarRes.spawnError || jarRes.stderr || 'jar exit ' + jarRes.exitCode)
+      });
+      return;
+    }
+
+    const buf = await fsp.readFile(jarPath);
+    pruneGuiJars();
+    const jarId = crypto.randomBytes(16).toString('hex');
+    guiJarCache.set(jarId, { buf: buf, createdAt: Date.now(), mainClass: entryClass });
+    runnerStats.totalRuns++;
+
+    sendJson(res, 200, {
+      ok: true,
+      provider: 'cheerpj-wasm',
+      runner: javaInfo.version,
+      jarId: jarId,
+      jarUrl: '/api/gui-jar/' + jarId + '.jar',
+      jarSize: buf.length,
+      mainClass: entryClass,
+      compileOutput: compileOutput,
+      exitCode: 0,
+      timeMs: Date.now() - startedAt
+    });
+  } catch (err) {
+    sendJson(res, 500, { error: 'Erreur interne compilation JAR : ' + (err && err.message ? err.message : String(err)) });
+  } finally {
+    activeRuns--;
+    if (workDir) fsp.rm(workDir, { recursive: true, force: true }).catch(function () {});
+  }
+}
+
+function handleServeGuiJar(req, res, jarId) {
+  pruneGuiJars();
+  const cleanId = String(jarId || '').replace(/\.jar$/i, '');
+  if (!/^[a-f0-9]{32}$/i.test(cleanId)) {
+    sendJson(res, 400, { error: 'Identifiant JAR invalide.' });
+    return;
+  }
+  const entry = guiJarCache.get(cleanId);
+  if (!entry || !entry.buf) {
+    sendJson(res, 404, { error: 'Archive JAR expirée ou introuvable. Relancez la compilation.' });
+    return;
+  }
+
+  const buf = entry.buf;
+  const total = buf.length;
+  const baseHeaders = {
+    'Content-Type': 'application/java-archive',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'X-Content-Type-Options': 'nosniff'
+  };
+
+  const rangeHdr = req.headers && req.headers.range;
+  if (rangeHdr && /^bytes=\d*-\d*$/i.test(rangeHdr.trim())) {
+    const parts = rangeHdr.trim().slice(6).split('-');
+    let start = parts[0] !== '' ? Number(parts[0]) : 0;
+    let end = parts[1] !== '' ? Number(parts[1]) : (total - 1);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+      res.writeHead(416, Object.assign({}, baseHeaders, { 'Content-Range': 'bytes */' + total }));
+      res.end();
+      return;
+    }
+    end = Math.min(end, total - 1);
+    const slice = buf.subarray(start, end + 1);
+    res.writeHead(206, Object.assign({}, baseHeaders, {
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
+      'Content-Length': slice.length
+    }));
+    res.end(req.method === 'HEAD' ? undefined : slice);
+    return;
+  }
+
+  res.writeHead(200, Object.assign({}, baseHeaders, { 'Content-Length': total }));
+  res.end(req.method === 'HEAD' ? undefined : buf);
+}
+
 module.exports = {
   LIMITS,
   MAX_OUTPUT,
   detectJava,
   getJavaInfo,
   getRunnerMetrics,
-  handleRun
+  handleRun,
+  handleCompileJar,
+  handleServeGuiJar
 };

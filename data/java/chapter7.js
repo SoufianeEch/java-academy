@@ -136,10 +136,6 @@ public class Main {
 Imaginez un **guichetier unique** (le thread UI / EDT) devant une file d’attente (file FIFO). Chaque clic de souris ou touche clavier dépose un ticket dans la file. Le guichetier traite les tickets **un par un, très vite**. Si un ticket lui demande un calcul de 5 secondes (une requête SQL lente), toute la file se bloque et la fenêtre se fige : c’est pour cela qu’on confie les tâches longues à un collègue en arrière-plan (\`SwingWorker\` ou \`Task\`).
 :::
 
-:::lab event-loop Simulateur de boucle d’événements (EDT & Freeze vs Worker)
-Cliquez sur les boutons pour voir les événements entrer dans la file FIFO, et testez le blocage de l’EDT avec ou sans SwingWorker.
-:::
-
 ## Deux paradigmes de contrôle
 
 \`\`\`diagram
@@ -533,8 +529,11 @@ Look & Feel = Nimbus :
 - **SWT** (*Standard Widget Toolkit*, Eclipse Foundation, \`org.eclipse.swt.*\`) utilise des **composants natifs de l’OS** tout en offrant une API riche et très fluide (utilisée par **Eclipse IDE**), au prix de bibliothèques natives par plateforme.
 - Le choix entre AWT, Swing, JavaFX et SWT dépend de la portabilité voulue, du niveau graphique attendu et des contraintes de déploiement.
 
-:::lab gui-compare Comparateur interactif des 4 API GUI Java (AWT · Swing · JavaFX · SWT)
-Sélectionnez une API pour visualiser ses couches de rendu, sa portabilité, une analogie simple et son repère d’examen.
+:::analogie En mots simples : choisir son outil graphique
+- **AWT** = widgets de base de l’OS (historique, limité).
+- **Swing** = widgets 100 % Java, riches et portables (exécutables directement ici dans le Studio grâce à OpenJDK 17 WebAssembly).
+- **JavaFX** = approche moderne proche du Web (**FXML** + **CSS** + **Bindings**, nécessite un JDK desktop + OpenJFX).
+- **SWT** = widgets natifs haute performance utilisés par Eclipse IDE.
 :::
 
 ## JavaFX : La technologie graphique moderne

@@ -1368,11 +1368,14 @@
   }
 
   function switchConsoleTab(tabId) {
-    const valid = ['console', 'terminal', 'problems', 'uml', 'history'].indexOf(tabId) !== -1 ? tabId : 'console';
+    const valid = ['console', 'gui', 'terminal', 'problems', 'uml', 'history'].indexOf(tabId) !== -1 ? tabId : 'console';
     JA.state.consoleTab = valid;
     if (JA.state.consoleCollapsed) setConsoleCollapsed(false);
     if (valid !== 'uml' && JA.runtime.umlView && JA.runtime.umlView.isExpanded()) {
       JA.runtime.umlView.setExpanded(false);
+    }
+    if (valid !== 'gui' && JA.guiRunner && JA.guiRunner.isExpanded()) {
+      JA.guiRunner.setExpanded(false);
     }
 
     JA.$$('[data-console-tab]').forEach(function (btn) {
@@ -1383,6 +1386,7 @@
 
     const panels = {
       console: '#output-area',
+      gui: '#java-gui',
       terminal: '#java-terminal',
       problems: '#java-problems',
       uml: '#java-uml',
@@ -1400,6 +1404,8 @@
 
     const cTools = JA.$('#console-tools-group');
     if (cTools) cTools.hidden = valid !== 'console';
+    const gTools = JA.$('#gui-tools');
+    if (gTools) gTools.hidden = valid !== 'gui';
     const tTools = JA.$('#jterm-tools');
     if (tTools) tTools.hidden = valid !== 'terminal';
     const uTools = JA.$('#uml-tools');
@@ -1863,6 +1869,12 @@
           closeProjectMenu();
         }
       });
+      JA.loadProjectTemplate = function (tpl) {
+        if (tpl) {
+          loadProjectSnapshot(tpl);
+          JA.toast('Modèle chargé : ' + tpl.title);
+        }
+      };
       document.addEventListener('click', function (event) {
         if (!projPopover.hidden && !projPopover.contains(event.target) && !btnProjMenu.contains(event.target)) {
           closeProjectMenu();
@@ -2124,6 +2136,7 @@
     setArgsOpen(false);
     setStdinOpen(JA.state.stdinOpen);
     updateStdinIndicator();
+    if (JA.guiRunner && JA.guiRunner.init) JA.guiRunner.init();
     switchConsoleTab(JA.state.consoleTab || 'console');
     setConsoleCollapsed(JA.state.consoleCollapsed);
 

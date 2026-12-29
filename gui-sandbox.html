@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <title>Java GUI Sandbox · WebAssembly JVM</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f4f5f7;
+      color: #111318;
+    }
+    html[data-theme="dark"], html[data-theme="dark"] body {
+      background: #12151c;
+      color: #e6eaf2;
+    }
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #cheerpjDisplay {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      background: inherit;
+      transition: opacity 220ms ease-out;
+    }
+    #overlay.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(128, 128, 128, 0.25);
+      border-top-color: #2563eb;
+      animation: spin 0.75s linear infinite;
+    }
+    html[data-theme="dark"] .spinner {
+      border-top-color: #60a5fa;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ov-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin: 0;
+    }
+    .ov-sub {
+      font-size: 12px;
+      opacity: 0.72;
+      margin: 0;
+      max-width: 380px;
+      line-height: 1.45;
+    }
+    .ov-err {
+      color: #dc2626;
+      font-size: 12.5px;
+      max-width: 440px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    html[data-theme="dark"] .ov-err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="overlay" role="status" aria-live="polite">
+    <div class="spinner" id="spinner"></div>
+    <p class="ov-title" id="ov-title">Initialisation JVM WebAssembly…</p>
+    <p class="ov-sub" id="ov-sub">OpenJDK 17 (CheerpJ) · Premier chargement mis en cache par le navigateur.</p>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const params = new URLSearchParams(location.search);
+      const jarUrl = params.get('jar') || '';
+      const mainClass = params.get('main') || 'Main';
+      const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+      const rawArgs = params.get('args') || '';
+      let cliArgs = [];
+      try {
+        if (rawArgs) cliArgs = JSON.parse(rawArgs);
+        if (!Array.isArray(cliArgs)) cliArgs = [];
+      } catch (_e) { cliArgs = []; }
+
+      document.documentElement.dataset.theme = theme;
+
+      const stage = document.getElementById('stage');
+      const overlay = document.getElementById('overlay');
+      const spinner = document.getElementById('spinner');
+      const ovTitle = document.getElementById('ov-title');
+      const ovSub = document.getElementById('ov-sub');
+
+      function post(msg) {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(Object.assign({ source: 'java-gui-wasm' }, msg), '*');
+          }
+        } catch (_e) {}
+      }
+
+      function setStatus(title, sub) {
+        ovTitle.textContent = title;
+        if (sub !== undefined) ovSub.textContent = sub;
+        post({ type: 'status', title: title, sub: sub || '' });
+      }
+
+      function showError(message) {
+        spinner.style.display = 'none';
+        ovTitle.textContent = 'Impossible de démarrer la JVM WebAssembly';
+        ovSub.className = 'ov-err';
+        ovSub.textContent = message;
+        overlay.classList.remove('is-hidden');
+        post({ type: 'error', message: message });
+      }
+
+      // Forward Java System.out / System.err (piped to console by CheerpJ) back to parent Studio Console
+      const origLog = console.log.bind(console);
+      const origErr = console.error.bind(console);
+      console.log = function () {
+        origLog.apply(console, arguments);
+        const line = Array.prototype.map.call(arguments, String).join(' ');
+        if (line && !/^CheerpJ\b/i.test(line)) {
+          post({ type: 'stdout', text: line });
+        }
+      };
+      console.error = function () {
+        origErr.apply(console, arguments);
+        const line = Array.prototype.map.call(arguments, String).join(' ');
+        if (line) post({ type: 'stderr', text: line });
+      };
+
+      function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = resolve;
+          s.onerror = function () { reject(new Error('Échec chargement ' + src)); };
+          document.head.appendChild(s);
+        });
+      }
+
+      async function loadCheerpJ() {
+        const urls = [
+          'https://cjrtnc.leaningtech.com/5.1/loader.js',
+          'https://cjrtnc.leaningtech.com/4.2/loader.js'
+        ];
+        let lastErr = null;
+        for (let i = 0; i < urls.length; i++) {
+          try {
+            await loadScript(urls[i]);
+            if (typeof window.cheerpjInit === 'function') return urls[i];
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('CheerpJ introuvable (vérifiez votre connexion Internet).');
+      }
+
+      async function boot() {
+        if (!jarUrl || !jarUrl.startsWith('/api/gui-jar/')) {
+          showError('Aucune archive JAR valide transmise.');
+          return;
+        }
+        try {
+          setStatus('Chargement du moteur WebAssembly (CheerpJ)…', 'Téléchargement du runtime OpenJDK 17 (mis en cache).');
+          await loadCheerpJ();
+
+          setStatus('Démarrage OpenJDK 17 WebAssembly…', 'Préparation de l’affichage AWT / Swing.');
+          await window.cheerpjInit({
+            version: 17,
+            status: 'none'
+          });
+
+          window.cheerpjCreateDisplay(-1, -1, stage);
+          setStatus('Lancement de ' + mainClass + '…', 'Ouverture de la fenêtre Swing.');
+          post({ type: 'running', mainClass: mainClass });
+
+          // Hide overlay shortly after Swing starts painting (or immediately once canvas appears)
+          let revealed = false;
+          function reveal() {
+            if (revealed) return;
+            revealed = true;
+            overlay.classList.add('is-hidden');
+            post({ type: 'ready', mainClass: mainClass });
+          }
+
+          const obs = new MutationObserver(function () {
+            if (stage.querySelector('canvas, .cheerpjWindow, #cheerpjDisplay')) {
+              setTimeout(reveal, 250);
+              obs.disconnect();
+            }
+          });
+          obs.observe(stage, { childList: true, subtree: true });
+          setTimeout(reveal, 1800);
+
+          const appPath = '/app' + jarUrl;
+          const exitCode = await window.cheerpjRunMain(mainClass, appPath, ...cliArgs);
+          reveal();
+          post({ type: 'exit', exitCode: exitCode });
+        } catch (err) {
+          showError(err && err.message ? err.message : String(err));
+        }
+      }
+
+      window.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'theme') {
+          document.documentElement.dataset.theme = ev.data.theme === 'dark' ? 'dark' : 'light';
+        }
+      });
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

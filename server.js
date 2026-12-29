@@ -14,7 +14,7 @@
 const http = require('http');
 const os = require('os');
 const { sendJson, readBody, createStaticHandler } = require('./server/http');
-const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, handleRun } = require('./server/java-runner');
+const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, handleRun, handleCompileJar, handleServeGuiJar } = require('./server/java-runner');
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
@@ -129,6 +129,7 @@ const server = http.createServer(function (req, res) {
   // Blocage IP global sur les routes publiques d'exécution/IA/auth/avis
   if (
     pathname === '/api/run' ||
+    pathname === '/api/compile-jar' ||
     pathname === '/api/ask' ||
     pathname === '/api/groq-models' ||
     pathname === '/api/sql' ||
@@ -152,6 +153,7 @@ const server = http.createServer(function (req, res) {
       ok: true,
       local: javaInfo.ok,
       multiFile: true,
+      guiWasm: javaInfo.ok,
       java: javaInfo.version,
       error: javaInfo.error,
       service: 'java-academy-local',
@@ -220,6 +222,40 @@ const server = http.createServer(function (req, res) {
       if (!enforceRateLimit(request, response, 'run', lim.runRateLimit, lim.runWindowMin * 60000, 'exécutions Java', rateKey)) return;
       return handleRun(request, response);
     }, req, res, 'Erreur interne : ');
+  }
+
+  if (pathname === '/api/compile-jar') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('java')) return sendJson(res, 503, { error: 'Le service Exécution Java est temporairement désactivé.', serviceDisabled: 'java' });
+    return dispatchAsync(async function (request, response) {
+      let rateKey = null;
+      if (isAuthRequired()) {
+        const user = await verifyRequestAuth(request);
+        if (!user) {
+          return sendJson(response, 401, {
+            error: 'Connexion par email requise pour exécuter du code Java.',
+            authRequired: true
+          });
+        }
+        const userBlock = isBlocked({ email: user.email, ip: getClientIp(request) });
+        if (userBlock.blocked) {
+          return sendJson(response, 403, { error: 'Compte bloqué par l’administrateur.' });
+        }
+        request._userEmail = user.email;
+        trackUser({ email: user.email, type: 'verified', ip: getClientIp(request), incRequest: true });
+        rateKey = 'user:' + user.id;
+      }
+      const lim = getRuntimeLimits();
+      if (!enforceRateLimit(request, response, 'run', lim.runRateLimit, lim.runWindowMin * 60000, 'exécutions Java', rateKey)) return;
+      return handleCompileJar(request, response);
+    }, req, res, 'Erreur interne : ');
+  }
+
+  if (pathname.startsWith('/api/gui-jar/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('java')) return sendJson(res, 503, { error: 'Le service Exécution Java est temporairement désactivé.', serviceDisabled: 'java' });
+    const jarFile = pathname.slice('/api/gui-jar/'.length);
+    return handleServeGuiJar(req, res, jarFile);
   }
 
   if (pathname === '/api/groq-models') {

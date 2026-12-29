@@ -610,21 +610,6 @@
           continue;
         }
 
-        if (type === 'lab') {
-          const parts = customTitle.split(/\s+/);
-          const labId = (parts[0] || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
-          const labTitle = parts.slice(1).join(' ').trim() || 'Atelier interactif';
-          const labDesc = buf.join(' ').trim();
-          out.push(
-            '<section class="p3-lab-host" data-p3-lab="' + escapeHtml(labId) + '" data-p3-title="' + escapeHtml(labTitle) + '"' +
-              (labDesc ? (' data-p3-desc="' + escapeHtml(labDesc) + '"') : '') +
-              ' aria-label="' + escapeHtml(labTitle) + '">' +
-              '<div class="p3-lab-loading">Chargement de l’atelier interactif…</div>' +
-            '</section>'
-          );
-          continue;
-        }
-
         let bodyHtml;
         if (type === 'diagram') {
           const rawDiagram = buf.join('\n').replace(/^\n+|\n+$/g, '');

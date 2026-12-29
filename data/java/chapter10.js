@@ -155,10 +155,6 @@ Projet avec WebView + FXML :
 - **\`Scene Graph\`** = l’**arbre des éléments du décor** (\`BorderPane\` contient \`VBox\`, qui contient \`Label\` et \`Button\`).
 :::
 
-:::lab javafx-scenegraph Inspecteur interactif Stage · Scene · Scene Graph & Cycle de vie
-Cliquez sur les 4 étapes du cycle de vie puis sur chaque nœud de l’arbre ou de la fenêtre pour inspecter sa classe JavaFX et son code.
-:::
-
 ## Hiérarchie du Scene Graph
 
 \`\`\`diagram
@@ -644,10 +640,6 @@ public class Main {
 
 :::analogie En mots simples : comme une formule Excel
 Dans un tableur, vous écrivez \`= A1 * B1\` une seule fois : dès que vous changez le prix ou la quantité, le total se recalcule instantanément tout seul. En JavaFX, une **\`Property\`** est une cellule observable et un **\`Binding\`** est la formule automatique — fini les \`ActionListener\` manuels pour tout recalculer.
-:::
-
-:::lab javafx-binding Atelier live Properties & Bindings JavaFX
-Modifiez le prix, la quantité ou l’un des deux champs synchronisés pour voir les bindings unidirectionnel, bidirectionnel et booléen réagir sans aucun listener manuel.
 :::
 
 ## Exemples JavaFX réels (Properties & Bindings)

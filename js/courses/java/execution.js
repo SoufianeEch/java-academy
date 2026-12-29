@@ -485,6 +485,51 @@
     if (label) label.textContent = running ? (compileOnly ? 'Vérification…' : 'Compilation…') : 'Exécuter';
   }
 
+  /* -------------------- Compilation JAR pour GUI WebAssembly --------------- */
+  async function compileJarViaLocal(files, opts) {
+    opts = opts || {};
+    const payload = {
+      files: files.map(function (f) { return { path: f.path, content: f.content }; }),
+      mainClass: opts.mainClass != null ? opts.mainClass : (JA.state.mainClass || ''),
+      activeFile: JA.state.activeTab || ''
+    };
+    let authToken = '';
+    if (JA.auth) {
+      if (JA.env && JA.env.state && JA.env.state.authRequired && !JA.auth.isSignedIn()) {
+        const ok = await JA.auth.ensureSignedIn();
+        if (!ok) {
+          const cancelErr = new Error('Connexion par email annulée.');
+          cancelErr.stopFallback = true;
+          throw cancelErr;
+        }
+      }
+      authToken = await JA.auth.refreshIfNeeded();
+    }
+    const url = JA.env && JA.env.apiUrl ? JA.env.apiUrl('/api/compile-jar') : '/api/compile-jar';
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = 'Bearer ' + authToken;
+    const res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(payload)
+    }, 28000);
+    let data = null;
+    try { data = await res.json(); } catch (_e) { data = null; }
+    if (res.status === 401 && data && data.authRequired && JA.auth) {
+      const ok = await JA.auth.openLoginModal();
+      if (ok) return compileJarViaLocal(files, opts);
+      const authErr = new Error('Connexion par email requise pour compiler le projet GUI.');
+      authErr.stopFallback = true;
+      throw authErr;
+    }
+    if (!res.ok) {
+      const err = new Error((data && data.error) || ('réponse HTTP ' + res.status));
+      err.stopFallback = true;
+      throw err;
+    }
+    return data;
+  }
+
   /* ---------------------- Exécution unifiée (Éditeur & Terminal) ----------- */
   JA.runJavaProject = async function (opts) {
     opts = opts || {};
@@ -502,6 +547,67 @@
     const stdin = opts.stdin != null ? String(opts.stdin) : (JA.state.stdin || '');
     const args = opts.args != null ? parseCliArgs(opts.args) : parseCliArgs(JA.state.cliArgs || '');
     const compileOnly = Boolean(opts.compileOnly);
+
+    // Exécution GUI JavaFX : informer clairement (Prism GPU natif requis, non supporté en WASM)
+    if (!compileOnly && !opts.fromTerminal && JA.isJavaFxProject && JA.isJavaFxProject(files)) {
+      if (JA.switchMobileView) JA.switchMobileView('playground');
+      if (JA.switchConsoleTab) JA.switchConsoleTab('console');
+      const outArea = JA.$('#output-area');
+      if (outArea) {
+        outArea.innerHTML =
+          '<div class="output-hint">' +
+            '<strong>JavaFX nécessite un JDK desktop + SDK OpenJFX (rendu natif Prism/GPU)</strong> : CheerpJ WebAssembly exécute <strong>Swing &amp; AWT</strong> dans le navigateur, mais pas le pipeline natif JavaFX.<br>' +
+            'Pour exécuter une vraie fenêtre graphique ici en WebAssembly, utilisez <code>javax.swing.*</code> (<code>JFrame</code>, <code>JPanel</code>, <code>JTable</code>, <code>JOptionPane</code>) ou chargez le modèle <em>Projet GUI Swing</em>.' +
+          '</div>';
+      }
+      return { ok: false, error: new Error('JavaFX nécessite un JDK desktop.') };
+    }
+
+    // Exécution GUI Swing/AWT réelle via Compilation JAR serveur + JVM WebAssembly (CheerpJ 5.1)
+    if (!compileOnly && !opts.fromTerminal && JA.isSwingGuiProject && JA.isSwingGuiProject(files) && JA.guiRunner) {
+      if (JA.switchMobileView) JA.switchMobileView('playground');
+      if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) JA.setWorkspaceMode('split');
+      if (JA.state.consoleCollapsed && JA.setConsoleCollapsed) JA.setConsoleCollapsed(false);
+      setRunning(true, false);
+      try {
+        const jarRes = await compileJarViaLocal(files, { mainClass: reqMain });
+        const javacDiags = parseJavacDiagnostics(jarRes.compileOutput, JA.state.filesOrder);
+        if (JA.setJavacDiagnostics) JA.setJavacDiagnostics(javacDiags);
+
+        if (!jarRes.ok || !jarRes.jarUrl) {
+          if (JA.switchConsoleTab) JA.switchConsoleTab('console');
+          JA.renderResult({
+            provider: 'local',
+            runner: jarRes.runner || 'javac 17',
+            compileOutput: jarRes.compileOutput || 'Erreur de compilation.',
+            stdout: '',
+            stderr: '',
+            exitCode: jarRes.exitCode != null ? jarRes.exitCode : 1,
+            timedOut: Boolean(jarRes.timedOut),
+            timeMs: jarRes.timeMs || 0
+          }, { expectedMatch: null });
+          setRunning(false, false);
+          return { ok: false, result: jarRes };
+        }
+
+        JA.guiRunner.launch({
+          jarUrl: jarRes.jarUrl,
+          mainClass: jarRes.mainClass || 'Main',
+          args: args,
+          compileTimeMs: jarRes.timeMs || 0,
+          jarSize: jarRes.jarSize || 0
+        });
+        updateProviderStatus({ provider: 'local', runner: 'OpenJDK 17 WebAssembly (GUI)' }, false);
+        setRunning(false, false);
+        JA.saveState();
+        return { ok: true, result: jarRes };
+      } catch (err) {
+        if (JA.switchConsoleTab) JA.switchConsoleTab('console');
+        JA.renderFailure(err);
+        setRunning(false, false);
+        return { ok: false, error: err };
+      }
+    }
 
     if (!opts.fromTerminal) {
       if (JA.switchMobileView) JA.switchMobileView('playground');

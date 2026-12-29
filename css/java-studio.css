@@ -507,6 +507,110 @@ input.jterm-input:focus-visible {
 .jhist-pill.is-err { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 35%, var(--border)); }
 .jhist-actions { display: flex; gap: 4px; flex-shrink: 0; }
 
+/* ---- GUI WebAssembly (CheerpJ OpenJDK 17) Panel & Fullscreen Stage ---- */
+.jide-gui-panel {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+}
+.jide-gui-panel[hidden] { display: none !important; }
+
+.jgui-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.jgui-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
+
+.jgui-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  white-space: nowrap;
+}
+.jgui-status.is-ok {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  background: var(--green-soft);
+}
+.jgui-status.is-loading {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+.jgui-status.is-err {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+  background: var(--red-soft);
+}
+
+.jgui-empty {
+  height: 100%;
+  min-height: 180px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.jgui-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.jgui-empty strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.jgui-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  max-width: 420px;
+  line-height: 1.5;
+}
+.jgui-start-tpl {
+  margin-top: 4px;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.console-view.is-gui-expanded {
+  position: fixed !important;
+  inset: 16px !important;
+  z-index: 120 !important;
+  width: auto !important;
+  height: auto !important;
+  flex: none !important;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+}
+
 @container studio (max-width: 560px) {
   .pg-toolbar #btn-format-java { display: none; }
 }

@@ -18,6 +18,7 @@ const PUBLIC_FILES = [
   'java.html',
   'base-de-donnees.html',
   'reviews.html',
+  'gui-sandbox.html',
   'projects.json',
   'manifest.webmanifest',
   'favicon.ico',
@@ -53,7 +54,7 @@ function writeEdgeMetadata() {
   const headers = [
     '/*',
     '  X-Content-Type-Options: nosniff',
-    '  X-Frame-Options: DENY',
+    '  X-Frame-Options: SAMEORIGIN',
     '  Referrer-Policy: strict-origin-when-cross-origin',
     '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
     '',

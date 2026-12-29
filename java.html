@@ -65,7 +65,6 @@
   <link rel="preload" href="vendor/fonts/ibm-plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/java-studio.css">
-  <link rel="stylesheet" href="css/pillar3-labs.css">
   <link rel="icon" type="image/svg+xml" href="assets/favicon-L.svg?v=2">
   <style>
     @view-transition { navigation: auto; }
@@ -511,6 +510,7 @@
                       <button type="button" class="menu-item" data-template="blank">Projet minimal (src/Main.java)</button>
                       <button type="button" class="menu-item" data-template="poo">Projet POO (models + services)</button>
                       <button type="button" class="menu-item" data-template="io">Projet Fichiers (src + data)</button>
+                      <button type="button" class="menu-item" data-template="swing">Projet GUI Swing (JFrame · WASM)</button>
                       <div class="popover-divider"></div>
                       <button type="button" class="menu-item" id="btn-open-folder">Ouvrir un dossier local…</button>
                       <button type="button" class="menu-item" id="btn-export-project">Exporter le projet (.json)</button>
@@ -611,6 +611,10 @@
                       <svg class="icon ri-svg" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M11 12l-7.071 7.071-1.414-1.414L8.172 12 2.515 6.343 3.929 4.93 11 12zm0 7h10v2H11v-2z"/></svg>
                       <span>Console</span>
                     </button>
+                    <button type="button" class="file-tab" role="tab" id="tab-gui" aria-selected="false" aria-controls="java-gui" data-console-tab="gui">
+                      <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                      <span>GUI</span>
+                    </button>
                     <button type="button" class="file-tab" role="tab" id="tab-terminal" aria-selected="false" aria-controls="java-terminal" data-console-tab="terminal">
                       <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
                       <span>Terminal</span>
@@ -647,6 +651,19 @@
                       </button>
                       <button id="btn-clear-output" class="icon-btn xs" type="button" title="Effacer la console" aria-label="Effacer la console">
                         <svg class="icon ri-svg" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M17 6h5v2h-2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8H2V6h5V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v3zm1 2H6v12h12V8zm-9 3h2v6H9v-6zm4 0h2v6h-2v-6zM9 4v2h6V4H9z"/></svg>
+                      </button>
+                    </div>
+
+                    <div id="gui-tools" class="jide-tool-group" hidden>
+                      <span id="jgui-status" class="jgui-status">Prêt · OpenJDK 17 WASM</span>
+                      <button id="btn-gui-rerun" class="icon-btn xs" type="button" title="Relancer la fenêtre Swing" aria-label="Relancer la fenêtre Swing">
+                        <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                      </button>
+                      <button id="btn-gui-stop" class="icon-btn xs" type="button" title="Arrêter la JVM GUI" aria-label="Arrêter la JVM GUI" disabled>
+                        <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+                      </button>
+                      <button id="btn-gui-expand" class="icon-btn xs" type="button" title="Agrandir la fenêtre GUI (plein écran)" aria-label="Agrandir la fenêtre GUI" aria-pressed="false">
+                        <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                       </button>
                     </div>
 
@@ -704,6 +721,10 @@
                   <div class="output-empty">
                     <span><kbd>⌃↵</kbd> Exécuter · <kbd>⌃~</kbd> Terminal</span>
                   </div>
+                </div>
+
+                <div id="java-gui" class="jide-panel jide-gui-panel" role="tabpanel" aria-labelledby="tab-gui" hidden>
+                  <div id="java-gui-stage" class="jgui-stage"></div>
                 </div>
 
                 <div id="java-terminal" class="jide-panel jide-term-panel" role="tabpanel" aria-labelledby="tab-terminal" hidden>
@@ -997,11 +1018,11 @@
   <script src="js/courses/java/lsp-client.js"></script>
   <script src="js/courses/java/editor.js"></script>
   <script src="js/core/course.js"></script>
-  <script src="js/courses/java/pillar3-labs.js"></script>
   <script src="js/core/search.js"></script>
   <script src="js/courses/java/terminal.js"></script>
   <script src="js/courses/java/uml-view.js"></script>
   <script src="js/courses/java/playground.js"></script>
+  <script src="js/courses/java/gui-runner.js"></script>
   <script src="js/courses/java/execution.js"></script>
   <script src="js/core/ai-tutor.js"></script>
   <script src="js/core/review-nudge.js"></script>

@@ -79,7 +79,7 @@ RUN node -e ' \
 RUN useradd -m appuser
 WORKDIR /app
 
-COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html favicon.ico manifest.webmanifest coi-sw.js ./
+COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html gui-sandbox.html favicon.ico manifest.webmanifest coi-sw.js ./
 COPY --chown=appuser:appuser server ./server
 COPY --chown=appuser:appuser css ./css
 COPY --chown=appuser:appuser js ./js
