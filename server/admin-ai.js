@@ -290,6 +290,13 @@ async function handleAdminAsk(req, res, ctx) {
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
   const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
   const requestedModel = String(body.model || '').trim();
+  const actorRole = deps && deps.role === 'moderator' ? 'moderator' : 'admin';
+  const activeToolSchemas = actorRole === 'moderator'
+    ? TOOL_SCHEMAS.filter(function (t) { return t.function && t.function.name !== 'inspect_audit_log'; })
+    : TOOL_SCHEMAS;
+  const roleGuardNote = actorRole === 'moderator'
+    ? '\n\nRÔLE UTILISATEUR ACTUEL : MODÉRATEUR (lecture + modération avis/utilisateurs uniquement). NE PROPOSE JAMAIS d’actions réservées à l’administrateur (toggle_service, toggle_flag, set_banner, checkpoint_wal, export_backup, power_off, power_on, restart).'
+    : '';
   const startedMs = Date.now();
 
   const clientAbort = new AbortController();
@@ -305,7 +312,7 @@ async function handleAdminAsk(req, res, ctx) {
     const candidates = await resolveCandidateModels(apiKey, modelMode, requestedModel, clientAbort.signal);
     chosenModel = candidates[0] || PREFERRED_MODELS[0];
 
-    const messages = [{ role: 'system', content: buildAdminSystemPrompt(snapshot) }];
+    const messages = [{ role: 'system', content: buildAdminSystemPrompt(snapshot) + roleGuardNote }];
     history.forEach(function (m) {
       if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') {
         messages.push({ role: m.role, content: m.content.slice(0, 2600) });
@@ -340,7 +347,7 @@ async function handleAdminAsk(req, res, ctx) {
           body: JSON.stringify({
             model: mId,
             messages: messages,
-            tools: TOOL_SCHEMAS,
+            tools: activeToolSchemas,
             tool_choice: 'auto',
             temperature: 0.25,
             max_tokens: 2200,

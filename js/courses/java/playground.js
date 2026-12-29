@@ -1213,23 +1213,29 @@
     }
   };
 
-  JA.formatActiveJavaFile = function () {
+  JA.formatActiveJavaFile = async function () {
     JA.syncEditorToState();
     const active = JA.state.activeTab;
     if (!active || !active.endsWith('.java')) {
       JA.toast('Le formatage automatique s’applique aux fichiers .java.');
       return;
     }
-    if (!JA.formatJavaCode) return;
     if (JA.track) JA.track('java.formatter', 'format');
-    const formatted = JA.formatJavaCode(JA.state.codeByFile[active] || '');
-    JA.state.codeByFile[active] = formatted;
-    if (JA.runtime.editor) JA.runtime.editor.setValue(formatted, active);
+    let engine = 'lexer';
+    if (JA.runtime.editor && JA.runtime.editor.formatDocument) {
+      const res = await JA.runtime.editor.formatDocument();
+      engine = (res && res.engine) || 'lexer';
+      JA.syncEditorToState();
+    } else if (JA.formatJavaCode) {
+      const formatted = JA.formatJavaCode(JA.state.codeByFile[active] || '');
+      JA.state.codeByFile[active] = formatted;
+      if (JA.runtime.editor) JA.runtime.editor.setValue(formatted, active);
+    }
     JA.updateEditorMeta();
     JA.renderTabs();
     JA.renderFileTree();
     JA.saveState();
-    JA.toast('Code Java formaté.', 1200);
+    JA.toast(engine === 'jdtls' ? 'Code Java formaté (Eclipse JDT).' : 'Code Java formaté.', 1400);
   };
 
   JA.setJavacDiagnostics = function (list) {

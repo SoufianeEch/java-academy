@@ -87,207 +87,461 @@
     'LocalDate', 'LocalDateTime', 'Duration', 'BigDecimal', 'StringBuilder'
   ];
 
-  /** Formateur Java complet (espacement, accolades, instructions, indentation 4 espaces, chaînes & commentaires préservés). */
+  /* ---------------- Formateur Java (Lexer + Token-Stream) ------------------
+     Fallback hors-ligne lorsque Eclipse JDT LSP (textDocument/formatting)
+     n'est pas connecté. Aucun découpage regex naïf : véritable analyseur
+     lexical Java préservant la structure de lignes, les génériques, les
+     tableaux, les text blocks, Javadoc et l'idempotence.
+     ------------------------------------------------------------------------ */
+  const JAVA_CTRL_KW = new Set(['if', 'for', 'while', 'switch', 'catch', 'synchronized', 'try', 'assert', 'return', 'throw', 'case', 'yield']);
+  const JAVA_NO_SPACE_BEFORE = new Set([')', ']', ';', ',', '.', '::', '++', '--']);
+  const JAVA_NO_SPACE_AFTER = new Set(['(', '[', '.', '::', '!', '~', '@']);
+  const JAVA_BIN_OPS = new Set([
+    '=', '==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=',
+    '&=', '|=', '^=', '<<=', '>>=', '>>>=', '<<', '>>', '>>>', '->',
+    '+', '-', '*', '/', '%', '&', '|', '^', '?'
+  ]);
+  const JAVA_UNARY_PREV = new Set([
+    '(', '[', '{', ',', ';', ':', '?', 'return', 'throw', 'case', 'yield', 'new', 'else',
+    '=', '==', '!=', '<', '>', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=',
+    '&=', '|=', '^=', '<<=', '>>=', '>>>=', '<<', '>>', '>>>', '->', '+', '-', '*', '/', '%', '&', '|', '^', '!', '~'
+  ]);
+  const JAVA_MULTI_OPS = [
+    '>>>=', '<<=', '>>=', '>>>', '...', '::', '->', '++', '--',
+    '==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=',
+    '&=', '|=', '^=', '<<', '>>'
+  ];
+
+  function lexJava(source) {
+    const tokens = [];
+    const n = source.length;
+    let i = 0;
+
+    while (i < n) {
+      const ch = source[i];
+      if (ch === '\r') {
+        if (source[i + 1] === '\n') i++;
+        tokens.push({ type: 'NL', val: '\n' });
+        i++;
+        continue;
+      }
+      if (ch === '\n') {
+        tokens.push({ type: 'NL', val: '\n' });
+        i++;
+        continue;
+      }
+      if (ch === ' ' || ch === '\t' || ch === '\f') {
+        i++;
+        continue;
+      }
+      // Line comment
+      if (ch === '/' && source[i + 1] === '/') {
+        let j = i + 2;
+        while (j < n && source[j] !== '\n' && source[j] !== '\r') j++;
+        tokens.push({ type: 'LC', val: source.slice(i, j).replace(/[ \t]+$/, '') });
+        i = j;
+        continue;
+      }
+      // Block / Javadoc comment
+      if (ch === '/' && source[i + 1] === '*') {
+        let j = i + 2;
+        while (j < n && !(source[j] === '*' && source[j + 1] === '/')) j++;
+        j = Math.min(n, j + 2);
+        tokens.push({ type: 'BC', val: source.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // Text block """..."""
+      if (ch === '"' && source[i + 1] === '"' && source[i + 2] === '"') {
+        let j = i + 3;
+        while (j < n && !(source[j] === '"' && source[j + 1] === '"' && source[j + 2] === '"')) {
+          if (source[j] === '\\') j += 2;
+          else j++;
+        }
+        j = Math.min(n, j + 3);
+        tokens.push({ type: 'STR', val: source.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // String or char literal
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < n && source[j] !== ch && source[j] !== '\n' && source[j] !== '\r') {
+          if (source[j] === '\\') j += 2;
+          else j++;
+        }
+        if (j < n && source[j] === ch) j++;
+        tokens.push({ type: 'STR', val: source.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // Number literal (hex, bin, float, scientific, underscores)
+      if ((ch >= '0' && ch <= '9') || (ch === '.' && source[i + 1] >= '0' && source[i + 1] <= '9')) {
+        let j = i;
+        if (ch === '0' && (source[j + 1] === 'x' || source[j + 1] === 'X' || source[j + 1] === 'b' || source[j + 1] === 'B')) {
+          j += 2;
+          while (j < n && /[0-9a-fA-FpP._+-]/.test(source[j])) {
+            if ((source[j] === '+' || source[j] === '-') && source[j - 1] !== 'p' && source[j - 1] !== 'P') break;
+            j++;
+          }
+        } else {
+          while (j < n && /[0-9._]/.test(source[j])) j++;
+          if (j < n && (source[j] === 'e' || source[j] === 'E')) {
+            j++;
+            if (j < n && (source[j] === '+' || source[j] === '-')) j++;
+            while (j < n && /[0-9_]/.test(source[j])) j++;
+          }
+        }
+        if (j < n && /[lLfFdD]/.test(source[j])) j++;
+        tokens.push({ type: 'NUM', val: source.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // Identifier / keyword
+      if (/[A-Za-z_$]/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /[A-Za-z0-9_$]/.test(source[j])) j++;
+        tokens.push({ type: 'ID', val: source.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // Multi-char operators
+      let matchedOp = '';
+      for (let m = 0; m < JAVA_MULTI_OPS.length; m++) {
+        const op = JAVA_MULTI_OPS[m];
+        if (source.startsWith(op, i)) {
+          matchedOp = op;
+          break;
+        }
+      }
+      if (matchedOp) {
+        tokens.push({ type: 'OP', val: matchedOp });
+        i += matchedOp.length;
+        continue;
+      }
+      // Single-char punctuation / operator
+      tokens.push({ type: 'OP', val: ch });
+      i++;
+    }
+    return tokens;
+  }
+
+  function findGenericEnd(tokens, ltIdx) {
+    // Determine if '<' at ltIdx starts a Java generic type argument/parameter list.
+    const prev = ltIdx > 0 ? tokens[ltIdx - 1] : null;
+    if (!prev) return -1;
+    // Generic '<' follows an identifier (List<T>, Arrays.<T>asList), '.', 'new', or modifiers/method return
+    const validPrev = prev.type === 'ID' || prev.val === '.' || prev.val === 'static' || prev.val === 'public' || prev.val === 'private' || prev.val === 'protected' || prev.val === 'final' || prev.val === 'abstract' || prev.val === 'default' || prev.val === 'synchronized';
+    if (!validPrev) return -1;
+    // Empty diamond <>
+    if (tokens[ltIdx + 1] && tokens[ltIdx + 1].val === '>') return ltIdx + 1;
+    let depth = 0;
+    for (let k = ltIdx; k < tokens.length; k++) {
+      const t = tokens[k];
+      if (t.type === 'NL') return -1;
+      if (t.val === '<') { depth++; continue; }
+      if (t.val === '>') {
+        depth--;
+        if (depth === 0) return k;
+        continue;
+      }
+      if (t.val === '>>') {
+        depth -= 2;
+        if (depth <= 0) return k;
+        continue;
+      }
+      if (t.val === '>>>') {
+        depth -= 3;
+        if (depth <= 0) return k;
+        continue;
+      }
+      const allowed =
+        t.type === 'ID' ||
+        t.val === ',' || t.val === '?' || t.val === '.' ||
+        t.val === '&' || t.val === '[' || t.val === ']' ||
+        t.val === '@';
+      if (!allowed) return -1;
+    }
+    return -1;
+  }
+
   function formatJavaCode(source) {
     const raw = String(source || '').replace(/\r\n?/g, '\n');
     if (!raw.trim()) return '';
 
-    // 1. Protéger text blocks, chaînes, caractères et commentaires
-    const stash = [];
-    function putToken(kind, text) {
-      const idx = stash.length;
-      stash.push({ kind: kind, text: text });
-      return '\u0001' + kind + idx + '\u0001';
+    const tokens = lexJava(raw);
+    if (!tokens.length) return '';
+
+    // Mark generic '<' / '>' tokens so spacing treats List<Map<String, Integer>> cleanly
+    const genericSet = new Set();
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i].val === '<') {
+        const end = findGenericEnd(tokens, i);
+        if (end !== -1) {
+          for (let g = i; g <= end; g++) {
+            if (tokens[g].val === '<' || tokens[g].val === '>' || tokens[g].val === '>>' || tokens[g].val === '>>>') {
+              genericSet.add(g);
+            }
+          }
+        }
+      }
     }
 
-    let masked = '';
-    for (let i = 0; i < raw.length; i++) {
-      const ch = raw[i];
-      const next = raw[i + 1];
-      if (ch === '/' && next === '/') {
-        let j = i + 2;
-        while (j < raw.length && raw[j] !== '\n') j++;
-        masked += putToken('LC', raw.slice(i, j));
-        i = j - 1;
-        continue;
-      }
-      if (ch === '/' && next === '*') {
-        let j = i + 2;
-        while (j < raw.length && !(raw[j] === '*' && raw[j + 1] === '/')) j++;
-        j = Math.min(raw.length, j + 2);
-        masked += putToken('BC', raw.slice(i, j));
-        i = j - 1;
-        continue;
-      }
-      if (ch === '"' && next === '"' && raw[i + 2] === '"') {
-        let j = i + 3;
-        while (j < raw.length && !(raw[j] === '"' && raw[j + 1] === '"' && raw[j + 2] === '"')) {
-          if (raw[j] === '\\') j += 2;
-          else j++;
-        }
-        j = Math.min(raw.length, j + 3);
-        masked += putToken('STR', raw.slice(i, j));
-        i = j - 1;
-        continue;
-      }
-      if (ch === '"' || ch === "'") {
-        let j = i + 1;
-        while (j < raw.length && raw[j] !== ch && raw[j] !== '\n') {
-          if (raw[j] === '\\') j += 2;
-          else j++;
-        }
-        if (j < raw.length && raw[j] === ch) j++;
-        masked += putToken('STR', raw.slice(i, j));
-        i = j - 1;
-        continue;
-      }
-      masked += ch;
-    }
-
-    // 2. Découper proprement accolades et points-virgules hors parenthèses / initialiseurs tableaux
-    let expanded = '';
+    // Build clean logical lines without destroying author line breaks
+    const lines = []; // each item: { tokens: [{tok, idx}], indentOverride?: number }
+    let cur = [];
     let parenDepth = 0;
     let initBraceDepth = 0;
-    for (let i = 0; i < masked.length; i++) {
-      const ch = masked[i];
-      if (ch === '(') { parenDepth++; expanded += ch; continue; }
-      if (ch === ')') { if (parenDepth > 0) parenDepth--; expanded += ch; continue; }
+    let blankRun = 0;
 
-      if (ch === '{') {
-        const before = expanded.replace(/[ \t]+$/, '');
-        const afterRest = masked.slice(i + 1);
-        const isEmptyBlock = /^[ \t\n]*\}/.test(afterRest);
-        const isArrayInit = /(?:=|\[\s*\]|return|,|\()\s*$/.test(before) || initBraceDepth > 0;
+    function prevCodeInCur() {
+      for (let k = cur.length - 1; k >= 0; k--) {
+        if (cur[k].tok.type !== 'LC' && cur[k].tok.type !== 'BC') return cur[k].tok;
+      }
+      return null;
+    }
+
+    function nextNonNlToken(idx) {
+      for (let k = idx + 1; k < tokens.length; k++) {
+        if (tokens[k].type !== 'NL') return tokens[k];
+      }
+      return null;
+    }
+
+    function peekSameLineNext(idx) {
+      for (let k = idx + 1; k < tokens.length; k++) {
+        if (tokens[k].type === 'NL') return null;
+        return tokens[k];
+      }
+      return null;
+    }
+
+    function flushCur() {
+      if (cur.length) {
+        lines.push(cur);
+        cur = [];
+        blankRun = 0;
+      }
+    }
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok.type === 'NL') {
+        if (cur.length) {
+          flushCur();
+        } else {
+          blankRun++;
+          if (blankRun === 1 && lines.length && lines[lines.length - 1] !== null) {
+            lines.push(null); // preserve at most 1 intentional blank line
+          }
+        }
+        continue;
+      }
+
+      if (tok.val === '(') parenDepth++;
+      else if (tok.val === ')' && parenDepth > 0) parenDepth--;
+
+      if (tok.val === '{') {
+        const prev = prevCodeInCur();
+        const sameNext = peekSameLineNext(i);
+        const isArrayInit = initBraceDepth > 0 || (prev && (prev.val === '=' || prev.val === ']' || prev.val === ',' || prev.val === '(' || prev.val === 'return'));
         if (isArrayInit) {
           initBraceDepth++;
-          expanded += '{';
+          cur.push({ tok: tok, idx: i, isInit: true });
           continue;
         }
-        if (isEmptyBlock) {
-          const closeOffset = afterRest.indexOf('}');
-          expanded = before + ' {}';
-          i = i + 1 + closeOffset;
+        // Keep empty `{}` on same line
+        if (sameNext && sameNext.val === '}') {
+          cur.push({ tok: tok, idx: i, isEmptyOpen: true });
           continue;
         }
-        expanded = before + ' {\n';
+        cur.push({ tok: tok, idx: i });
+        // Only split after `{` if another code token sits on the same line (compressed single-line block)
+        if (sameNext && sameNext.type !== 'LC' && sameNext.type !== 'BC') {
+          flushCur();
+        }
         continue;
       }
 
-      if (ch === '}') {
+      if (tok.val === '}') {
         if (initBraceDepth > 0) {
           initBraceDepth--;
-          expanded += '}';
+          cur.push({ tok: tok, idx: i, isInit: true });
           continue;
         }
-        const before = expanded.replace(/[ \t]+$/, '');
-        if (before.length && !before.endsWith('\n')) expanded = before + '\n}\n';
-        else expanded = before + '}\n';
+        // Empty `{}` pair stays on the same line
+        if (cur.length && cur[cur.length - 1].isEmptyOpen) {
+          cur.push({ tok: tok, idx: i, isEmptyClose: true });
+          const sameNext = peekSameLineNext(i);
+          if (sameNext && sameNext.type !== 'LC' && sameNext.type !== 'BC' && sameNext.val !== ';' && sameNext.val !== ')' && sameNext.val !== ',' && sameNext.val !== '.') {
+            flushCur();
+          }
+          continue;
+        }
+        // If code precedes `}` on the same line, break before `}`
+        if (cur.length) flushCur();
+        cur.push({ tok: tok, idx: i });
+        const sameNext = peekSameLineNext(i);
+        const keepAfterClose = sameNext && (
+          sameNext.val === 'else' || sameNext.val === 'catch' || sameNext.val === 'finally' || sameNext.val === 'while' ||
+          sameNext.val === ';' || sameNext.val === ')' || sameNext.val === ',' || sameNext.val === '.' ||
+          sameNext.type === 'LC' || sameNext.type === 'BC'
+        );
+        if (sameNext && !keepAfterClose) {
+          flushCur();
+        }
         continue;
       }
 
-      if (ch === ';' && parenDepth === 0 && initBraceDepth === 0) {
-        expanded = expanded.replace(/[ \t]+$/, '') + ';\n';
+      if (tok.val === ';' && parenDepth === 0 && initBraceDepth === 0) {
+        cur.push({ tok: tok, idx: i });
+        const sameNext = peekSameLineNext(i);
+        // Only break after `;` if another code statement sits on the same line (keep trailing `// comment`)
+        if (sameNext && sameNext.type !== 'LC' && sameNext.type !== 'BC') {
+          flushCur();
+        }
         continue;
       }
 
-      expanded += ch;
+      // Join `} \n else|catch|finally` onto the closing brace line
+      if (!cur.length && (tok.val === 'else' || tok.val === 'catch' || tok.val === 'finally') && lines.length) {
+        let lastIdx = lines.length - 1;
+        while (lastIdx >= 0 && lines[lastIdx] === null) lastIdx--;
+        if (lastIdx >= 0 && lines[lastIdx].length === 1 && lines[lastIdx][0].tok.val === '}') {
+          while (lines.length - 1 > lastIdx) lines.pop();
+          cur = lines.pop();
+        }
+      }
+
+      cur.push({ tok: tok, idx: i });
+    }
+    flushCur();
+
+    function needsSpace(prevItem, currItem) {
+      const a = prevItem.tok;
+      const b = currItem.tok;
+      const aGen = genericSet.has(prevItem.idx);
+      const bGen = genericSet.has(currItem.idx);
+
+      if (b.type === 'LC' || b.type === 'BC') return true;
+      if (a.type === 'BC') return true;
+      if (prevItem.isEmptyOpen && currItem.isEmptyClose) return false;
+
+      // Generic brackets: List<Map<String, Integer>>
+      if (bGen && b.val === '<') return false;
+      if (aGen && a.val === '<') return false;
+      if (bGen && (b.val === '>' || b.val === '>>' || b.val === '>>>')) return false;
+      if (aGen && (a.val === '>' || a.val === '>>' || a.val === '>>>')) {
+        return b.type === 'ID' || b.val === '{' || b.val === '(' === false && !JAVA_NO_SPACE_BEFORE.has(b.val) && b.val !== '(' && b.val !== '[';
+      }
+
+      if (JAVA_NO_SPACE_BEFORE.has(b.val)) return false;
+      if (JAVA_NO_SPACE_AFTER.has(a.val)) return false;
+      if (a.val === '{' && prevItem.isInit) return false;
+      if (b.val === '}' && currItem.isInit) return false;
+      if (b.val === '{') return a.val !== '(' && a.val !== '[';
+      if (b.val === '[') return a.val === 'return' || a.val === 'new' || JAVA_BIN_OPS.has(a.val);
+      if (b.val === '(') return JAVA_CTRL_KW.has(a.val) || a.val === 'else' || a.val === '->' || a.val === ':' || JAVA_BIN_OPS.has(a.val);
+      if (a.val === ',' || a.val === ';') return true;
+      if (a.val === ':' || b.val === ':') {
+        if (b.val === ':' && (a.val === 'default' || a.type === 'ID' || a.type === 'NUM' || a.type === 'STR')) {
+          // case X: vs ternary ? a : b vs for (T x : col)
+          return false;
+        }
+        return true;
+      }
+      // Unary +/-
+      if ((a.val === '+' || a.val === '-') && prevItem.isUnary) return false;
+      if ((b.val === '+' || b.val === '-') && currItem.isUnary) return true;
+      if (a.val === '++' || a.val === '--') return false;
+
+      if (JAVA_BIN_OPS.has(a.val) || JAVA_BIN_OPS.has(b.val)) return true;
+      if ((a.val === '<' || a.val === '>') && !aGen) return true;
+      if ((b.val === '<' || b.val === '>') && !bGen) return true;
+      if (a.val === ')' && (b.type === 'ID' || b.val === '{' || b.val === '->')) return true;
+      if (a.val === ']' && (b.type === 'ID' || b.val === '{')) return true;
+      if (a.val === '}' && (b.type === 'ID' || b.val === 'else' || b.val === 'catch' || b.val === 'finally' || b.val === 'while')) return true;
+      if (a.type === 'ID' && (b.type === 'ID' || b.type === 'NUM' || b.type === 'STR')) return true;
+      return false;
     }
 
-    // Recoller les clauses "} else", "} catch", "} finally", "} while" et les commentaires de fin de ligne
-    expanded = expanded
-      .replace(/\}\s*\n+\s*(else\b|catch\b|finally\b|while\b)/g, '} $1')
-      .replace(/(@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?)[ \t]+(?=(?:public|protected|private|static|final|abstract|default|synchronized|class|interface|record|enum|void|[A-Z]))/g, '$1\n')
-      .replace(/;\s*\n[ \t]*(\u0001LC\d+\u0001)/g, '; $1\n')
-      .replace(/\{\s*\n[ \t]*(\u0001LC\d+\u0001)/g, '{ $1\n')
-      .replace(/\n[ \t]*\n([ \t]*\n)+/g, '\n\n');
-
-    function normalizeLineSpacing(line) {
-      let s = line.replace(/[ \t]+/g, ' ').trim();
-      if (!s || /^\u0001(?:LC|BC)\d+\u0001$/.test(s)) return s;
-
-      // Mots-clés de contrôle suivis d'une parenthèse : "if(" -> "if ("
-      s = s.replace(/\b(if|for|while|switch|catch|synchronized)\s*\(/g, '$1 (');
-      // Virgules et points-virgules (dans for)
-      s = s.replace(/\s*,\s*/g, ', ');
-      s = s.replace(/\s*;\s*(?=\S)/g, '; ');
-      s = s.replace(/\s+;/g, ';');
-      // Nettoyer espaces autour de ( et ) et [ ] et . et ::
-      s = s.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-      s = s.replace(/\[\s+/g, '[').replace(/\s+\]/g, ']');
-      s = s.replace(/\s*\.\s*/g, '.');
-      s = s.replace(/\s*::\s*/g, '::');
-      // Opérateurs composés & flèche lambda
-      s = s.replace(/\s*(===|!==|==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|->)\s*/g, ' $1 ');
-      // Affectation simple "=" (hors opérateurs composés)
-      s = s.replace(/([^=!<>+\-*/%&|^:])\s*=\s*([^=])/g, '$1 = $2');
-      // Comparaisons < et > (préserve génériques List<T>, Map<K, V>, <> et ->)
-      s = s.replace(/\b([a-z][A-Za-z0-9_]*|[0-9]+)\s*([<>])\s*(?=[a-z0-9_(])/g, '$1 $2 ');
-      // Opérateurs arithmétiques binaires + * / % (préserve ++, --, -x unaire, 1e-5)
-      s = s.replace(/([A-Za-z0-9_)\]])\s*([+*/%])\s*(?=[A-Za-z0-9_(\u0001])/g, '$1 $2 ');
-      s = s.replace(/([A-Za-z0-9_)\]])\s*-\s*(?=[A-Za-z0-9_(\u0001])/g, '$1 - ');
-      // Remettre ++ et -- collés
-      s = s.replace(/\+\s+\+/g, '++').replace(/-\s+-/g, '--');
-      // Espace avant {
-      s = s.replace(/([^\s({])\s*\{/g, '$1 {');
-      // Pas d'espace entre @Annotation et son nom
-      s = s.replace(/@\s+([A-Za-z_])/g, '@$1');
-      // Nettoyer doubles espaces éventuels
-      return s.replace(/[ \t]{2,}/g, ' ').trim();
+    function renderLine(items) {
+      // Tag unary +/- and ternary/for-each colons on this line
+      let hasForOrTernary = false;
+      for (let k = 0; k < items.length; k++) {
+        const t = items[k].tok;
+        if (t.val === '?' || t.val === 'for') hasForOrTernary = true;
+        if (t.val === '+' || t.val === '-') {
+          const prev = k > 0 ? items[k - 1].tok : null;
+          items[k].isUnary = !prev || JAVA_UNARY_PREV.has(prev.val);
+        }
+      }
+      let str = '';
+      for (let k = 0; k < items.length; k++) {
+        if (k > 0) {
+          const prev = items[k - 1];
+          const curr = items[k];
+          let sp = needsSpace(prev, curr);
+          if (hasForOrTernary && curr.tok.val === ':') sp = true;
+          if (sp) str += ' ';
+        }
+        str += items[k].tok.val;
+      }
+      return str;
     }
 
-    // 3. Indentation 4 espaces + aération package/imports
-    const rawLines = expanded.split('\n');
+    // Indentation pass (4 spaces)
     const out = [];
     let depth = 0;
-    let prevKind = '';
-
-    for (let i = 0; i < rawLines.length; i++) {
-      const trimmed = normalizeLineSpacing(rawLines[i]);
-      if (!trimmed) {
+    let prevSection = '';
+    for (let li = 0; li < lines.length; li++) {
+      const items = lines[li];
+      if (items === null) {
         if (out.length && out[out.length - 1] !== '') out.push('');
         continue;
       }
 
-      const isPkg = /^package\s+/.test(trimmed);
-      const isImp = /^import\s+/.test(trimmed);
-      if (prevKind === 'pkg' && !isPkg && out.length && out[out.length - 1] !== '') out.push('');
-      if (prevKind === 'imp' && !isImp && out.length && out[out.length - 1] !== '') out.push('');
+      const firstTok = items[0].tok;
+      const isPkg = firstTok.val === 'package';
+      const isImp = firstTok.val === 'import';
+      if (prevSection === 'pkg' && !isPkg && out.length && out[out.length - 1] !== '') out.push('');
+      if (prevSection === 'imp' && !isImp && out.length && out[out.length - 1] !== '') out.push('');
 
-      const leadClose = (trimmed.match(/^\}+/) || [''])[0].length;
-      const isCase = /^(case\b.*:|default\s*:)/.test(trimmed);
-      const isChain = trimmed.startsWith('.') && depth > 0;
-      const lineDepth = Math.max(0, depth - leadClose - (isCase ? 1 : 0) + (isChain ? 1 : 0));
-      out.push('    '.repeat(lineDepth) + trimmed);
-
-      // Compter accolades réelles sur la ligne normalisée
-      let open = 0;
-      let close = 0;
-      for (let c = 0; c < trimmed.length; c++) {
-        if (trimmed[c] === '{') open++;
-        else if (trimmed[c] === '}') close++;
+      let leadClose = 0;
+      for (let k = 0; k < items.length; k++) {
+        if (items[k].tok.val === '}' && !items[k].isInit && !items[k].isEmptyClose) leadClose++;
+        else break;
       }
-      depth = Math.max(0, depth + open - close);
-      prevKind = isPkg ? 'pkg' : (isImp ? 'imp' : 'code');
+      const isCase = firstTok.val === 'case' || firstTok.val === 'default';
+      const isChain = firstTok.val === '.' || firstTok.val === '&&' || firstTok.val === '||';
+      const lineDepth = Math.max(0, depth - leadClose - (isCase ? 1 : 0) + (isChain && depth > 0 ? 1 : 0));
+      const indent = '    '.repeat(lineDepth);
+
+      // Re-indent multi-line Javadoc / block comments cleanly
+      if (items.length === 1 && items[0].tok.type === 'BC' && items[0].tok.val.indexOf('\n') !== -1) {
+        const formattedBc = items[0].tok.val.split('\n').map(function (ln, idx) {
+          const t = ln.trim();
+          if (idx === 0) return indent + t;
+          return indent + (t.startsWith('*') ? ' ' + t : t);
+        }).join('\n');
+        out.push(formattedBc);
+      } else {
+        out.push(indent + renderLine(items));
+      }
+
+      // Update block depth using real code braces only
+      let netBraces = 0;
+      for (let k = 0; k < items.length; k++) {
+        if (items[k].isInit || items[k].isEmptyOpen || items[k].isEmptyClose) continue;
+        if (items[k].tok.val === '{') netBraces++;
+        else if (items[k].tok.val === '}') netBraces--;
+      }
+      depth = Math.max(0, depth + netBraces);
+      prevSection = isPkg ? 'pkg' : (isImp ? 'imp' : 'code');
     }
 
     while (out.length && out[out.length - 1] === '') out.pop();
-    const joined = out.join('\n') + '\n';
-
-    // 4. Restaurer chaînes & commentaires (en ré-indentant les blocs /* ... */ proprement)
-    return joined.replace(/^([ ]*)([^\n]*)/gm, function (_m, indent, rest) {
-      return indent + rest.replace(/\u0001(LC|BC|STR)(\d+)\u0001/g, function (_t, kind, idxStr) {
-        const tok = stash[Number(idxStr)];
-        if (!tok) return '';
-        if (kind === 'BC' && tok.text.indexOf('\n') !== -1) {
-          return tok.text.split('\n').map(function (ln, li) {
-            if (li === 0) return ln.trim();
-            const t = ln.trim();
-            return indent + (t.startsWith('*') ? ' ' + t : t);
-          }).join('\n');
-        }
-        return tok.text;
-      });
-    });
+    return out.join('\n') + '\n';
   }
   JA.formatJavaCode = formatJavaCode;
 
@@ -374,6 +628,31 @@
       16: 'Color', 17: 'File', 18: 'Reference', 19: 'Folder', 20: 'EnumMember',
       21: 'Constant', 22: 'Struct', 23: 'Event', 24: 'Operator', 25: 'TypeParameter'
     };
+
+    monaco.languages.registerDocumentFormattingEditProvider('java', {
+      provideDocumentFormattingEdits: async function (model, options) {
+        const currentText = model.getValue();
+        // 1. Eclipse JDT Language Server (véritable formateur AST Java)
+        if (JA.LSP && JA.LSP.isReady && JA.LSP.isReady() && JA.LSP.formatDocument) {
+          const lspEdits = await JA.LSP.formatDocument(getCurrentFile(), currentText, options);
+          if (Array.isArray(lspEdits) && lspEdits.length) {
+            return lspEdits.map(function (ed) {
+              return {
+                range: toMonacoRange(monaco, ed.range),
+                text: String(ed.newText == null ? '' : ed.newText)
+              };
+            });
+          }
+        }
+        // 2. Fallback hors-ligne (lexer + token-stream)
+        const formatted = formatJavaCode(currentText);
+        if (formatted === currentText) return [];
+        return [{
+          range: model.getFullModelRange(),
+          text: formatted
+        }];
+      }
+    });
 
     monaco.languages.registerCompletionItemProvider('java', {
       triggerCharacters: ['.', '@', '(', '<', ':'],
@@ -1069,6 +1348,51 @@
       layout: function () {
         if (monacoEditor) monacoEditor.layout();
         updateGutter();
+      },
+      formatDocument: async function () {
+        const file = currentFile;
+        const src = controller.getValue();
+        if (monacoEditor && monacoApi) {
+          const model = monacoEditor.getModel();
+          if (!model) return { engine: 'none', changed: false };
+          let engine = 'lexer';
+          let edits = null;
+          if (JA.LSP && JA.LSP.isReady && JA.LSP.isReady() && JA.LSP.formatDocument) {
+            const lspEdits = await JA.LSP.formatDocument(file, src, { tabSize: 4, insertSpaces: true });
+            if (Array.isArray(lspEdits)) {
+              engine = 'jdtls';
+              edits = lspEdits.map(function (ed) {
+                return {
+                  range: toMonacoRange(monacoApi, ed.range),
+                  text: String(ed.newText == null ? '' : ed.newText)
+                };
+              });
+            }
+          }
+          if (!edits) {
+            const formatted = formatJavaCode(src);
+            if (formatted !== src) {
+              edits = [{ range: model.getFullModelRange(), text: formatted }];
+            } else {
+              edits = [];
+            }
+          }
+          if (edits.length) {
+            monacoEditor.pushUndoStop();
+            monacoEditor.executeEdits('java-formatter', edits);
+            monacoEditor.pushUndoStop();
+          }
+          return { engine: engine, changed: edits.length > 0 };
+        }
+        // Fallback textarea
+        const formatted = formatJavaCode(src);
+        if (formatted !== src) {
+          controller.setValue(formatted, file);
+          onChange(formatted);
+          if (JA.LSP) JA.LSP.didChange(file, formatted);
+          return { engine: 'lexer', changed: true };
+        }
+        return { engine: 'lexer', changed: false };
       },
       setTheme: function () {
         if (monacoApi) applySiteTheme(monacoApi);

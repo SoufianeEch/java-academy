@@ -67,14 +67,114 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-function isAdminAuthorized(req) {
-  const token = String(process.env.ADMIN_REVIEW_TOKEN || '').trim();
-  const isProd = Boolean(process.env.RAILWAY_ENVIRONMENT || token);
-  if (!isProd) return isLoopbackReq(req);
-  if (!token) return false;
+/* ----------------------------- Admin Auth & RBAC (Admin / Moderator) ----- */
+const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ADMIN_ONLY_ROUTES = new Set([
+  'POST /api/admin/services',
+  'POST /api/admin/flags',
+  'POST /api/admin/limits',
+  'POST /api/admin/platform',
+  'POST /api/admin/alerts-config',
+  'POST /api/admin/alerts-test',
+  'GET /api/admin/backup',
+  'POST /api/admin/maintenance',
+  'POST /api/admin/power',
+  'POST /api/admin/restart',
+  'GET /api/admin/audit'
+]);
+
+const ROLE_PERMISSIONS = {
+  admin: [
+    'overview', 'features', 'monitoring', 'users', 'reviews', 'controls', 'audit', 'ai',
+    'moderate_reviews', 'moderate_users', 'manage_services', 'manage_flags',
+    'manage_limits', 'manage_platform', 'manage_alerts', 'backup', 'maintenance', 'power', 'restart'
+  ],
+  moderator: [
+    'overview', 'features', 'monitoring', 'users', 'reviews', 'ai',
+    'moderate_reviews', 'moderate_users'
+  ]
+};
+
+function getSessionSecret() {
+  return String(
+    process.env.ADMIN_SESSION_SECRET ||
+    process.env.ADMIN_REVIEW_TOKEN ||
+    process.env.JWT_SECRET ||
+    (IP_SALT + ':admin-session-v1')
+  );
+}
+
+function getTempAdminAccounts() {
+  return [
+    {
+      username: String(process.env.ADMIN_USER || 'admin').trim().toLowerCase(),
+      password: String(process.env.ADMIN_PASSWORD || process.env.ADMIN_PASS || 'admin2026'),
+      role: 'admin'
+    },
+    {
+      username: String(process.env.MODERATOR_USER || 'moderator').trim().toLowerCase(),
+      password: String(process.env.MODERATOR_PASSWORD || process.env.MODERATOR_PASS || 'mod2026'),
+      role: 'moderator'
+    }
+  ];
+}
+
+function signAdminSession(username, role) {
+  const now = Date.now();
+  const payload = {
+    u: String(username || 'admin').slice(0, 64),
+    r: role === 'moderator' ? 'moderator' : 'admin',
+    iat: now,
+    exp: now + ADMIN_SESSION_TTL_MS
+  };
+  const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(b64).digest('base64url');
+  return { token: 'adm1.' + b64 + '.' + sig, expiresAt: new Date(payload.exp).toISOString() };
+}
+
+function verifyAdminSession(token) {
+  const raw = String(token || '').trim();
+  if (!raw.startsWith('adm1.')) return null;
+  const parts = raw.split('.');
+  if (parts.length !== 3) return null;
+  const expected = crypto.createHmac('sha256', getSessionSecret()).update(parts[1]).digest('base64url');
+  if (!safeEqual(parts[2], expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!payload || !payload.exp || Date.now() > Number(payload.exp)) return null;
+    if (payload.r !== 'admin' && payload.r !== 'moderator') return null;
+    return { username: String(payload.u || payload.r), role: payload.r, via: 'session' };
+  } catch (_e) {
+    return null;
+  }
+}
+
+function resolveAdminSession(req, allowLoopbackFallback) {
   const auth = String((req.headers && req.headers.authorization) || '').trim();
-  if (!/^Bearer\s+/i.test(auth)) return false;
-  return safeEqual(auth.replace(/^Bearer\s+/i, '').trim(), token);
+  if (/^Bearer\s+/i.test(auth)) {
+    const bearer = auth.replace(/^Bearer\s+/i, '').trim();
+    const sess = verifyAdminSession(bearer);
+    if (sess) return sess;
+
+    const adminTok = String(process.env.ADMIN_REVIEW_TOKEN || '').trim();
+    if (adminTok && safeEqual(bearer, adminTok)) {
+      return { username: 'admin', role: 'admin', via: 'token' };
+    }
+    const modTok = String(process.env.MODERATOR_TOKEN || '').trim();
+    if (modTok && safeEqual(bearer, modTok)) {
+      return { username: 'moderator', role: 'moderator', via: 'token' };
+    }
+    return null;
+  }
+  const hasProdToken = Boolean(process.env.RAILWAY_ENVIRONMENT || String(process.env.ADMIN_REVIEW_TOKEN || '').trim());
+  if (allowLoopbackFallback && !hasProdToken && isLoopbackReq(req)) {
+    return { username: 'local-admin', role: 'admin', via: 'loopback' };
+  }
+  return null;
+}
+
+function isAdminAuthorized(req) {
+  return Boolean(resolveAdminSession(req, true));
 }
 
 async function atomicWriteJson(filePath, obj) {
@@ -603,13 +703,16 @@ function recordAuthEvent(info, req) {
 function recordAuditAction(action, target, opts, req) {
   const o = opts || {};
   const srcHeader = req && req.headers ? String(req.headers['x-admin-source'] || '').toLowerCase() : '';
-  const source = o.source || (srcHeader === 'ai' ? 'ai' : 'ui');
+  const sess = req && req._adminSession ? req._adminSession : null;
+  const roleSource = sess && sess.role === 'moderator' ? 'moderator' : 'ui';
+  const source = o.source || (srcHeader === 'ai' ? 'ai' : roleSource);
+  const actorTag = sess && sess.username ? ('[' + sess.role + ':' + sess.username + '] ') : '';
   const ipHash = req ? hashIp(getClientIp(req)) : '';
   return analyticsDb.insertAuditLog({
     action: action,
     target: target || '',
     source: source,
-    reason: o.reason || '',
+    reason: (actorTag + String(o.reason || '')).trim(),
     before: o.before,
     after: o.after,
     ipHash: ipHash
@@ -802,12 +905,103 @@ function buildAllSeries() {
 
 /* ----------------------------- Admin HTTP Router ------------------------- */
 async function handleAdmin(req, res, meta) {
-  if (!isAdminAuthorized(req)) {
-    return sendJson(res, 401, { error: 'Accès administrateur non autorisé.' });
-  }
-
   const urlObj = new URL(req.url || '/api/admin', 'http://localhost');
   const pathname = urlObj.pathname;
+
+  /* --- Auth routes (Temporary Login + Role Session) --- */
+  if (pathname === '/api/admin/auth/login' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    const rawTok = String(body.token || '').trim();
+    if (rawTok) {
+      const adminTok = String(process.env.ADMIN_REVIEW_TOKEN || '').trim();
+      const modTok = String(process.env.MODERATOR_TOKEN || '').trim();
+      if (adminTok && safeEqual(rawTok, adminTok)) {
+        const signed = signAdminSession('admin', 'admin');
+        recordAuthEvent({ event: 'admin_login', email: 'admin', ok: true, status: 200, reason: 'token' }, req);
+        return sendJson(res, 200, {
+          ok: true,
+          token: signed.token,
+          expiresAt: signed.expiresAt,
+          user: { username: 'admin', role: 'admin', permissions: ROLE_PERMISSIONS.admin }
+        });
+      }
+      if (modTok && safeEqual(rawTok, modTok)) {
+        const signed = signAdminSession('moderator', 'moderator');
+        recordAuthEvent({ event: 'admin_login', email: 'moderator', ok: true, status: 200, reason: 'token' }, req);
+        return sendJson(res, 200, {
+          ok: true,
+          token: signed.token,
+          expiresAt: signed.expiresAt,
+          user: { username: 'moderator', role: 'moderator', permissions: ROLE_PERMISSIONS.moderator }
+        });
+      }
+      recordAuthEvent({ event: 'admin_login_failed', email: 'token', ok: false, status: 401, reason: 'invalid_token' }, req);
+      return sendJson(res, 401, { error: 'Token invalide.' });
+    }
+
+    const uname = String(body.username || '').trim().toLowerCase();
+    const pass = String(body.password || '');
+    const accounts = getTempAdminAccounts();
+    const matched = accounts.find(function (a) {
+      return a.username === uname && safeEqual(pass, a.password);
+    });
+    if (!matched) {
+      recordAuthEvent({ event: 'admin_login_failed', email: uname || 'unknown', ok: false, status: 401, reason: 'bad_credentials' }, req);
+      return sendJson(res, 401, { error: 'Identifiant ou mot de passe incorrect.' });
+    }
+    const signed = signAdminSession(matched.username, matched.role);
+    recordAuthEvent({ event: 'admin_login', email: matched.username, ok: true, status: 200, reason: matched.role }, req);
+    return sendJson(res, 200, {
+      ok: true,
+      token: signed.token,
+      expiresAt: signed.expiresAt,
+      user: {
+        username: matched.username,
+        role: matched.role,
+        permissions: ROLE_PERMISSIONS[matched.role] || ROLE_PERMISSIONS.moderator
+      }
+    });
+  }
+
+  if (pathname === '/api/admin/auth/me' && req.method === 'GET') {
+    const sess = resolveAdminSession(req, false);
+    if (!sess) return sendJson(res, 401, { error: 'Session expirée ou non connectée.' });
+    return sendJson(res, 200, {
+      ok: true,
+      user: {
+        username: sess.username,
+        role: sess.role,
+        via: sess.via,
+        permissions: ROLE_PERMISSIONS[sess.role] || ROLE_PERMISSIONS.moderator
+      }
+    });
+  }
+
+  if (pathname === '/api/admin/auth/logout' && req.method === 'POST') {
+    const sess = resolveAdminSession(req, false);
+    if (sess) {
+      recordAuthEvent({ event: 'admin_logout', email: sess.username, ok: true, status: 200, reason: sess.role }, req);
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  const session = resolveAdminSession(req, true);
+  if (!session) {
+    return sendJson(res, 401, { error: 'Accès administrateur non autorisé.' });
+  }
+  req._adminSession = session;
+
+  const routeKey = req.method + ' ' + pathname;
+  if (ADMIN_ONLY_ROUTES.has(routeKey) && session.role !== 'admin') {
+    return sendJson(res, 403, {
+      error: 'Action réservée au rôle Administrateur (votre rôle actuel : Modérateur).',
+      requiredRole: 'admin',
+      currentRole: session.role
+    });
+  }
 
   if (pathname === '/api/admin/analytics' && req.method === 'GET') {
     const filters = {
@@ -1465,7 +1659,7 @@ async function handleAdmin(req, res, meta) {
       }
       return { error: 'Outil inconnu : ' + name };
     }
-    return handleAdminAsk(req, res, { executeTool: executeTool, recordAiUsage: recordAiUsage });
+    return handleAdminAsk(req, res, { executeTool: executeTool, recordAiUsage: recordAiUsage, role: session.role });
   }
 
   return sendJson(res, 404, { error: 'Route admin introuvable.' });
