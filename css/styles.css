@@ -4948,10 +4948,25 @@ h3, h4 {
 
 .console-view.is-collapsed {
   height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  flex: 0 0 36px !important;
+}
+
+.console-view.is-collapsed .console-toolbar {
+  height: 34px;
+  border-bottom: 0;
 }
 
 .console-view.is-collapsed .stdin-panel,
-.console-view.is-collapsed .output-area {
+.console-view.is-collapsed .output-area,
+.console-view.is-collapsed .jide-panel,
+.console-view.is-collapsed .jide-args-panel,
+.console-view.is-collapsed .sqlwb-panel {
+  display: none !important;
+}
+
+.console-view.is-collapsed .console-tools > :not(#btn-console-chevron):not(#btn-console-collapse) {
   display: none !important;
 }
 

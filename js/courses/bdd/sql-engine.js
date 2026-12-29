@@ -248,40 +248,160 @@
     return list[0].text;
   }
 
-  /** Formate proprement un script SQL (mots-clés majuscules, retours à la ligne sur clauses). */
+  /** Formate proprement un script SQL (clauses structurées, CREATE TABLE indenté, mots-clés majuscules, triggers préservés). */
   function formatSql(sql) {
-    const src = String(sql || '').trim();
-    if (!src) return '';
-    const clauses = [
-      'LEFT OUTER JOIN', 'RIGHT OUTER JOIN', 'INNER JOIN', 'LEFT JOIN',
-      'RIGHT JOIN', 'FULL JOIN', 'CROSS JOIN', 'JOIN',
-      'GROUP BY', 'ORDER BY', 'UNION ALL', 'UNION',
-      'SELECT', 'FROM', 'WHERE', 'HAVING', 'LIMIT', 'OFFSET', 'VALUES', 'SET'
-    ];
-    // Protéger chaînes et commentaires
-    const stash = [];
-    const masked = src.replace(/(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|\\.|[^'])*'|"(?:""|\\.|[^"])*"|`(?:``|[^`])*`)/g, function (m) {
-      stash.push(m);
-      return '\u0000' + (stash.length - 1) + '\u0000';
-    });
+    const raw = String(sql || '').replace(/\r\n?/g, '\n').trim();
+    if (!raw) return '';
 
-    let out = masked
-      .replace(/[ \t]+/g, ' ')
-      .replace(/\s*;\s*/g, ';\n\n');
+    const KW_RE = /\b(select|distinct|from|where|and|or|not|in|is|null|like|ilike|between|exists|as|on|using|join|inner|left|right|full|outer|cross|group|by|having|order|asc|desc|nulls|first|last|limit|offset|union|intersect|except|all|insert|into|values|update|set|delete|returning|with|recursive|create|replace|temporary|temp|table|if|database|schema|view|index|trigger|procedure|function|drop|alter|add|modify|change|rename|to|column|primary|key|foreign|references|unique|default|check|constraint|cascade|restrict|auto_increment|autoincrement|unsigned|engine|charset|collate|begin|commit|rollback|transaction|case|when|then|else|end|use|show|tables|databases|schemas|describe|explain|delimiter|after|before|for|each|row|declare|call)\b/gi;
 
-    const clauseRe = new RegExp(
-      '[ \\t]+\\b(' + clauses.map(function (kw) { return kw.replace(/ /g, '\\s+'); }).join('|') + ')\\b',
-      'gi'
-    );
-    out = out.replace(clauseRe, function (_m, kw) {
-      return '\n' + kw.replace(/\s+/g, ' ').toUpperCase();
-    });
-    // Majuscules sur les mots-clés SQL principaux
-    const kwRe = /\b(select|distinct|from|where|and|or|not|in|is|null|like|between|exists|as|on|join|inner|left|right|outer|cross|group|by|having|order|asc|desc|limit|offset|union|all|insert|into|values|update|set|delete|create|table|database|schema|view|index|trigger|procedure|function|drop|alter|add|column|primary|key|foreign|references|unique|default|check|constraint|cascade|restrict|begin|commit|rollback|case|when|then|else|end|use|show|tables|databases|describe|desc|explain)\b/gi;
-    out = out.replace(kwRe, function (m) { return m.toUpperCase(); });
-    out = out.replace(/\n{3,}/g, '\n\n').trim();
+    function stashLiterals(text, stash) {
+      return text.replace(/(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|\\.|[^'])*'|"(?:""|\\.|[^"])*"|`(?:``|[^`])*`)/g, function (m) {
+        const idx = stash.length;
+        stash.push(m);
+        return '\u0000' + idx + '\u0000';
+      });
+    }
 
-    return out.replace(/\u0000(\d+)\u0000/g, function (_m, idx) { return stash[Number(idx)]; });
+    function restoreLiterals(text, stash) {
+      return text.replace(/\u0000(\d+)\u0000/g, function (_m, idx) {
+        return stash[Number(idx)] || '';
+      });
+    }
+
+    function splitTopLevel(body, sepChar) {
+      const parts = [];
+      let cur = '';
+      let depth = 0;
+      for (let i = 0; i < body.length; i++) {
+        const ch = body[i];
+        if (ch === '(') depth++;
+        else if (ch === ')' && depth > 0) depth--;
+        else if (ch === sepChar && depth === 0) {
+          parts.push(cur.trim());
+          cur = '';
+          continue;
+        }
+        cur += ch;
+      }
+      if (cur.trim()) parts.push(cur.trim());
+      return parts;
+    }
+
+    function normalizeSpacing(s) {
+      return s
+        .replace(/[ \t\n]+/g, ' ')
+        .replace(/\s*,\s*/g, ', ')
+        .replace(/\(\s+/g, '(')
+        .replace(/\s+\)/g, ')')
+        .replace(/\s*(<>|!=|<=|>=|=)\s*/g, ' $1 ')
+        .replace(/([A-Za-z0-9_)\u0000])\s*([<>])\s*(?=[A-Za-z0-9_(\u0000])/g, '$1 $2 ')
+        .replace(KW_RE, function (m) { return m.toUpperCase(); })
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+    }
+
+    function formatCreateTable(maskedStmt) {
+      const openIdx = maskedStmt.indexOf('(');
+      const closeIdx = maskedStmt.lastIndexOf(')');
+      if (openIdx === -1 || closeIdx <= openIdx) return normalizeSpacing(maskedStmt);
+      const head = normalizeSpacing(maskedStmt.slice(0, openIdx));
+      const inner = maskedStmt.slice(openIdx + 1, closeIdx);
+      const tail = normalizeSpacing(maskedStmt.slice(closeIdx + 1));
+      const defs = splitTopLevel(inner, ',').map(function (d) { return '  ' + normalizeSpacing(d); });
+      return head + ' (\n' + defs.join(',\n') + '\n)' + (tail ? ' ' + tail : '');
+    }
+
+    function formatSingleStmt(stmtText) {
+      const trimmed = String(stmtText || '').trim();
+      if (!trimmed) return '';
+      const hasSemi = trimmed.endsWith(';');
+      const body = hasSemi ? trimmed.slice(0, -1).trim() : trimmed;
+      const stash = [];
+      const masked = stashLiterals(body, stash);
+
+      // Commentaires en tête d'instruction préservés sur leurs propres lignes
+      const leadingComments = [];
+      let work = masked;
+      while (/^\s*(\u0000\d+\u0000)\s*/.test(work)) {
+        const m = work.match(/^\s*(\u0000(\d+)\u0000)\s*/);
+        const tok = stash[Number(m[2])] || '';
+        if (!tok.startsWith('--') && !tok.startsWith('/*')) break;
+        leadingComments.push(m[1]);
+        work = work.slice(m[0].length);
+      }
+      const prefix = leadingComments.length ? (leadingComments.join('\n') + '\n') : '';
+
+      // Préserver les blocs procéduraux / triggers / DELIMITER sans casser BEGIN..END
+      if (/\b(TRIGGER|PROCEDURE|FUNCTION|BEGIN)\b/i.test(work) || /^\s*DELIMITER\b/i.test(work)) {
+        const proc = work
+          .replace(KW_RE, function (m) { return m.toUpperCase(); })
+          .replace(/[ \t]+$/gm, '');
+        return restoreLiterals(prefix + proc, stash) + (hasSemi ? ';' : '');
+      }
+
+      // CREATE TABLE (...) -> indentation propre des colonnes et contraintes
+      if (/^CREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\b/i.test(work)) {
+        return restoreLiterals(prefix + formatCreateTable(work), stash) + (hasSemi ? ';' : '');
+      }
+
+      let s = normalizeSpacing(work);
+
+      // Clauses majeures au niveau 0 de parenthèses
+      const majorClauses = [
+        'LEFT OUTER JOIN', 'RIGHT OUTER JOIN', 'FULL OUTER JOIN',
+        'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'FULL JOIN', 'CROSS JOIN', 'JOIN',
+        'UNION ALL', 'UNION', 'INTERSECT', 'EXCEPT',
+        'GROUP BY', 'ORDER BY',
+        'FROM', 'WHERE', 'HAVING', 'LIMIT', 'OFFSET', 'VALUES', 'SET', 'RETURNING'
+      ];
+      const majorRe = new RegExp(
+        '\\b(' + majorClauses.map(function (c) { return c.replace(/ /g, '\\s+'); }).join('|') + ')\\b',
+        'g'
+      );
+
+      // Ne couper les clauses qu'au niveau 0 de parenthèses
+      let out = '';
+      let pDepth = 0;
+      let i = 0;
+      while (i < s.length) {
+        if (s[i] === '(') { pDepth++; out += '('; i++; continue; }
+        if (s[i] === ')') { if (pDepth > 0) pDepth--; out += ')'; i++; continue; }
+        if (pDepth === 0) {
+          majorRe.lastIndex = i;
+          const m = majorRe.exec(s);
+          if (m && m.index === i && out.trim().length > 0) {
+            const kw = m[1].replace(/\s+/g, ' ');
+            // Ne pas couper "SET" dans "ON DELETE SET NULL"
+            if (kw === 'SET' && /\bON\s+(?:DELETE|UPDATE)\s*$/i.test(out)) {
+              out += kw;
+            } else {
+              out = out.replace(/[ \t]+$/, '') + '\n' + kw;
+            }
+            i += m[0].length;
+            continue;
+          }
+        }
+        out += s[i];
+        i++;
+      }
+
+      // Indenter proprement AND/OR dans WHERE/HAVING (hors BETWEEN ... AND ...)
+      const lines = out.split('\n').map(function (ln) {
+        const t = ln.trim();
+        if (/^(WHERE|HAVING)\b/.test(t) && !/\bBETWEEN\b/.test(t)) {
+          return t.replace(/\s+\b(AND|OR)\b\s+/g, '\n  $1 ');
+        }
+        return t;
+      });
+
+      return restoreLiterals(prefix + lines.join('\n'), stash) + (hasSemi ? ';' : '');
+    }
+
+    // Découper par instructions (conserve DELIMITER et triggers)
+    const stmts = splitStatements(raw, { mysql: true });
+    if (!stmts.length) return raw;
+    return stmts.map(formatSingleStmt).filter(Boolean).join('\n\n') + '\n';
   }
 
   /** Formate un jeu de résultats en tableau ASCII style client mysql / sqlite3. */

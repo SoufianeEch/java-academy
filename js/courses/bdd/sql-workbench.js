@@ -894,7 +894,12 @@
   function setConsoleCollapsed(collapsed) {
     JA.state.consoleCollapsed = Boolean(collapsed);
     const view = JA.$('#console-view');
-    if (view) view.classList.toggle('is-collapsed', JA.state.consoleCollapsed);
+    const resizer = JA.$('#console-resizer');
+    if (view) {
+      view.classList.toggle('is-collapsed', JA.state.consoleCollapsed);
+      view.style.height = JA.state.consoleCollapsed ? '' : ((JA.state.consoleHeight || 280) + 'px');
+    }
+    if (resizer) resizer.hidden = JA.state.consoleCollapsed;
     setTimeout(function () { if (sqlEditor) sqlEditor.layout(); }, 30);
     JA.saveSoon();
   }

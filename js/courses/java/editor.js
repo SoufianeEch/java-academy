@@ -87,68 +87,207 @@
     'LocalDate', 'LocalDateTime', 'Duration', 'BigDecimal', 'StringBuilder'
   ];
 
-  /** Formate proprement un fichier Java (indentation 4 espaces, accolades, commentaires préservés). */
+  /** Formateur Java complet (espacement, accolades, instructions, indentation 4 espaces, chaînes & commentaires préservés). */
   function formatJavaCode(source) {
-    const lines = String(source || '').replace(/\r\n?/g, '\n').split('\n');
-    let depth = 0;
-    let inBlockComment = false;
-    const out = [];
+    const raw = String(source || '').replace(/\r\n?/g, '\n');
+    if (!raw.trim()) return '';
 
-    function countBracesOutsideStrings(line) {
-      let open = 0;
-      let close = 0;
-      let inStr = false;
-      let inChr = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        const next = line[i + 1];
-        if (inBlockComment) {
-          if (ch === '*' && next === '/') { inBlockComment = false; i++; }
-          continue;
-        }
-        if (inStr) {
-          if (ch === '\\') { i++; continue; }
-          if (ch === '"') inStr = false;
-          continue;
-        }
-        if (inChr) {
-          if (ch === '\\') { i++; continue; }
-          if (ch === "'") inChr = false;
-          continue;
-        }
-        if (ch === '/' && next === '/') break;
-        if (ch === '/' && next === '*') { inBlockComment = true; i++; continue; }
-        if (ch === '"') { inStr = true; continue; }
-        if (ch === "'") { inChr = true; continue; }
-        if (ch === '{') open++;
-        else if (ch === '}') close++;
-      }
-      return { open: open, close: close };
+    // 1. Protéger text blocks, chaînes, caractères et commentaires
+    const stash = [];
+    function putToken(kind, text) {
+      const idx = stash.length;
+      stash.push({ kind: kind, text: text });
+      return '\u0001' + kind + idx + '\u0001';
     }
 
-    for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
+    let masked = '';
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      const next = raw[i + 1];
+      if (ch === '/' && next === '/') {
+        let j = i + 2;
+        while (j < raw.length && raw[j] !== '\n') j++;
+        masked += putToken('LC', raw.slice(i, j));
+        i = j - 1;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        let j = i + 2;
+        while (j < raw.length && !(raw[j] === '*' && raw[j + 1] === '/')) j++;
+        j = Math.min(raw.length, j + 2);
+        masked += putToken('BC', raw.slice(i, j));
+        i = j - 1;
+        continue;
+      }
+      if (ch === '"' && next === '"' && raw[i + 2] === '"') {
+        let j = i + 3;
+        while (j < raw.length && !(raw[j] === '"' && raw[j + 1] === '"' && raw[j + 2] === '"')) {
+          if (raw[j] === '\\') j += 2;
+          else j++;
+        }
+        j = Math.min(raw.length, j + 3);
+        masked += putToken('STR', raw.slice(i, j));
+        i = j - 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < raw.length && raw[j] !== ch && raw[j] !== '\n') {
+          if (raw[j] === '\\') j += 2;
+          else j++;
+        }
+        if (j < raw.length && raw[j] === ch) j++;
+        masked += putToken('STR', raw.slice(i, j));
+        i = j - 1;
+        continue;
+      }
+      masked += ch;
+    }
+
+    // 2. Découper proprement accolades et points-virgules hors parenthèses / initialiseurs tableaux
+    let expanded = '';
+    let parenDepth = 0;
+    let initBraceDepth = 0;
+    for (let i = 0; i < masked.length; i++) {
+      const ch = masked[i];
+      if (ch === '(') { parenDepth++; expanded += ch; continue; }
+      if (ch === ')') { if (parenDepth > 0) parenDepth--; expanded += ch; continue; }
+
+      if (ch === '{') {
+        const before = expanded.replace(/[ \t]+$/, '');
+        const afterRest = masked.slice(i + 1);
+        const isEmptyBlock = /^[ \t\n]*\}/.test(afterRest);
+        const isArrayInit = /(?:=|\[\s*\]|return|,|\()\s*$/.test(before) || initBraceDepth > 0;
+        if (isArrayInit) {
+          initBraceDepth++;
+          expanded += '{';
+          continue;
+        }
+        if (isEmptyBlock) {
+          const closeOffset = afterRest.indexOf('}');
+          expanded = before + ' {}';
+          i = i + 1 + closeOffset;
+          continue;
+        }
+        expanded = before + ' {\n';
+        continue;
+      }
+
+      if (ch === '}') {
+        if (initBraceDepth > 0) {
+          initBraceDepth--;
+          expanded += '}';
+          continue;
+        }
+        const before = expanded.replace(/[ \t]+$/, '');
+        if (before.length && !before.endsWith('\n')) expanded = before + '\n}\n';
+        else expanded = before + '}\n';
+        continue;
+      }
+
+      if (ch === ';' && parenDepth === 0 && initBraceDepth === 0) {
+        expanded = expanded.replace(/[ \t]+$/, '') + ';\n';
+        continue;
+      }
+
+      expanded += ch;
+    }
+
+    // Recoller les clauses "} else", "} catch", "} finally", "} while" et les commentaires de fin de ligne
+    expanded = expanded
+      .replace(/\}\s*\n+\s*(else\b|catch\b|finally\b|while\b)/g, '} $1')
+      .replace(/(@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?)[ \t]+(?=(?:public|protected|private|static|final|abstract|default|synchronized|class|interface|record|enum|void|[A-Z]))/g, '$1\n')
+      .replace(/;\s*\n[ \t]*(\u0001LC\d+\u0001)/g, '; $1\n')
+      .replace(/\{\s*\n[ \t]*(\u0001LC\d+\u0001)/g, '{ $1\n')
+      .replace(/\n[ \t]*\n([ \t]*\n)+/g, '\n\n');
+
+    function normalizeLineSpacing(line) {
+      let s = line.replace(/[ \t]+/g, ' ').trim();
+      if (!s || /^\u0001(?:LC|BC)\d+\u0001$/.test(s)) return s;
+
+      // Mots-clés de contrôle suivis d'une parenthèse : "if(" -> "if ("
+      s = s.replace(/\b(if|for|while|switch|catch|synchronized)\s*\(/g, '$1 (');
+      // Virgules et points-virgules (dans for)
+      s = s.replace(/\s*,\s*/g, ', ');
+      s = s.replace(/\s*;\s*(?=\S)/g, '; ');
+      s = s.replace(/\s+;/g, ';');
+      // Nettoyer espaces autour de ( et ) et [ ] et . et ::
+      s = s.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+      s = s.replace(/\[\s+/g, '[').replace(/\s+\]/g, ']');
+      s = s.replace(/\s*\.\s*/g, '.');
+      s = s.replace(/\s*::\s*/g, '::');
+      // Opérateurs composés & flèche lambda
+      s = s.replace(/\s*(===|!==|==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|->)\s*/g, ' $1 ');
+      // Affectation simple "=" (hors opérateurs composés)
+      s = s.replace(/([^=!<>+\-*/%&|^:])\s*=\s*([^=])/g, '$1 = $2');
+      // Comparaisons < et > (préserve génériques List<T>, Map<K, V>, <> et ->)
+      s = s.replace(/\b([a-z][A-Za-z0-9_]*|[0-9]+)\s*([<>])\s*(?=[a-z0-9_(])/g, '$1 $2 ');
+      // Opérateurs arithmétiques binaires + * / % (préserve ++, --, -x unaire, 1e-5)
+      s = s.replace(/([A-Za-z0-9_)\]])\s*([+*/%])\s*(?=[A-Za-z0-9_(\u0001])/g, '$1 $2 ');
+      s = s.replace(/([A-Za-z0-9_)\]])\s*-\s*(?=[A-Za-z0-9_(\u0001])/g, '$1 - ');
+      // Remettre ++ et -- collés
+      s = s.replace(/\+\s+\+/g, '++').replace(/-\s+-/g, '--');
+      // Espace avant {
+      s = s.replace(/([^\s({])\s*\{/g, '$1 {');
+      // Pas d'espace entre @Annotation et son nom
+      s = s.replace(/@\s+([A-Za-z_])/g, '@$1');
+      // Nettoyer doubles espaces éventuels
+      return s.replace(/[ \t]{2,}/g, ' ').trim();
+    }
+
+    // 3. Indentation 4 espaces + aération package/imports
+    const rawLines = expanded.split('\n');
+    const out = [];
+    let depth = 0;
+    let prevKind = '';
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const trimmed = normalizeLineSpacing(rawLines[i]);
       if (!trimmed) {
         if (out.length && out[out.length - 1] !== '') out.push('');
         continue;
       }
-      const wasInComment = inBlockComment;
-      let leadingClose = 0;
-      if (!wasInComment) {
-        const m = trimmed.match(/^\}+/);
-        if (m) leadingClose = m[0].length;
-      }
-      const isCase = !wasInComment && /^(case\b.*:|default\s*:)/.test(trimmed);
-      const lineDepth = Math.max(0, depth - leadingClose - (isCase ? 1 : 0));
-      const commentPad = wasInComment && trimmed.startsWith('*') ? ' ' : '';
-      out.push('    '.repeat(lineDepth) + commentPad + trimmed);
 
-      const delta = countBracesOutsideStrings(trimmed);
-      depth = Math.max(0, depth + delta.open - delta.close);
+      const isPkg = /^package\s+/.test(trimmed);
+      const isImp = /^import\s+/.test(trimmed);
+      if (prevKind === 'pkg' && !isPkg && out.length && out[out.length - 1] !== '') out.push('');
+      if (prevKind === 'imp' && !isImp && out.length && out[out.length - 1] !== '') out.push('');
+
+      const leadClose = (trimmed.match(/^\}+/) || [''])[0].length;
+      const isCase = /^(case\b.*:|default\s*:)/.test(trimmed);
+      const isChain = trimmed.startsWith('.') && depth > 0;
+      const lineDepth = Math.max(0, depth - leadClose - (isCase ? 1 : 0) + (isChain ? 1 : 0));
+      out.push('    '.repeat(lineDepth) + trimmed);
+
+      // Compter accolades réelles sur la ligne normalisée
+      let open = 0;
+      let close = 0;
+      for (let c = 0; c < trimmed.length; c++) {
+        if (trimmed[c] === '{') open++;
+        else if (trimmed[c] === '}') close++;
+      }
+      depth = Math.max(0, depth + open - close);
+      prevKind = isPkg ? 'pkg' : (isImp ? 'imp' : 'code');
     }
 
     while (out.length && out[out.length - 1] === '') out.pop();
-    return out.join('\n') + '\n';
+    const joined = out.join('\n') + '\n';
+
+    // 4. Restaurer chaînes & commentaires (en ré-indentant les blocs /* ... */ proprement)
+    return joined.replace(/^([ ]*)([^\n]*)/gm, function (_m, indent, rest) {
+      return indent + rest.replace(/\u0001(LC|BC|STR)(\d+)\u0001/g, function (_t, kind, idxStr) {
+        const tok = stash[Number(idxStr)];
+        if (!tok) return '';
+        if (kind === 'BC' && tok.text.indexOf('\n') !== -1) {
+          return tok.text.split('\n').map(function (ln, li) {
+            if (li === 0) return ln.trim();
+            const t = ln.trim();
+            return indent + (t.startsWith('*') ? ' ' + t : t);
+          }).join('\n');
+        }
+        return tok.text;
+      });
+    });
   }
   JA.formatJavaCode = formatJavaCode;
 

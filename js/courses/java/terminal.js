@@ -141,8 +141,7 @@
       const ver = JA.runtime.localJavaVersion || (JA.state.settings && JA.state.settings.provider === 'judge0' ? 'Judge0 CE · JDK 17' : 'Java Studio');
       appendHtml(
         '<div class="jterm-banner">' +
-          '<strong>Terminal Java</strong> · projet <code>' + esc(JA.state.projectName || 'java-demo') + '</code> (' + esc(ver) + ')<br>' +
-          'Essayez <code>javac</code>, <code>java Main arg1 arg2</code>, <code>tree</code>, <code>grep</code> ou <code>help</code>.' +
+          esc(ver) + ' · <code>help</code> pour les commandes' +
         '</div>'
       );
       updatePrompt();

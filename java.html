@@ -650,8 +650,6 @@
                     </div>
 
                     <div id="jterm-tools" class="jide-tool-group" hidden>
-                      <button id="btn-jterm-javac" class="mini-btn" type="button" title="Compiler le projet (javac)">javac</button>
-                      <button id="btn-jterm-help" class="mini-btn" type="button" title="Aide du terminal (help)">help</button>
                       <button id="btn-jterm-clear" class="icon-btn xs" type="button" title="Effacer le terminal (Ctrl+L)" aria-label="Effacer le terminal">
                         <svg class="icon ri-svg" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M17 6h5v2h-2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8H2V6h5V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v3zm1 2H6v12h12V8zm-9 3h2v6H9v-6zm4 0h2v6h-2v-6zM9 4v2h6V4H9z"/></svg>
                       </button>
@@ -703,7 +701,7 @@
 
                 <div id="output-area" class="output-area" role="tabpanel" aria-labelledby="tab-console" aria-live="polite">
                   <div class="output-empty">
-                    <span>Prêt · <kbd>⌃↵</kbd> Exécuter · <kbd>⇧↵</kbd> Compiler (javac)</span>
+                    <span><kbd>⌃↵</kbd> Exécuter · <kbd>⌃~</kbd> Terminal</span>
                   </div>
                 </div>
 
@@ -711,7 +709,7 @@
                   <div id="jterm-output" class="jterm-output" role="log" aria-live="polite"></div>
                   <div class="jterm-input-row">
                     <span id="jterm-prompt" class="jterm-prompt">java-demo $</span>
-                    <input id="jterm-input" class="jterm-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="javac · java Main arg1 arg2 · tree · grep · help (Tab complétion, ↑↓ historique)…" aria-label="Ligne de commande du terminal Java">
+                    <input id="jterm-input" class="jterm-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="javac, java, help…" aria-label="Ligne de commande du terminal Java">
                   </div>
                   <div id="jterm-suggest" class="jterm-suggest" hidden></div>
                 </div>

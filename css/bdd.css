@@ -252,7 +252,8 @@ a.menu-action-btn { text-decoration: none; }
 }
 .sqlwb-lower.is-collapsed {
   height: 36px !important;
-  min-height: 36px;
+  min-height: 36px !important;
+  max-height: 36px !important;
 }
 .sqlwb-lower.is-collapsed .sqlwb-panel {
   display: none !important;
@@ -260,15 +261,28 @@ a.menu-action-btn { text-decoration: none; }
 .sqlwb-lower.is-collapsed #btn-console-collapse svg {
   transform: rotate(180deg);
 }
-.sqlwb-tabbar { padding: 0 8px 0 4px; }
-.sqlwb-tabbar .file-tabs { flex: 1; }
+.sqlwb-tabbar {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--surface);
+}
+.sqlwb-tabbar .file-tabs { flex: 1; gap: 2px; }
 .sqlwb-tabbar .file-tab {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 9px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
-.sqlwb-tabbar .console-tools { flex-shrink: 0; gap: 6px; }
+.sqlwb-tabbar .file-tab .icon {
+  display: none;
+}
+.sqlwb-tabbar .file-tab.is-active {
+  color: var(--text);
+}
+.sqlwb-tabbar .console-tools { flex-shrink: 0; gap: 4px; }
 .sqlwb-dot {
   width: 6px;
   height: 6px;

@@ -180,13 +180,12 @@
     }
 
     function printBanner(reason) {
-      const mode = api.isMysql() ? 'MySQL WebAssembly' : 'SQLite WebAssembly';
+      const mode = api.isMysql() ? 'MySQL' : 'SQLite';
       const ver = api.getEngineLabel ? api.getEngineLabel() : mode;
-      const extra = reason ? (' — ' + esc(reason)) : '';
+      const extra = reason ? (' · ' + esc(reason)) : '';
       appendHtml(
         '<div class="term-banner">' +
-          '<strong>' + esc(ver) + '</strong> · base active : <code>' + esc(activeDbName()) + '</code>' + extra + '<br>' +
-          'Tapez une requête SQL terminée par <code>;</code> (ou <code>\\G</code> en vertical), ou <code>\\h</code> pour les commandes.' +
+          esc(ver) + ' · <code>' + esc(activeDbName()) + '</code>' + extra + ' · <code>\\h</code> aide' +
         '</div>'
       );
       updatePrompt();

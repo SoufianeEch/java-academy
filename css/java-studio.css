@@ -14,6 +14,11 @@
   display: flex;
   flex-direction: column;
 }
+.jide-lower.is-collapsed {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+}
 .jide-lower.is-collapsed .jide-panel,
 .jide-lower.is-collapsed .jide-args-panel {
   display: none !important;
@@ -29,18 +34,31 @@
   background: var(--bg);
 }
 
-.jide-tabbar { padding: 0 8px 0 4px; }
-.jide-console-tabs { flex: 1; }
+.jide-tabbar {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--surface);
+}
+.jide-console-tabs { flex: 1; gap: 2px; }
 .jide-console-tabs .file-tab {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 9px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.jide-console-tabs .file-tab .icon {
+  display: none;
+}
+.jide-console-tabs .file-tab.is-active {
+  color: var(--text);
 }
 .jide-tool-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 .jide-count-badge {
   font-family: var(--font-mono);

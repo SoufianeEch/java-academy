@@ -19,6 +19,7 @@ const { getClientIp } = require('./rate-limit');
 const { resolveGeoFast, scheduleGeoLookup, buildVisitorHash } = require('./geoip');
 const { createAnalyticsDb } = require('./analytics-db');
 const platformConfig = require('./platform-config');
+const { handleAdminAsk } = require('./admin-ai');
 
 const DATA_DIR = path.join(__dirname, '..', '.data');
 const analyticsDb = createAnalyticsDb({ dataDir: DATA_DIR });
@@ -1385,172 +1386,86 @@ async function handleAdmin(req, res, meta) {
     return;
   }
 
-  /* Dedicated Admin AI Assistant (completely separate from student Java Tutor) */
+  /* Dedicated Tool-Augmented Admin AI Copilot */
   if (pathname === '/api/admin/ask' && req.method === 'POST') {
-    let body;
-    try { body = JSON.parse((await readBody(req, 64 * 1024)) || '{}'); } catch (_e) {
-      return sendJson(res, 400, { error: 'JSON invalide.' });
-    }
-    const apiKey = String(body.apiKey || process.env.GROQ_API_KEY || '').trim();
-    if (!apiKey) {
-      return sendJson(res, 401, { error: 'Clé GROQ_API_KEY manquante dans .env ou sur Railway.' });
-    }
-    const question = String(body.question || '').trim();
-    if (!question) return sendJson(res, 400, { error: 'Question vide.' });
-
-    const snapshot = typeof body.snapshot === 'string' ? body.snapshot.slice(0, 18000) : '';
-    const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
-    const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
-    let model = String(body.model || '').trim();
-
-    // Ne JAMAIS deviner un modèle : interroger dynamiquement /openai/v1/models pour cette clé
-    if (modelMode === 'auto' || !model) {
-      try {
-        const mRes = await fetch('https://api.groq.com/openai/v1/models', {
-          headers: { Authorization: 'Bearer ' + apiKey }
+    async function executeTool(name, args) {
+      const a = args || {};
+      if (name === 'get_health_and_alerts') {
+        const mem = process.memoryUsage();
+        const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
+        const freeMemMb = Math.round(os.freemem() / (1024 * 1024));
+        const fileSizeKb = function (p) {
+          try { return Number((fs.statSync(p).size / 1024).toFixed(1)); } catch (_e) { return 0; }
+        };
+        return {
+          alerts: buildLiveAlerts(meta),
+          power: getPowerState(),
+          services: getServicesState(),
+          flags: platformConfig.getFlagsMap(),
+          limits: platformConfig.getLimits(),
+          todayServerAiCalls: analyticsDb.countTodayServerAiCalls(),
+          routes: analyticsDb.queryServiceHealth(Number(a.hours) || 24),
+          subsystems: {
+            java: meta && meta.java ? meta.java : null,
+            javaRunner: meta && meta.javaRunner ? meta.javaRunner : null,
+            lsp: meta && meta.lsp ? meta.lsp : null,
+            sql: meta && meta.sql ? meta.sql : null
+          },
+          process: { rssMb: Math.round(mem.rss / 1048576), heapUsedMb: Math.round(mem.heapUsed / 1048576), uptimeSec: Math.floor(process.uptime()) },
+          host: { totalMemMb: totalMemMb, freeMemMb: freeMemMb, usedMemPct: totalMemMb ? Math.round(((totalMemMb - freeMemMb) / totalMemMb) * 100) : 0 },
+          storageKb: {
+            reviews: fileSizeKb(REVIEWS_PATH), users: fileSizeKb(USERS_PATH), traffic: fileSizeKb(TRAFFIC_PATH),
+            analytics: analyticsDb.getDbSizeKb(), blocked: fileSizeKb(BLOCKED_PATH), errors: fileSizeKb(ERRORS_PATH)
+          }
+        };
+      }
+      if (name === 'query_analytics') {
+        return analyticsDb.queryAnalytics({
+          from: a.from || '', to: a.to || '',
+          page: a.page || 'all', country: a.country || 'all',
+          route: a.route || 'all', userType: a.userType || 'all'
         });
-        if (mRes.ok) {
-          const mJson = await mRes.json().catch(function () { return {}; });
-          const ids = (Array.isArray(mJson.data) ? mJson.data : [])
-            .map(function (m) { return String(m && m.id || ''); })
-            .filter(function (id) {
-              return id && !/whisper|tts|guard|safeguard|prompt-guard|orpheus|playai/i.test(id);
-            });
-          if (ids.length) {
-            const preferred = [
-              /gpt-oss-120b/i,
-              /qwen.*32b|qwen.*27b|qwen/i,
-              /llama-3\.3-70b/i,
-              /gpt-oss-20b/i,
-              /llama-3\.1-8b/i
-            ];
-            let picked = '';
-            for (let p = 0; p < preferred.length; p++) {
-              const hit = ids.find(function (id) { return preferred[p].test(id); });
-              if (hit) { picked = hit; break; }
-            }
-            model = picked || ids[0];
-          }
-        }
-      } catch (_e) { /* keep requested model if any */ }
-    }
-    if (!model) {
-      return sendJson(res, 400, { error: 'Aucun modèle Groq disponible pour cette clé API. Vérifiez vos paramètres IA.' });
-    }
-
-    const isVisualize = /^\/visualize(?:\s+|$)/i.test(question);
-    const adminSystem = [
-      "Tu es l'assistant administrateur expert de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
-      "L'utilisateur qui te parle EST l'administrateur authentifié. Ne refuse jamais ses demandes d'administration et ne te présente jamais comme un tuteur Java.",
-      "STYLE & INTELLIGENCE ANALYTIQUE :",
-      "- Va droit au but : mets en avant les constats clés, anomalies, tendances et recommandations concrètes (ne récite pas bêtement le JSON).",
-      "- Croise les signaux du snapshot : filtres actifs, visiteurs en direct, visiteurs uniques, tendance temporelle (pics/creux), origine géographique (pays/villes), avis étudiants, services activés/coupés, erreurs/crashes, et métriques Railway (alerte si pic RAM >= 85% de la limite, latence p99 élevée, ou service coupé).",
-      "- Réponds en français clair, structuré (titres ##, tableaux Markdown propres, chiffres précis et pourcentages).",
-      "- RÈGLE STRICTE : N'utilise JAMAIS d'emojis Unicode ni de balises HTML brutes (<br>, <b>) nulle part.",
-      "",
-      "EXPLICATIONS VISUELLES (SCHÉMAS SVG :::diagram) :",
-      "- Dès qu'un visuel clarifie ta réponse (architecture, flux de trafic, répartition géographique, santé des services, diagnostic d'incident, ou résumé global), inclus spontanément un bloc :::diagram propre et concis (4 à 7 nœuds max, libellés courts).",
-      "- Syntaxe exacte supportée :",
-      ":::diagram Titre court du schéma",
-      "dir: LR",
-      "node a \"Visiteurs\" [accent]",
-      "  sub: 120 uniques · 3 en ligne",
-      "  - Maroc (68%)",
-      "  - France (22%)",
-      "node b \"API Railway\" [green]",
-      "  sub: 204 / 1024 Mo RAM",
-      "  - 7/7 services actifs",
-      "node c \"Stockage\" [muted] (database)",
-      "  sub: 36 / 500 Mo",
-      "a -> b : 1 449 req (p99 7ms)",
-      "b -> c : SQLite + .data",
-      ":::",
-      "Tones : [accent], [green], [amber], [red], [muted]. Formes optionnelles : (pill), (database), (diamond). Directions : LR ou TB.",
-      isVisualize ? "L'administrateur a demandé /visualize : génère un schéma :::diagram riche et fidèle aux données en direct, suivi d'une courte analyse." : "",
-      "",
-      "ACTIONS EXÉCUTABLES EN 1 CLIC (à placer uniquement à la fin si pertinent, une par ligne) :",
-      "[ACTION:block_email:adresse@exemple.com]",
-      "[ACTION:block_ip:hash_ip]",
-      "[ACTION:disconnect_email:adresse@exemple.com]",
-      "[ACTION:service_off:java|lsp|sql|ai|reviews|auth|analytics]",
-      "[ACTION:service_on:java|lsp|sql|ai|reviews|auth|analytics]",
-      "[ACTION:filter_preset:today|yesterday|7d|30d|all]",
-      "[ACTION:filter_country:CODE_ISO]",
-      "[ACTION:open_tab:overview|reviews|traffic|users|server]",
-      "[ACTION:export_csv]",
-      "[ACTION:power_off] ou [ACTION:power_on]",
-      "",
-      "ÉTAT EN DIRECT DE LA PLATEFORME :",
-      snapshot || '{}'
-    ].filter(Boolean).join('\n');
-
-    const messages = [{ role: 'system', content: adminSystem }];
-    history.forEach(function (m) {
-      if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') {
-        messages.push({ role: m.role, content: m.content.slice(0, 3000) });
       }
-    });
-    messages.push({ role: 'user', content: question });
-
-    try {
-      const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + apiKey
-        },
-        body: JSON.stringify({
-          model: model,
-          messages: messages,
-          temperature: 0.3,
-          max_tokens: 2200,
-          stream: true
-        })
-      });
-
-      if (!upstream.ok) {
-        const errJson = await upstream.json().catch(function () { return {}; });
-        const msg = (errJson && errJson.error && errJson.error.message) || ('Erreur Groq HTTP ' + upstream.status);
-        return sendJson(res, upstream.status, { error: msg });
+      if (name === 'query_features') {
+        return analyticsDb.queryFeatureTelemetry({
+          from: a.from || '', to: a.to || '', page: a.page || 'all'
+        });
       }
-
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store',
-        Connection: 'keep-alive'
-      });
-
-      const reader = upstream.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = '';
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        buf += decoder.decode(chunk.value, { stream: true });
-        const lines = buf.split('\n');
-        buf = lines.pop() || '';
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
-          if (!line.startsWith('data:')) continue;
-          const payload = line.slice(5).trim();
-          if (payload === '[DONE]') {
-            res.write('data: {"done":true}\n\n');
-            continue;
-          }
-          try {
-            const parsed = JSON.parse(payload);
-            const delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
-            if (delta) res.write('data: ' + JSON.stringify({ delta: delta }) + '\n\n');
-          } catch (_e) { /* skip */ }
-        }
+      if (name === 'query_ai_usage') {
+        return analyticsDb.queryAiUsage({ from: a.from || '', to: a.to || '' });
       }
-      res.end();
-      return;
-    } catch (err) {
-      if (!res.headersSent) return sendJson(res, 502, { error: 'Erreur Groq : ' + (err && err.message ? err.message : err) });
-      res.end();
-      return;
+      if (name === 'inspect_errors') {
+        const lvl = String(a.level || 'all').toLowerCase();
+        const lim = Math.min(30, Math.max(1, Number(a.limit) || 15));
+        const list = lvl === 'all' ? safeErrorLogs : safeErrorLogs.filter(function (e) { return e && e.level === lvl; });
+        return { total: list.length, errors: list.slice(0, lim) };
+      }
+      if (name === 'inspect_security') {
+        return analyticsDb.queryAuthSecurity({ from: a.from || '', to: a.to || '' });
+      }
+      if (name === 'inspect_user') {
+        const em = normalizeEmail(a.email || '');
+        const iph = String(a.ipHash || '').trim().toLowerCase();
+        const u = em ? (usersState[em] || null) : null;
+        const effectiveIp = iph || (u && u.lastIpHash) || '';
+        const act = analyticsDb.queryUserActivity(em, effectiveIp, 30);
+        const allRev = await readAllReviews();
+        const userRev = em ? allRev.filter(function (r) { return normalizeEmail(r.email || r.author || '') === em; }) : [];
+        return {
+          email: em, ipHash: effectiveIp, user: u,
+          blocked: Boolean((em && blockedState.emails[em]) || (effectiveIp && blockedState.ips[effectiveIp])),
+          revokedAt: (em && revokedState[em]) || null,
+          reviews: userRev.slice(0, 10),
+          traffic: act.traffic.slice(0, 20),
+          auth: act.auth.slice(0, 15)
+        };
+      }
+      if (name === 'inspect_audit_log') {
+        return { entries: analyticsDb.queryAuditLog({ action: a.action || 'all', limit: Number(a.limit) || 20 }) };
+      }
+      return { error: 'Outil inconnu : ' + name };
     }
+    return handleAdminAsk(req, res, { executeTool: executeTool, recordAiUsage: recordAiUsage });
   }
 
   return sendJson(res, 404, { error: 'Route admin introuvable.' });
