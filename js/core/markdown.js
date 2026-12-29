@@ -301,7 +301,19 @@
     // Structured DSL fallback (used in course chapters)
     const svg = renderStructuredDiagram(trimmed);
     if (svg) {
-      return '<div class="diagram-block"><div class="diagram-canvas">' + svg + '</div></div>';
+      const titleMatch = trimmed.match(/^\s*title\s*:\s*(.+)$/im);
+      const diagTitle = titleMatch ? titleMatch[1].trim() : 'Schéma';
+      return (
+        '<div class="diagram-block">' +
+          '<div class="diagram-head">' +
+            '<span class="diagram-title">' + escapeHtml(diagTitle) + '</span>' +
+            '<button class="diagram-zoom-btn" type="button" data-diagram-zoom title="Agrandir le schéma" aria-label="Agrandir le schéma">' +
+              '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="diagram-canvas">' + svg + '</div>' +
+        '</div>'
+      );
     }
 
     return '';
