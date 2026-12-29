@@ -595,6 +595,7 @@ function recordPageview(pageKey, req) {
   scheduleTrafficSave();
   if (req) {
     const meta = resolveRequestMeta(req, clean);
+    const email = (req._userEmail ? normalizeEmail(req._userEmail) : '');
     analyticsDb.insertPageView({
       tsMs: meta.tsMs,
       day: meta.day,
@@ -608,6 +609,16 @@ function recordPageview(pageKey, req) {
       region: meta.region,
       city: meta.city
     });
+    analyticsDb.touchPresence({
+      visitorHash: meta.visitorHash,
+      ipHash: meta.ipHash,
+      email: email,
+      page: clean,
+      userType: meta.userType,
+      countryCode: meta.countryCode,
+      country: meta.country,
+      city: meta.city
+    });
   }
   return true;
 }
@@ -616,9 +627,11 @@ function recordHeartbeat(pageKey, req) {
   const clean = String(pageKey || '').trim().toLowerCase();
   const page = ALLOWED_PAGES.has(clean) ? clean : '';
   const meta = resolveRequestMeta(req, page);
+  const email = (req && req._userEmail) ? normalizeEmail(req._userEmail) : '';
   analyticsDb.touchPresence({
     visitorHash: meta.visitorHash,
     ipHash: meta.ipHash,
+    email: email,
     page: page,
     userType: meta.userType,
     countryCode: meta.countryCode,
@@ -761,6 +774,19 @@ function recordTraffic(req, res, pathname, startMs) {
   trafficState.daily[dayKey] = (trafficState.daily[dayKey] || 0) + 1;
   trafficState.monthly[monthKey] = (trafficState.monthly[monthKey] || 0) + 1;
   pruneOldBuckets();
+
+  if (req && req._userEmail) {
+    analyticsDb.touchPresence({
+      visitorHash: meta.visitorHash,
+      ipHash: ipHash,
+      email: normalizeEmail(req._userEmail),
+      page: page,
+      userType: 'verified',
+      countryCode: meta.countryCode,
+      country: meta.country,
+      city: meta.city
+    });
+  }
 
   analyticsDb.insertTrafficEvent({
     tsMs: meta.tsMs,

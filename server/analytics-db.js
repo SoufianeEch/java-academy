@@ -318,14 +318,20 @@ function createAnalyticsDb(opts) {
     const key = String((info && (info.visitorHash || info.ipHash)) || '');
     if (!key) return;
     const now = Date.now();
+    const prev = presence.get(key);
+    const nextEmail = String((info && info.email) || (prev && prev.email) || '').trim().toLowerCase();
+    const isVerified = Boolean(nextEmail) || (info && info.userType === 'verified') || (prev && prev.userType === 'verified');
     presence.set(key, {
+      visitorHash: key,
+      firstSeenMs: (prev && prev.firstSeenMs) ? prev.firstSeenMs : now,
       lastSeenMs: now,
-      ipHash: String(info.ipHash || ''),
-      page: String(info.page || ''),
-      userType: info.userType === 'verified' ? 'verified' : 'guest',
-      countryCode: String(info.countryCode || 'XX'),
-      country: String(info.country || 'Unknown'),
-      city: String(info.city || '')
+      ipHash: String((info && info.ipHash) || (prev && prev.ipHash) || ''),
+      email: nextEmail,
+      page: String((info && info.page) || (prev && prev.page) || ''),
+      userType: isVerified ? 'verified' : 'guest',
+      countryCode: String((info && info.countryCode) || (prev && prev.countryCode) || 'XX'),
+      country: String((info && info.country) || (prev && prev.country) || 'Unknown'),
+      city: String((info && info.city) || (prev && prev.city) || '')
     });
     if (presence.size > 5000) prunePresence(now);
   }
@@ -343,6 +349,7 @@ function createAnalyticsDb(opts) {
     const f = filters || {};
     const byPage = {};
     const byCountry = {};
+    const users = [];
     let activeTotal = 0;
     let activeFiltered = 0;
 
@@ -356,14 +363,33 @@ function createAnalyticsDb(opts) {
       const cKey = v.countryCode || 'XX';
       if (!byCountry[cKey]) byCountry[cKey] = { countryCode: cKey, country: v.country || 'Unknown', count: 0 };
       byCountry[cKey].count++;
+      users.push({
+        visitorHash: v.visitorHash || '',
+        ipHash: v.ipHash || '',
+        email: v.email || '',
+        userType: v.userType || 'guest',
+        page: v.page || '',
+        countryCode: v.countryCode || 'XX',
+        country: v.country || 'Unknown',
+        city: v.city || '',
+        lastSeenAt: new Date(v.lastSeenMs).toISOString(),
+        idleSec: Math.max(0, Math.round((now - v.lastSeenMs) / 1000)),
+        sessionSec: Math.max(0, Math.round((now - (v.firstSeenMs || v.lastSeenMs)) / 1000))
+      });
     }
+
+    users.sort(function (a, b) {
+      if (a.userType !== b.userType) return a.userType === 'verified' ? -1 : 1;
+      return a.idleSec - b.idleSec;
+    });
 
     return {
       windowSec: Math.round(PRESENCE_WINDOW_MS / 1000),
       activeUsers: activeFiltered,
       activeUsersTotal: activeTotal,
       byPage: byPage,
-      byCountry: Object.values(byCountry).sort(function (a, b) { return b.count - a.count; }).slice(0, 8)
+      byCountry: Object.values(byCountry).sort(function (a, b) { return b.count - a.count; }).slice(0, 8),
+      users: users.slice(0, 100)
     };
   }
 

@@ -251,6 +251,12 @@ const server = http.createServer(function (req, res) {
     return dispatchAsync(async function (request, response) {
       let body = {};
       try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
+      if (request.headers && request.headers.authorization) {
+        try {
+          const u = await verifyRequestAuth(request);
+          if (u && u.email) request._userEmail = u.email;
+        } catch (_e) { /* guest fallback */ }
+      }
       recordPageview(body && body.page, request);
       response.writeHead(204, { 'Cache-Control': 'no-store' });
       response.end();
@@ -263,6 +269,12 @@ const server = http.createServer(function (req, res) {
     return dispatchAsync(async function (request, response) {
       let body = {};
       try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
+      if (request.headers && request.headers.authorization) {
+        try {
+          const u = await verifyRequestAuth(request);
+          if (u && u.email) request._userEmail = u.email;
+        } catch (_e) { /* guest fallback */ }
+      }
       recordHeartbeat(body && body.page, request);
       response.writeHead(204, { 'Cache-Control': 'no-store' });
       response.end();

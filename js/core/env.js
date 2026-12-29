@@ -304,9 +304,12 @@
     const pageKey = detectedPageKey;
     const sendBeaconPing = function (endpoint) {
       try {
+        const headers = { 'Content-Type': 'application/json' };
+        const tok = (JA.auth && typeof JA.auth.getAccessToken === 'function') ? JA.auth.getAccessToken() : '';
+        if (tok) headers.Authorization = 'Bearer ' + tok;
         fetch(apiUrl(endpoint), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: headers,
           body: JSON.stringify({ page: pageKey }),
           keepalive: true
         }).catch(function () {});
@@ -314,11 +317,19 @@
     };
     sendBeaconPing('/api/pageview');
     if (typeof document !== 'undefined') {
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { probe(); }, { once: true });
-      } else {
+      const onReady = function () {
         probe();
+        // Second quick heartbeat once auth module has hydrated local session token
+        setTimeout(function () { sendBeaconPing('/api/heartbeat'); }, 1200);
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', onReady, { once: true });
+      } else {
+        onReady();
       }
+      window.addEventListener('academy:auth-change', function () {
+        sendBeaconPing('/api/heartbeat');
+      });
       const hbTimer = setInterval(function () {
         if (document.visibilityState === 'visible') sendBeaconPing('/api/heartbeat');
       }, 60000);
