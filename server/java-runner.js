@@ -14,6 +14,8 @@ const MAX_BODY = 640 * 1024;        // 640 Ko de JSON max
 const MAX_SOURCE = 320 * 1024;      // 320 Ko de code Java total max
 const MAX_FILES = 60;               // 60 fichiers max par projet
 const MAX_STDIN = 24 * 1024;        // 24 Ko d'entrée standard max
+const MAX_ARGS = 32;                // 32 arguments CLI max
+const MAX_ARG_LEN = 256;            // 256 caractères max par argument CLI
 const MAX_OUTPUT = 400 * 1024;      // 400 Ko de sortie max (par flux)
 const COMPILE_TIMEOUT = 15000;
 const RUN_TIMEOUT = 8000;
@@ -228,6 +230,15 @@ async function handleRun(req, res) {
     return;
   }
 
+  const compileOnly = Boolean(payload.compileOnly);
+  const cliArgs = [];
+  if (Array.isArray(payload.args)) {
+    for (let i = 0; i < Math.min(payload.args.length, MAX_ARGS); i++) {
+      const a = String(payload.args[i] == null ? '' : payload.args[i]).replace(/\0/g, '').slice(0, MAX_ARG_LEN);
+      cliArgs.push(a);
+    }
+  }
+
   // Supporte à la fois le format projet multi-fichiers ({ files: [{ path, content }], mainClass })
   // et le format historique fichier unique ({ source }).
   const normalizedFiles = [];
@@ -359,10 +370,37 @@ async function handleRun(req, res) {
     const activeFile = typeof payload.activeFile === 'string' ? sanitizeRelPath(payload.activeFile) : '';
     const entryClass = pickEntryClass(javaMetas, outDir, requestedMain, activeFile);
 
+    if (compileOnly) {
+      const compiledClasses = [];
+      (function collectClasses(dir, prefix) {
+        let entries = [];
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_e) { return; }
+        entries.forEach(function (ent) {
+          const rel = prefix ? (prefix + '.' + ent.name) : ent.name;
+          if (ent.isDirectory()) collectClasses(path.join(dir, ent.name), rel);
+          else if (ent.isFile() && ent.name.endsWith('.class')) compiledClasses.push(rel.slice(0, -6));
+        });
+      })(outDir, '');
+      sendJson(res, 200, {
+        provider: 'local',
+        runner: javaInfo.version,
+        mainClass: entryClass,
+        compileOnly: true,
+        compiledClasses: compiledClasses.sort(),
+        stdout: '',
+        stderr: '',
+        compileOutput: compileOutput,
+        exitCode: 0,
+        timedOut: false,
+        timeMs: compile.timeMs
+      });
+      return;
+    }
+
     // 2) Exécution
     const run = await runProcess(
       'java',
-      ['-Xmx256m', '-Xss512k', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', outDir, entryClass],
+      ['-Xmx256m', '-Xss512k', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', outDir, entryClass].concat(cliArgs),
       { timeout: RUN_TIMEOUT, input: stdin, cwd: projectDir }
     );
 

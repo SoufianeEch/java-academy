@@ -232,11 +232,13 @@ Programmation Orientee Objet
     sidebarCollapsed: true,
     sidebarFilter: 'all',
     workspaceMode: 'split',
-    explorerOpen: false,
-    explorerWidth: null,
-    consoleHeight: 200,
-    consoleCollapsed: true,
+    explorerOpen: true,
+    explorerWidth: 215,
+    consoleHeight: 250,
+    consoleCollapsed: false,
+    consoleTab: 'console', // 'console' | 'terminal' | 'problems' | 'uml' | 'history'
     stdinOpen: false,
+    cliArgs: '',
     openChapters: {},
     courseWidth: null,
     revisionMode: false,
@@ -320,11 +322,13 @@ Programmation Orientee Objet
     if (typeof g.codeColor === 'boolean') st.codeColor = g.codeColor;
     else if (typeof s.codeColor === 'boolean') st.codeColor = s.codeColor;
     st.codeColor = typeof s.codeColor === 'boolean' ? s.codeColor : true;
-    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : false;
-    st.explorerWidth = (typeof s.explorerWidth === 'number' && s.explorerWidth >= 176 && s.explorerWidth <= 340) ? Math.round(s.explorerWidth) : null;
-    st.consoleHeight = (typeof s.consoleHeight === 'number' && s.consoleHeight >= 110 && s.consoleHeight <= 520) ? s.consoleHeight : 200;
-    st.consoleCollapsed = typeof s.consoleCollapsed === 'boolean' ? s.consoleCollapsed : true;
+    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : true;
+    st.explorerWidth = (typeof s.explorerWidth === 'number' && s.explorerWidth >= 176 && s.explorerWidth <= 340) ? Math.round(s.explorerWidth) : 215;
+    st.consoleHeight = (typeof s.consoleHeight === 'number' && s.consoleHeight >= 110 && s.consoleHeight <= 520) ? s.consoleHeight : 250;
+    st.consoleCollapsed = typeof s.consoleCollapsed === 'boolean' ? s.consoleCollapsed : false;
+    st.consoleTab = ['console', 'terminal', 'problems', 'uml', 'history'].indexOf(s.consoleTab) !== -1 ? s.consoleTab : 'console';
     st.stdinOpen = !!s.stdinOpen;
+    st.cliArgs = typeof s.cliArgs === 'string' ? s.cliArgs : '';
     st.openChapters = (s.openChapters && typeof s.openChapters === 'object') ? s.openChapters : {};
     st.courseWidth = (typeof s.courseWidth === 'number' && s.courseWidth >= 0.25 && s.courseWidth <= 0.75) ? s.courseWidth : null;
     st.revisionMode = !!s.revisionMode;
@@ -440,7 +444,9 @@ Programmation Orientee Objet
       explorerWidth: st.explorerWidth,
       consoleHeight: st.consoleHeight,
       consoleCollapsed: st.consoleCollapsed,
+      consoleTab: st.consoleTab,
       stdinOpen: st.stdinOpen,
+      cliArgs: st.cliArgs,
       openChapters: st.openChapters,
       courseWidth: st.courseWidth,
       revisionMode: st.revisionMode,

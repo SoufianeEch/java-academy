@@ -58,6 +58,118 @@
 
   let monacoLspRegistered = false;
 
+  /* ---------------------- Snippets & Formateur Java ------------------------ */
+  const JAVA_SNIPPETS = [
+    { label: 'psvm', detail: 'public static void main(String[] args)', body: 'public static void main(String[] args) {\n    ${1:// code}\n}' },
+    { label: 'sout', detail: 'System.out.println(…)', body: 'System.out.println(${1:""});' },
+    { label: 'souf', detail: 'System.out.printf(…)', body: 'System.out.printf("${1:%s}%n", ${2:val});' },
+    { label: 'serr', detail: 'System.err.println(…)', body: 'System.err.println(${1:""});' },
+    { label: 'fori', detail: 'Boucle for indexée', body: 'for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n    ${3}\n}' },
+    { label: 'fore', detail: 'Boucle for-each', body: 'for (${1:var} ${2:item} : ${3:collection}) {\n    ${4}\n}' },
+    { label: 'tryc', detail: 'Bloc try / catch', body: 'try {\n    ${1}\n} catch (${2:Exception} e) {\n    System.err.println(e.getMessage());\n}' },
+    { label: 'tryres', detail: 'try-with-resources', body: 'try (${1:var res = ...}) {\n    ${2}\n} catch (${3:Exception} e) {\n    e.printStackTrace();\n}' },
+    { label: 'cls', detail: 'Déclaration de classe', body: 'public class ${1:MaClasse} {\n    private ${2:String} ${3:nom};\n\n    public ${1:MaClasse}(${2:String} ${3:nom}) {\n        this.${3:nom} = ${3:nom};\n    }\n}' },
+    { label: 'rec', detail: 'Java Record (JDK 16+)', body: 'public record ${1:Point}(${2:int x}, ${3:int y}) {}' },
+    { label: 'iface', detail: 'Interface Java', body: 'public interface ${1:MonInterface} {\n    ${2:void executer();}\n}' },
+    { label: 'stream', detail: 'Pipeline Stream API', body: '${1:liste}.stream()\n    .filter(${2:x -> x != null})\n    .map(${3:Object::toString})\n    .toList();' },
+    { label: 'scan', detail: 'Scanner(System.in)', body: 'Scanner ${1:sc} = new Scanner(System.in);\nString ${2:ligne} = ${1:sc}.nextLine();' },
+    { label: 'list', detail: 'List<T> = new ArrayList<>()', body: 'List<${1:String}> ${2:liste} = new ArrayList<>();' },
+    { label: 'map', detail: 'Map<K, V> = new HashMap<>()', body: 'Map<${1:String}, ${2:Integer}> ${3:map} = new HashMap<>();' },
+    { label: 'thread', detail: 'Runnable / Thread', body: 'Thread ${1:t} = new Thread(() -> {\n    ${2:System.out.println(Thread.currentThread().getName());}\n});\n${1:t}.start();' },
+    { label: 'jdbc', detail: 'Connexion JDBC try-with-resources', body: 'try (Connection conn = DriverManager.getConnection(${1:url}, ${2:user}, ${3:pass});\n     PreparedStatement ps = conn.prepareStatement(${4:"SELECT * FROM ..."})) {\n    ResultSet rs = ps.executeQuery();\n    while (rs.next()) {\n        ${5}\n    }\n}' }
+  ];
+
+  const JAVA_CORE_TYPES = [
+    'String', 'System', 'Scanner', 'List', 'ArrayList', 'LinkedList', 'Map', 'HashMap',
+    'Set', 'HashSet', 'Optional', 'Stream', 'Collectors', 'Comparator', 'Collections',
+    'Arrays', 'Path', 'Files', 'Thread', 'Runnable', 'ExecutorService', 'Executors',
+    'CompletableFuture', 'RuntimeException', 'IllegalArgumentException', 'IOException',
+    'LocalDate', 'LocalDateTime', 'Duration', 'BigDecimal', 'StringBuilder'
+  ];
+
+  /** Formate proprement un fichier Java (indentation 4 espaces, accolades, commentaires préservés). */
+  function formatJavaCode(source) {
+    const lines = String(source || '').replace(/\r\n?/g, '\n').split('\n');
+    let depth = 0;
+    let inBlockComment = false;
+    const out = [];
+
+    function countBracesOutsideStrings(line) {
+      let open = 0;
+      let close = 0;
+      let inStr = false;
+      let inChr = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        const next = line[i + 1];
+        if (inBlockComment) {
+          if (ch === '*' && next === '/') { inBlockComment = false; i++; }
+          continue;
+        }
+        if (inStr) {
+          if (ch === '\\') { i++; continue; }
+          if (ch === '"') inStr = false;
+          continue;
+        }
+        if (inChr) {
+          if (ch === '\\') { i++; continue; }
+          if (ch === "'") inChr = false;
+          continue;
+        }
+        if (ch === '/' && next === '/') break;
+        if (ch === '/' && next === '*') { inBlockComment = true; i++; continue; }
+        if (ch === '"') { inStr = true; continue; }
+        if (ch === "'") { inChr = true; continue; }
+        if (ch === '{') open++;
+        else if (ch === '}') close++;
+      }
+      return { open: open, close: close };
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (!trimmed) {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        continue;
+      }
+      const wasInComment = inBlockComment;
+      let leadingClose = 0;
+      if (!wasInComment) {
+        const m = trimmed.match(/^\}+/);
+        if (m) leadingClose = m[0].length;
+      }
+      const isCase = !wasInComment && /^(case\b.*:|default\s*:)/.test(trimmed);
+      const lineDepth = Math.max(0, depth - leadingClose - (isCase ? 1 : 0));
+      const commentPad = wasInComment && trimmed.startsWith('*') ? ' ' : '';
+      out.push('    '.repeat(lineDepth) + commentPad + trimmed);
+
+      const delta = countBracesOutsideStrings(trimmed);
+      depth = Math.max(0, depth + delta.open - delta.close);
+    }
+
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.join('\n') + '\n';
+  }
+  JA.formatJavaCode = formatJavaCode;
+
+  function collectProjectJavaSymbols() {
+    const types = new Set();
+    const methods = new Set();
+    const map = (JA.state && JA.state.codeByFile) || {};
+    Object.keys(map).forEach(function (p) {
+      if (!p.endsWith('.java')) return;
+      const src = String(map[p] || '');
+      let m;
+      const typeRe = /\b(?:class|interface|record|enum)\s+([A-Z][A-Za-z0-9_$]*)/g;
+      while ((m = typeRe.exec(src)) !== null) types.add(m[1]);
+      const methRe = /\b(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:[\w<>\[\]?,\s]+)\s+([a-z][A-Za-z0-9_$]*)\s*\([^)]*\)\s*(?:throws\s+[\w,\s]+)?\{/g;
+      while ((m = methRe.exec(src)) !== null) {
+        if (!/^(if|for|while|switch|catch|synchronized)$/.test(m[1])) methods.add(m[1]);
+      }
+    });
+    return { types: Array.from(types), methods: Array.from(methods) };
+  }
+
   function lspMarkdown(contents) {
     if (contents == null) return '';
     if (typeof contents === 'string') return contents;
@@ -127,47 +239,85 @@
     monaco.languages.registerCompletionItemProvider('java', {
       triggerCharacters: ['.', '@', '(', '<', ':'],
       provideCompletionItems: async function (model, position, _context, token) {
-        if (!JA.LSP || !JA.LSP.isReady()) return { suggestions: [] };
-        let result;
-        try {
-          result = await JA.LSP.complete(getCurrentFile(), position.lineNumber - 1, position.column - 1, token);
-        } catch (_e) {
-          return { suggestions: [] };
-        }
-        if (token && token.isCancellationRequested) return { suggestions: [] };
-        if (!result) return { suggestions: [] };
-        const items = Array.isArray(result) ? result : (result.items || []);
         const word = model.getWordUntilPosition(position);
         const defaultRange = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
-        const suggestions = [];
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (!item || typeof item.label !== 'string') continue;
-          let insertText = item.insertText != null ? item.insertText : item.label;
-          let range = defaultRange;
-          if (item.textEdit && typeof item.textEdit.newText === 'string') {
-            insertText = item.textEdit.newText;
-            const r = item.textEdit.range || item.textEdit.insert || item.textEdit.replace;
-            if (r && r.start && r.end) range = toMonacoRange(monaco, r);
-          }
-          const snippet = item.insertTextFormat === 2;
-          const suggestion = {
-            label: item.label,
-            kind: K[kindMap[item.kind] || 'Text'] || K.Text,
-            insertText: insertText,
-            range: range,
-            detail: item.detail,
-            documentation: lspDocumentation(item.documentation),
-            filterText: item.filterText || item.label,
-            sortText: item.sortText || String(i),
-            insertTextRules: snippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
-            _lsp: item
-          };
-          if (item.preselect) suggestion.preselect = true;
-          if (Array.isArray(item.commitCharacters)) suggestion.commitCharacters = item.commitCharacters;
-          suggestions.push(suggestion);
+        const lineUntil = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+        const isDot = /\.\w*$/.test(lineUntil);
+
+        // 1. Snippets + symboles locaux disponibles instantanément (même sans jdtls)
+        const localSuggestions = [];
+        if (!isDot) {
+          JAVA_SNIPPETS.forEach(function (sn) {
+            localSuggestions.push({
+              label: sn.label,
+              kind: K.Snippet,
+              detail: sn.detail,
+              documentation: { value: '```java\n' + sn.body.replace(/\$\{\d+:?([^}]*)\}/g, '$1') + '\n```' },
+              insertText: sn.body,
+              insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+              sortText: '01_' + sn.label,
+              range: defaultRange
+            });
+          });
         }
-        return { suggestions: suggestions, incomplete: !!(result && result.isIncomplete) };
+
+        // 2. Si le serveur LSP jdtls est prêt, prioriser ses complétions sémantiques
+        if (JA.LSP && JA.LSP.isReady()) {
+          let result;
+          try {
+            result = await JA.LSP.complete(getCurrentFile(), position.lineNumber - 1, position.column - 1, token);
+          } catch (_e) {
+            result = null;
+          }
+          if (token && token.isCancellationRequested) return { suggestions: [] };
+          if (result) {
+            const items = Array.isArray(result) ? result : (result.items || []);
+            const suggestions = localSuggestions.slice();
+            for (let i = 0; i < items.length; i++) {
+              const item = items[i];
+              if (!item || typeof item.label !== 'string') continue;
+              let insertText = item.insertText != null ? item.insertText : item.label;
+              let range = defaultRange;
+              if (item.textEdit && typeof item.textEdit.newText === 'string') {
+                insertText = item.textEdit.newText;
+                const r = item.textEdit.range || item.textEdit.insert || item.textEdit.replace;
+                if (r && r.start && r.end) range = toMonacoRange(monaco, r);
+              }
+              const snippet = item.insertTextFormat === 2;
+              const suggestion = {
+                label: item.label,
+                kind: K[kindMap[item.kind] || 'Text'] || K.Text,
+                insertText: insertText,
+                range: range,
+                detail: item.detail,
+                documentation: lspDocumentation(item.documentation),
+                filterText: item.filterText || item.label,
+                sortText: item.sortText || ('10_' + String(i).padStart(4, '0')),
+                insertTextRules: snippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+                _lsp: item
+              };
+              if (item.preselect) suggestion.preselect = true;
+              if (Array.isArray(item.commitCharacters)) suggestion.commitCharacters = item.commitCharacters;
+              suggestions.push(suggestion);
+            }
+            return { suggestions: suggestions, incomplete: !!(result && result.isIncomplete) };
+          }
+        }
+
+        // 3. Repli hors-ligne : types du projet + API Java standard
+        const syms = collectProjectJavaSymbols();
+        syms.types.forEach(function (t) {
+          localSuggestions.push({ label: t, kind: K.Class, detail: 'Classe du projet', insertText: t, sortText: '05_' + t, range: defaultRange });
+        });
+        syms.methods.forEach(function (m) {
+          localSuggestions.push({ label: m, kind: K.Method, detail: 'Méthode du projet', insertText: m + '($1)', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, sortText: '08_' + m, range: defaultRange });
+        });
+        if (!isDot) {
+          JAVA_CORE_TYPES.forEach(function (t) {
+            localSuggestions.push({ label: t, kind: K.Class, detail: 'JDK', insertText: t, sortText: '15_' + t, range: defaultRange });
+          });
+        }
+        return { suggestions: localSuggestions };
       },
       resolveCompletionItem: async function (item) {
         if (!JA.LSP || !JA.LSP.isReady() || !item || !item._lsp || !item._lsp.data) return item;
@@ -240,6 +390,7 @@
     let suppressChange = false;
     let currentFile = opts.initialFile || (JA.state && JA.state.activeTab) || 'src/Main.java';
     const diagnosticsByFile = new Map();
+    const compileDiagsByFile = new Map();
     let fallbackSuggest = null;
     let fallbackSuggestEl = null;
     let fallbackHoverEl = null;
@@ -318,22 +469,44 @@
     }
 
     function renderDiagnostics() {
-      const list = diagnosticsByFile.get(currentFile) || [];
+      const lspList = diagnosticsByFile.get(currentFile) || [];
+      const javacList = compileDiagsByFile.get(currentFile) || [];
       if (isMonacoActive()) {
         hideFallbackDiag();
         const model = monacoEditor.getModel();
         if (model && monacoApi) {
-          monacoApi.editor.setModelMarkers(model, 'java-lsp', list.map(function (d) { return toMarker(monacoApi, d); }));
+          monacoApi.editor.setModelMarkers(model, 'java-lsp', lspList.map(function (d) { return toMarker(monacoApi, d); }));
+          monacoApi.editor.setModelMarkers(model, 'java-javac', javacList.map(function (d) {
+            const ln = Math.max(1, Math.min(model.getLineCount(), d.line || 1));
+            const col = Math.max(1, d.column || 1);
+            return {
+              severity: markerSeverity(monacoApi, d.severity || 1),
+              startLineNumber: ln,
+              startColumn: col,
+              endLineNumber: ln,
+              endColumn: Math.max(col + 1, model.getLineMaxColumn(ln)),
+              message: String(d.message || ''),
+              source: 'javac'
+            };
+          }));
         }
         return;
       }
+      const list = lspList.concat(javacList.map(function (d) {
+        return {
+          range: { start: { line: Math.max(0, (d.line || 1) - 1), character: Math.max(0, (d.column || 1) - 1) }, end: { line: Math.max(0, (d.line || 1) - 1), character: Math.max(1, d.column || 1) } },
+          severity: d.severity || 1,
+          message: d.message,
+          source: 'javac'
+        };
+      }));
       if (!list.length) {
         hideFallbackDiag();
         return;
       }
       const el = ensureFallbackDiagEl();
       const esc = JA.escapeHtml;
-      el.innerHTML = '<div class="lsp-diag-head">' + list.length + ' diagnostic' + (list.length > 1 ? 's' : '') + ' jdtls</div>' +
+      el.innerHTML = '<div class="lsp-diag-head">' + list.length + ' diagnostic' + (list.length > 1 ? 's' : '') + '</div>' +
         list.slice(0, 30).map(function (d, idx) {
           const line = d.range && d.range.start ? d.range.start.line + 1 : 1;
           const col = d.range && d.range.start ? d.range.start.character + 1 : 1;
@@ -663,6 +836,7 @@
       JA.LSP.onDiagnostics(function (info) {
         diagnosticsByFile.set(info.filePath, info.diagnostics || []);
         if (info.filePath === currentFile) renderDiagnostics();
+        if (JA.renderProblemsPanel) JA.renderProblemsPanel();
       });
     }
 
@@ -704,6 +878,54 @@
       focus: function () {
         if (monacoEditor) monacoEditor.focus();
         else if (textarea) textarea.focus();
+      },
+      revealPosition: function (line, col) {
+        const ln = Math.max(1, Number(line) || 1);
+        const cl = Math.max(1, Number(col) || 1);
+        if (monacoEditor) {
+          const model = monacoEditor.getModel();
+          const safeLine = model ? Math.min(model.getLineCount(), ln) : ln;
+          monacoEditor.revealLineInCenter(safeLine);
+          monacoEditor.setPosition({ lineNumber: safeLine, column: cl });
+          monacoEditor.focus();
+          return;
+        }
+        if (textarea) {
+          const off = offsetForPosition(textarea.value, ln - 1, cl - 1);
+          textarea.focus();
+          textarea.selectionStart = off;
+          textarea.selectionEnd = off;
+          const cs = getComputedStyle(textarea);
+          const lh = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.65);
+          textarea.scrollTop = Math.max(0, (ln - 1) * lh - textarea.clientHeight / 2);
+          if (gutter) gutter.scrollTop = textarea.scrollTop;
+          updateCursorFromTextarea();
+        }
+      },
+      setCompileDiagnostics: function (list) {
+        compileDiagsByFile.clear();
+        (list || []).forEach(function (d) {
+          if (!d || !d.filePath) return;
+          if (!compileDiagsByFile.has(d.filePath)) compileDiagsByFile.set(d.filePath, []);
+          compileDiagsByFile.get(d.filePath).push(d);
+        });
+        renderDiagnostics();
+      },
+      getAllLspDiagnostics: function () {
+        const out = [];
+        diagnosticsByFile.forEach(function (list, fp) {
+          (list || []).forEach(function (d) {
+            out.push({
+              filePath: fp,
+              line: d.range && d.range.start ? d.range.start.line + 1 : 1,
+              column: d.range && d.range.start ? d.range.start.character + 1 : 1,
+              severity: d.severity || 1,
+              message: String(d.message || ''),
+              source: d.source || 'jdtls'
+            });
+          });
+        });
+        return out;
       },
       layout: function () {
         if (monacoEditor) monacoEditor.layout();
@@ -823,6 +1045,12 @@
 
           monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
             onRun();
+          });
+          monacoEditor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, function () {
+            if (JA.compileCode) JA.compileCode();
+          });
+          monacoEditor.addCommand(monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, function () {
+            if (JA.formatActiveJavaFile) JA.formatActiveJavaFile();
           });
           monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Space, function () {
             monacoEditor.trigger('lsp', 'editor.action.triggerSuggest', {});
