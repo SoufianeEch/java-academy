@@ -149,6 +149,37 @@ function createAnalyticsDb(opts) {
             upsertHour.run(hourKey, hourKey.slice(0, 10), Number(hourly[hourKey]) || 0);
           }
         });
+
+        // One-time import of legacy traffic.json recent events so "Trafic par IP" keeps historical rows
+        const recentDone = db.prepare("SELECT v FROM meta_kv WHERE k = 'legacy_recent_migrated'").get();
+        if (!recentDone && Array.isArray(legacy && legacy.recent) && legacy.recent.length) {
+          const ins = db.prepare(`
+            INSERT INTO traffic_events(
+              ts_ms, day, hour, method, path, route_bucket, page, status, status_group,
+              ms, visitor_hash, ip_hash, user_type, email, country_code, country, region, city
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          legacy.recent.forEach(function (ev) {
+            if (!ev || !ev.ts) return;
+            const tsMs = Date.parse(ev.ts);
+            if (!Number.isFinite(tsMs)) return;
+            const iso = new Date(tsMs).toISOString();
+            const day = iso.slice(0, 10);
+            const hour = iso.slice(0, 13) + ':00';
+            const status = Number(ev.status) || 200;
+            const sGroup = status >= 500 ? '5xx' : (status >= 400 ? '4xx' : (status >= 300 ? '3xx' : '2xx'));
+            const p = String(ev.path || '/');
+            const routeBucket = ev.routeBucket || (p.startsWith('/api/') ? p.split('/').slice(0, 3).join('/') : 'pages');
+            ins.run(
+              tsMs, day, hour, String(ev.method || 'GET'), p, routeBucket, String(ev.page || ''),
+              status, sGroup, Number(ev.ms) || 0,
+              String(ev.ipHash || 'legacy'), String(ev.ipHash || 'unknown'),
+              ev.email ? 'verified' : (ev.userType || 'guest'), String(ev.email || ''),
+              String(ev.countryCode || 'XX'), String(ev.country || 'Unknown'), '', String(ev.city || '')
+            );
+          });
+          db.prepare("INSERT OR REPLACE INTO meta_kv(k, v) VALUES ('legacy_recent_migrated', ?)").run(new Date().toISOString());
+        }
       }
     } catch (_e) { /* ignore malformed legacy file */ }
   }

@@ -862,8 +862,32 @@ async function handleAdmin(req, res, meta) {
       userType: urlObj.searchParams.get('userType') || 'all'
     };
     const dbEvents = analyticsDb.available ? analyticsDb.queryTrafficEvents(filters, 300) : [];
-    const hasFilter = Boolean(filters.from || filters.to || filters.country !== 'all' || filters.page !== 'all' || filters.route !== 'all' || filters.userType !== 'all');
-    const events = (hasFilter || dbEvents.length) ? dbEvents : recentEvents;
+    const memFiltered = recentEvents.filter(function (e) {
+      const day = String(e.ts || '').slice(0, 10);
+      if (filters.from && day && day < filters.from) return false;
+      if (filters.to && day && day > filters.to) return false;
+      if (filters.country !== 'all' && (e.countryCode || 'XX') !== filters.country) return false;
+      if (filters.page !== 'all' && (e.page || '') !== filters.page) return false;
+      if (filters.route !== 'all' && (e.routeBucket || '') !== filters.route) return false;
+      if (filters.userType !== 'all') {
+        const ut = e.userType || (e.email ? 'verified' : 'guest');
+        if (ut !== filters.userType) return false;
+      }
+      return true;
+    });
+
+    // Merge SQLite events + in-memory recentEvents (deduplicated) so no legacy or recent IP rows are lost
+    const seen = new Set();
+    const events = [];
+    dbEvents.concat(memFiltered).forEach(function (e) {
+      const key = String(e.ts || '') + '|' + String(e.ipHash || '') + '|' + String(e.path || '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      events.push(e);
+    });
+    events.sort(function (a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); });
+    if (events.length > 300) events.length = 300;
+
     return sendJson(res, 200, {
       ok: true,
       filters: filters,
