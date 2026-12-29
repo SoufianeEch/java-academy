@@ -315,23 +315,75 @@ function createAnalyticsDb(opts) {
 
   /* ------------------------------ Presence ------------------------------- */
   function touchPresence(info) {
-    const key = String((info && (info.visitorHash || info.ipHash)) || '');
-    if (!key) return;
     const now = Date.now();
-    const prev = presence.get(key);
-    const nextEmail = String((info && info.email) || (prev && prev.email) || '').trim().toLowerCase();
+    prunePresence(now);
+    const ipHash = String((info && info.ipHash) || '').trim().toLowerCase();
+    const visitorHash = String((info && info.visitorHash) || '').trim();
+    const incomingEmail = String((info && info.email) || '').trim().toLowerCase();
+
+    let key = '';
+    let prev = null;
+
+    if (incomingEmail) {
+      key = 'email:' + incomingEmail;
+      prev = presence.get(key) || null;
+      // Merge & remove any guest entry sharing this ipHash so the same IP never shows up as 2 users
+      if (ipHash && ipHash !== 'unknown') {
+        const guestKey = 'ip:' + ipHash;
+        const guestPrev = presence.get(guestKey);
+        if (guestPrev) {
+          presence.delete(guestKey);
+          if (!prev) {
+            prev = guestPrev;
+          } else {
+            prev.firstSeenMs = Math.min(prev.firstSeenMs || now, guestPrev.firstSeenMs || now);
+            if (!prev.city && guestPrev.city) prev.city = guestPrev.city;
+            if ((!prev.countryCode || prev.countryCode === 'XX') && guestPrev.countryCode && guestPrev.countryCode !== 'XX') {
+              prev.countryCode = guestPrev.countryCode;
+              prev.country = guestPrev.country;
+            }
+          }
+        }
+      }
+    } else if (ipHash && ipHash !== 'unknown') {
+      // If a verified user is already active on this exact ipHash, update them instead of creating a duplicate guest entry
+      let matchedKey = '';
+      for (const [k, v] of presence.entries()) {
+        if (k.startsWith('email:') && v && v.ipHash === ipHash) {
+          matchedKey = k;
+          prev = v;
+          break;
+        }
+      }
+      key = matchedKey || ('ip:' + ipHash);
+      if (!prev) prev = presence.get(key) || null;
+    } else if (visitorHash) {
+      key = 'vis:' + visitorHash;
+      prev = presence.get(key) || null;
+    }
+    if (!key) return;
+
+    const nextEmail = incomingEmail || (prev && prev.email) || '';
     const isVerified = Boolean(nextEmail) || (info && info.userType === 'verified') || (prev && prev.userType === 'verified');
+    const nextGeoCode = (info && info.countryCode && info.countryCode !== 'XX')
+      ? String(info.countryCode)
+      : String((prev && prev.countryCode) || (info && info.countryCode) || 'XX');
+    const nextCountry = (info && info.country && info.country !== 'Unknown')
+      ? String(info.country)
+      : String((prev && prev.country) || (info && info.country) || 'Unknown');
+    const nextCity = String((info && info.city) || (prev && prev.city) || '');
+
     presence.set(key, {
-      visitorHash: key,
+      visitorHash: visitorHash || (prev && prev.visitorHash) || key,
       firstSeenMs: (prev && prev.firstSeenMs) ? prev.firstSeenMs : now,
       lastSeenMs: now,
-      ipHash: String((info && info.ipHash) || (prev && prev.ipHash) || ''),
+      ipHash: ipHash || (prev && prev.ipHash) || '',
       email: nextEmail,
       page: String((info && info.page) || (prev && prev.page) || ''),
       userType: isVerified ? 'verified' : 'guest',
-      countryCode: String((info && info.countryCode) || (prev && prev.countryCode) || 'XX'),
-      country: String((info && info.country) || (prev && prev.country) || 'Unknown'),
-      city: String((info && info.city) || (prev && prev.city) || '')
+      countryCode: nextGeoCode,
+      country: nextCountry,
+      city: nextCity
     });
     if (presence.size > 5000) prunePresence(now);
   }
@@ -347,13 +399,40 @@ function createAnalyticsDb(opts) {
     const now = Date.now();
     prunePresence(now);
     const f = filters || {};
+
+    // Deduplicate by canonical identity (email or ipHash) as a safety net so one IP never double-counts
+    const deduped = new Map();
+    for (const v of presence.values()) {
+      if (!v) continue;
+      const ipKey = (v.ipHash && v.ipHash !== 'unknown') ? String(v.ipHash).toLowerCase() : '';
+      const emailKey = v.email ? ('email:' + String(v.email).toLowerCase()) : '';
+      const dKey = emailKey || (ipKey ? ('ip:' + ipKey) : ('vis:' + (v.visitorHash || '')));
+      const prev = deduped.get(dKey);
+      if (!prev || v.lastSeenMs > prev.lastSeenMs) {
+        deduped.set(dKey, prev ? Object.assign({}, prev, v, {
+          firstSeenMs: Math.min(prev.firstSeenMs || now, v.firstSeenMs || now),
+          lastSeenMs: Math.max(prev.lastSeenMs || 0, v.lastSeenMs || 0)
+        }) : v);
+      }
+    }
+    // If both a verified email entry and a guest ip entry share the same ipHash, drop the redundant guest entry
+    const verifiedIps = new Set();
+    for (const v of deduped.values()) {
+      if (v.email && v.ipHash && v.ipHash !== 'unknown') verifiedIps.add(String(v.ipHash).toLowerCase());
+    }
+    for (const [k, v] of deduped.entries()) {
+      if (k.startsWith('ip:') && v.ipHash && verifiedIps.has(String(v.ipHash).toLowerCase())) {
+        deduped.delete(k);
+      }
+    }
+
     const byPage = {};
     const byCountry = {};
     const users = [];
     let activeTotal = 0;
     let activeFiltered = 0;
 
-    for (const v of presence.values()) {
+    for (const v of deduped.values()) {
       activeTotal++;
       if (f.country && f.country !== 'all' && v.countryCode !== f.country) continue;
       if (f.page && f.page !== 'all' && v.page !== f.page) continue;
@@ -379,8 +458,9 @@ function createAnalyticsDb(opts) {
     }
 
     users.sort(function (a, b) {
+      if (a.idleSec !== b.idleSec) return a.idleSec - b.idleSec;
       if (a.userType !== b.userType) return a.userType === 'verified' ? -1 : 1;
-      return a.idleSec - b.idleSec;
+      return b.sessionSec - a.sessionSec;
     });
 
     return {
@@ -413,6 +493,7 @@ function createAnalyticsDb(opts) {
     touchPresence({
       visitorHash: ev.visitorHash,
       ipHash: ev.ipHash,
+      email: ev.email || '',
       page: ev.page || '',
       userType: ev.userType,
       countryCode: ev.countryCode,
@@ -447,6 +528,7 @@ function createAnalyticsDb(opts) {
     touchPresence({
       visitorHash: pv.visitorHash,
       ipHash: pv.ipHash,
+      email: pv.email || '',
       page: pv.page,
       userType: pv.userType,
       countryCode: pv.countryCode,

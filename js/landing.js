@@ -10,9 +10,14 @@
       var base = (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === 'java-academy-production.up.railway.app')
         ? '' : 'https://java-academy-production.up.railway.app';
       var sendPing = function (ep) {
+        var hdrs = { 'Content-Type': 'application/json' };
+        try {
+          var rawAuth = JSON.parse(localStorage.getItem('academy:auth:v1') || 'null');
+          if (rawAuth && rawAuth.access_token) hdrs.Authorization = 'Bearer ' + String(rawAuth.access_token);
+        } catch (_e) {}
         fetch(base + ep, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: hdrs,
           body: JSON.stringify({ page: 'index' }),
           keepalive: true
         }).catch(function () {});

@@ -604,6 +604,7 @@ function recordPageview(pageKey, req) {
       page: clean,
       visitorHash: meta.visitorHash,
       ipHash: meta.ipHash,
+      email: email,
       userType: meta.userType,
       countryCode: meta.countryCode,
       country: meta.country,

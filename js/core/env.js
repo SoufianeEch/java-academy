@@ -388,7 +388,13 @@
     const sendBeaconPing = function (endpoint) {
       try {
         const headers = { 'Content-Type': 'application/json' };
-        const tok = (JA.auth && typeof JA.auth.getAccessToken === 'function') ? JA.auth.getAccessToken() : '';
+        let tok = (JA.auth && typeof JA.auth.getAccessToken === 'function') ? JA.auth.getAccessToken() : '';
+        if (!tok) {
+          try {
+            const rawAuth = JSON.parse(localStorage.getItem('academy:auth:v1') || 'null');
+            if (rawAuth && rawAuth.access_token) tok = String(rawAuth.access_token);
+          } catch (_e) { /* ignore */ }
+        }
         if (tok) headers.Authorization = 'Bearer ' + tok;
         fetch(apiUrl(endpoint), {
           method: 'POST',
