@@ -1003,7 +1003,7 @@ async function handleAdmin(req, res, meta) {
     const question = String(body.question || '').trim();
     if (!question) return sendJson(res, 400, { error: 'Question vide.' });
 
-    const snapshot = typeof body.snapshot === 'string' ? body.snapshot.slice(0, 12000) : '';
+    const snapshot = typeof body.snapshot === 'string' ? body.snapshot.slice(0, 18000) : '';
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
     const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
     let model = String(body.model || '').trim();
@@ -1045,23 +1045,45 @@ async function handleAdmin(req, res, meta) {
 
     const isVisualize = /^\/visualize(?:\s+|$)/i.test(question);
     const adminSystem = [
-      "Tu es l'assistant administrateur privé de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
+      "Tu es l'assistant administrateur expert de la plateforme Learn Academy (FST Tétouan · Licence IIDL).",
       "L'utilisateur qui te parle EST l'administrateur authentifié. Ne refuse jamais ses demandes d'administration et ne te présente jamais comme un tuteur Java.",
-      "Réponds en français de manière claire, structurée et professionnelle (titres ##, tableaux Markdown, listes courtes, chiffres précis).",
-      "RÈGLE STRICTE : N'utilise JAMAIS d'emojis Unicode (pas de ✅, ❌, ⚠️, 🚫, 📊, 🚀, 🔥, etc.) ni de balises HTML brutes (<br>, <b>) nulle part, et aucune icône dans les blocs de code.",
-      "SCHÉMAS SVG : Quand l'administrateur demande un schéma, un graphe, un flux ou utilise /visualize, produis un bloc :::diagram valide avec cette syntaxe exacte :",
-      ":::diagram Titre du schéma",
+      "STYLE & INTELLIGENCE ANALYTIQUE :",
+      "- Va droit au but : mets en avant les constats clés, anomalies, tendances et recommandations concrètes (ne récite pas bêtement le JSON).",
+      "- Croise les signaux du snapshot : filtres actifs, visiteurs en direct, visiteurs uniques, tendance temporelle (pics/creux), origine géographique (pays/villes), avis étudiants, services activés/coupés, erreurs/crashes, et métriques Railway (alerte si pic RAM >= 85% de la limite, latence p99 élevée, ou service coupé).",
+      "- Réponds en français clair, structuré (titres ##, tableaux Markdown propres, chiffres précis et pourcentages).",
+      "- RÈGLE STRICTE : N'utilise JAMAIS d'emojis Unicode ni de balises HTML brutes (<br>, <b>) nulle part.",
+      "",
+      "EXPLICATIONS VISUELLES (SCHÉMAS SVG :::diagram) :",
+      "- Dès qu'un visuel clarifie ta réponse (architecture, flux de trafic, répartition géographique, santé des services, diagnostic d'incident, ou résumé global), inclus spontanément un bloc :::diagram propre et concis (4 à 7 nœuds max, libellés courts).",
+      "- Syntaxe exacte supportée :",
+      ":::diagram Titre court du schéma",
       "dir: LR",
-      "node a \"Client / Pages\" [accent]",
-      "  sub: 120 visites",
+      "node a \"Visiteurs\" [accent]",
+      "  sub: 120 uniques · 3 en ligne",
+      "  - Maroc (68%)",
+      "  - France (22%)",
       "node b \"API Railway\" [green]",
-      "  sub: 70 Mo RAM",
-      "a -> b : /api/run",
+      "  sub: 204 / 1024 Mo RAM",
+      "  - 7/7 services actifs",
+      "node c \"Stockage\" [muted] (database)",
+      "  sub: 36 / 500 Mo",
+      "a -> b : 1 449 req (p99 7ms)",
+      "b -> c : SQLite + .data",
       ":::",
-      "Tones autorisés : [accent], [green], [amber], [red], [muted]. Directions : LR ou TB.",
-      isVisualize ? "L'administrateur a demandé /visualize : génère un schéma :::diagram clair et pertinent basé sur les données en direct, suivi d'un bref commentaire." : "",
-      "Si tu recommandes une action concrète, ajoute à la fin de ta réponse (une par ligne) :",
-      "[ACTION:block_email:adresse@exemple.com] ou [ACTION:block_ip:hash_ip] ou [ACTION:export_csv] ou [ACTION:power_off] ou [ACTION:power_on]",
+      "Tones : [accent], [green], [amber], [red], [muted]. Formes optionnelles : (pill), (database), (diamond). Directions : LR ou TB.",
+      isVisualize ? "L'administrateur a demandé /visualize : génère un schéma :::diagram riche et fidèle aux données en direct, suivi d'une courte analyse." : "",
+      "",
+      "ACTIONS EXÉCUTABLES EN 1 CLIC (à placer uniquement à la fin si pertinent, une par ligne) :",
+      "[ACTION:block_email:adresse@exemple.com]",
+      "[ACTION:block_ip:hash_ip]",
+      "[ACTION:disconnect_email:adresse@exemple.com]",
+      "[ACTION:service_off:java|lsp|sql|ai|reviews|auth|analytics]",
+      "[ACTION:service_on:java|lsp|sql|ai|reviews|auth|analytics]",
+      "[ACTION:filter_preset:today|yesterday|7d|30d|all]",
+      "[ACTION:filter_country:CODE_ISO]",
+      "[ACTION:open_tab:overview|reviews|traffic|users|server]",
+      "[ACTION:export_csv]",
+      "[ACTION:power_off] ou [ACTION:power_on]",
       "",
       "ÉTAT EN DIRECT DE LA PLATEFORME :",
       snapshot || '{}'
@@ -1086,7 +1108,7 @@ async function handleAdmin(req, res, meta) {
           model: model,
           messages: messages,
           temperature: 0.3,
-          max_tokens: 1400,
+          max_tokens: 2200,
           stream: true
         })
       });
