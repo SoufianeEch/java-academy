@@ -97,6 +97,13 @@ function createAnalyticsDb(opts) {
         unique_visitors INTEGER NOT NULL DEFAULT 0
       );
 
+      CREATE TABLE IF NOT EXISTS legacy_hourly (
+        hour TEXT PRIMARY KEY,
+        day TEXT NOT NULL,
+        requests INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_lh_day ON legacy_hourly(day);
+
       CREATE TABLE IF NOT EXISTS geo_cache (
         ip_hash TEXT PRIMARY KEY,
         country_code TEXT NOT NULL,
@@ -117,12 +124,10 @@ function createAnalyticsDb(opts) {
 
   function migrateLegacyTrafficOnce() {
     if (!db) return;
-    const done = db.prepare("SELECT v FROM meta_kv WHERE k = 'legacy_traffic_migrated'").get();
-    if (done) return;
     try {
       if (fs.existsSync(legacyTrafficPath)) {
         const legacy = JSON.parse(fs.readFileSync(legacyTrafficPath, 'utf8'));
-        const upsert = db.prepare(`
+        const upsertDay = db.prepare(`
           INSERT INTO daily_stats(day, requests, pageviews, unique_visitors)
           VALUES (?, ?, 0, 0)
           ON CONFLICT(day) DO UPDATE SET requests = MAX(requests, excluded.requests)
@@ -130,12 +135,22 @@ function createAnalyticsDb(opts) {
         const daily = (legacy && legacy.daily) || {};
         Object.keys(daily).forEach(function (dayKey) {
           if (/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
-            upsert.run(dayKey, Number(daily[dayKey]) || 0);
+            upsertDay.run(dayKey, Number(daily[dayKey]) || 0);
+          }
+        });
+        const upsertHour = db.prepare(`
+          INSERT INTO legacy_hourly(hour, day, requests)
+          VALUES (?, ?, ?)
+          ON CONFLICT(hour) DO UPDATE SET requests = MAX(requests, excluded.requests)
+        `);
+        const hourly = (legacy && legacy.hourly) || {};
+        Object.keys(hourly).forEach(function (hourKey) {
+          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(hourKey)) {
+            upsertHour.run(hourKey, hourKey.slice(0, 10), Number(hourly[hourKey]) || 0);
           }
         });
       }
     } catch (_e) { /* ignore malformed legacy file */ }
-    db.prepare("INSERT OR REPLACE INTO meta_kv(k, v) VALUES ('legacy_traffic_migrated', ?)").run(new Date().toISOString());
   }
 
   /* ------------------------------ Geo Cache ------------------------------ */
@@ -426,6 +441,10 @@ function createAnalyticsDb(opts) {
     }
     const granularity = (f.from && f.to && spanDays === 1) ? 'hour' : (spanDays > 62 ? 'month' : 'day');
 
+    const hasDimFilter = (f.country !== 'all') || (f.page !== 'all') || (f.route !== 'all') || (f.userType !== 'all');
+    let legacyDayTotal = 0;
+    let legacyOnlyDay = false;
+
     // Time-series buckets
     let series = [];
     if (granularity === 'hour') {
@@ -435,16 +454,42 @@ function createAnalyticsDb(opts) {
         GROUP BY hour ORDER BY hour
       `).all(...teWhere.params);
       const map = new Map(rows.map(function (r) { return [r.hour, r]; }));
+
+      const legacyHourMap = new Map();
+      if (!hasDimFilter) {
+        db.prepare('SELECT hour, requests FROM legacy_hourly WHERE day = ?').all(f.from).forEach(function (r) {
+          legacyHourMap.set(r.hour, Number(r.requests) || 0);
+        });
+        const dsRow = db.prepare('SELECT requests FROM daily_stats WHERE day = ?').get(f.from);
+        legacyDayTotal = dsRow ? (Number(dsRow.requests) || 0) : 0;
+      }
+
+      let hourSum = 0;
       for (let h = 0; h < 24; h++) {
         const hh = String(h).padStart(2, '0');
         const key = f.from + 'T' + hh + ':00';
         const hit = map.get(key);
+        const rawReq = hit ? Number(hit.requests) : 0;
+        const count = hasDimFilter ? rawReq : Math.max(rawReq, legacyHourMap.get(key) || 0);
+        hourSum += count;
         series.push({
           key: key,
           label: hh + ':00',
-          count: hit ? Number(hit.requests) : 0,
+          count: count,
           visitors: hit ? Number(hit.visitors) : 0
         });
+      }
+
+      // If we have a legacy daily total for this past day but no hourly breakdown (pruned >48h),
+      // surface the daily total clearly instead of an empty flat zero chart.
+      if (!hasDimFilter && hourSum === 0 && legacyDayTotal > 0) {
+        legacyOnlyDay = true;
+        series = [{
+          key: f.from,
+          label: f.from.slice(8, 10) + '/' + f.from.slice(5, 7) + ' (total jour)',
+          count: legacyDayTotal,
+          visitors: 0
+        }];
       }
     } else if (granularity === 'day') {
       const rows = db.prepare(`
@@ -454,8 +499,6 @@ function createAnalyticsDb(opts) {
       `).all(...teWhere.params);
       const map = new Map(rows.map(function (r) { return [r.day, r]; }));
 
-      // Also include legacy daily_stats if no non-date filters are active
-      const hasDimFilter = (f.country !== 'all') || (f.page !== 'all') || (f.route !== 'all') || (f.userType !== 'all');
       const legacyMap = new Map();
       if (!hasDimFilter) {
         const dClauses = [];
@@ -492,19 +535,30 @@ function createAnalyticsDb(opts) {
         GROUP BY ym ORDER BY ym
       `).all(...teWhere.params);
       const map = new Map(rows.map(function (r) { return [r.ym, r]; }));
+
+      const legacyMonthMap = new Map();
+      if (!hasDimFilter) {
+        db.prepare('SELECT substr(day, 1, 7) AS ym, SUM(requests) AS c FROM daily_stats GROUP BY ym').all().forEach(function (r) {
+          legacyMonthMap.set(r.ym, Number(r.c) || 0);
+        });
+      }
+
       const now = new Date();
       for (let i = 11; i >= 0; i--) {
         const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
         const ym = d.toISOString().slice(0, 7);
         const hit = map.get(ym);
+        const rawReq = hit ? Number(hit.requests) : 0;
         series.push({
           key: ym,
           label: ym.slice(5, 7) + '/' + ym.slice(2, 4),
-          count: hit ? Number(hit.requests) : 0,
+          count: hasDimFilter ? rawReq : Math.max(rawReq, legacyMonthMap.get(ym) || 0),
           visitors: hit ? Number(hit.visitors) : 0
         });
       }
     }
+
+    const seriesSum = series.reduce(function (acc, pt) { return acc + (Number(pt.count) || 0); }, 0);
 
     // Aggregates
     const totals = db.prepare(`
@@ -513,6 +567,10 @@ function createAnalyticsDb(opts) {
         COUNT(DISTINCT visitor_hash) AS uniqueVisitors
       FROM traffic_events ${teWhere.sql}
     `).get(...teWhere.params) || { totalRequests: 0, uniqueVisitors: 0 };
+
+    const effectiveTotalRequests = hasDimFilter
+      ? (Number(totals.totalRequests) || 0)
+      : Math.max(Number(totals.totalRequests) || 0, seriesSum, legacyDayTotal);
 
     const pvTotals = db.prepare(`
       SELECT
@@ -603,7 +661,8 @@ function createAnalyticsDb(opts) {
     return {
       ok: true,
       filters: f,
-      granularity: granularity,
+      granularity: legacyOnlyDay ? 'day' : granularity,
+      legacyOnlyDay: legacyOnlyDay,
       series: series,
       visitors: {
         liveActive: live.activeUsers,
@@ -614,7 +673,7 @@ function createAnalyticsDb(opts) {
         allTimePageviews: Number(allTimePv.p) || 0
       },
       traffic: {
-        totalRequests: Number(totals.totalRequests) || 0,
+        totalRequests: effectiveTotalRequests,
         byStatus: byStatus,
         byRoute: byRoute,
         byPage: byPage
