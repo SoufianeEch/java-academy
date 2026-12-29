@@ -16,8 +16,11 @@ const path = require('path');
 const crypto = require('crypto');
 const { sendJson, readBody } = require('./http');
 const { getClientIp } = require('./rate-limit');
+const { resolveGeoFast, scheduleGeoLookup, buildVisitorHash } = require('./geoip');
+const { createAnalyticsDb } = require('./analytics-db');
 
 const DATA_DIR = path.join(__dirname, '..', '.data');
+const analyticsDb = createAnalyticsDb({ dataDir: DATA_DIR });
 const BLOCKED_PATH = path.join(DATA_DIR, 'blocked.json');
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const TRAFFIC_PATH = path.join(DATA_DIR, 'traffic.json');
@@ -325,11 +328,84 @@ function scheduleTrafficSave() {
 
 const ALLOWED_PAGES = new Set(['index', 'java', 'bdd', 'reviews']);
 
-function recordPageview(pageKey) {
+function resolveRequestMeta(req, pageOverride) {
+  const ip = getClientIp(req);
+  const ipHash = hashIp(ip);
+  const now = new Date();
+  const tsMs = now.getTime();
+  const iso = now.toISOString();
+  const day = iso.slice(0, 10);
+  const hour = iso.slice(0, 13) + ':00';
+  const ua = (req && req.headers && req.headers['user-agent']) || '';
+  const visitorHash = buildVisitorHash(IP_SALT, day, ip, ua);
+  const userType = (req && req._userEmail) ? 'verified' : 'guest';
+  const geoRes = resolveGeoFast(req, ip, ipHash, analyticsDb.getGeoCache);
+  if (geoRes.needsLookup) {
+    scheduleGeoLookup(ip, ipHash, analyticsDb.saveGeoCacheAndBackfill);
+  }
+  const geo = geoRes.geo;
+  return {
+    ipHash: ipHash,
+    visitorHash: visitorHash,
+    tsMs: tsMs,
+    iso: iso,
+    day: day,
+    hour: hour,
+    userType: userType,
+    page: pageOverride || '',
+    countryCode: geo.countryCode || 'XX',
+    country: geo.country || 'Unknown',
+    region: geo.region || '',
+    city: geo.city || ''
+  };
+}
+
+function pageFromPathname(pathname) {
+  const p = String(pathname || '').toLowerCase();
+  if (p === '/' || p === '/index.html') return 'index';
+  if (p === '/java.html') return 'java';
+  if (p === '/base-de-donnees.html') return 'bdd';
+  if (p === '/reviews.html') return 'reviews';
+  return '';
+}
+
+function recordPageview(pageKey, req) {
   const clean = String(pageKey || '').trim().toLowerCase();
   if (!ALLOWED_PAGES.has(clean)) return false;
   trafficState.byPage[clean] = (trafficState.byPage[clean] || 0) + 1;
   scheduleTrafficSave();
+  if (req) {
+    const meta = resolveRequestMeta(req, clean);
+    analyticsDb.insertPageView({
+      tsMs: meta.tsMs,
+      day: meta.day,
+      hour: meta.hour,
+      page: clean,
+      visitorHash: meta.visitorHash,
+      ipHash: meta.ipHash,
+      userType: meta.userType,
+      countryCode: meta.countryCode,
+      country: meta.country,
+      region: meta.region,
+      city: meta.city
+    });
+  }
+  return true;
+}
+
+function recordHeartbeat(pageKey, req) {
+  const clean = String(pageKey || '').trim().toLowerCase();
+  const page = ALLOWED_PAGES.has(clean) ? clean : '';
+  const meta = resolveRequestMeta(req, page);
+  analyticsDb.touchPresence({
+    visitorHash: meta.visitorHash,
+    ipHash: meta.ipHash,
+    page: page,
+    userType: meta.userType,
+    countryCode: meta.countryCode,
+    country: meta.country,
+    city: meta.city
+  });
   return true;
 }
 
@@ -355,17 +431,17 @@ function pruneOldBuckets() {
 }
 
 function recordTraffic(req, res, pathname, startMs) {
-  // Ne pas polluer le trafic utilisateur avec les appels du dashboard admin
-  if (pathname.startsWith('/api/admin')) return;
+  // Ne pas polluer le trafic utilisateur avec les appels du dashboard admin ou les heartbeats
+  if (pathname.startsWith('/api/admin') || pathname === '/api/heartbeat' || pathname === '/api/pageview') return;
   const bucket = classifyRoute(pathname);
   const status = Number(res.statusCode) || 200;
   const ms = Math.max(0, Date.now() - startMs);
-  const ipHash = hashIp(getClientIp(req));
-  const now = new Date();
-  const iso = now.toISOString();
-  const hourKey = iso.slice(0, 13) + ':00';
-  const dayKey = iso.slice(0, 10);
-  const monthKey = iso.slice(0, 7);
+  const page = pageFromPathname(pathname);
+  const meta = resolveRequestMeta(req, page);
+  const ipHash = meta.ipHash;
+  const hourKey = meta.hour;
+  const dayKey = meta.day;
+  const monthKey = meta.iso.slice(0, 7);
 
   trafficState.totalRequests = (trafficState.totalRequests || 0) + 1;
   trafficState.byRoute[bucket] = (trafficState.byRoute[bucket] || 0) + 1;
@@ -376,15 +452,42 @@ function recordTraffic(req, res, pathname, startMs) {
   trafficState.monthly[monthKey] = (trafficState.monthly[monthKey] || 0) + 1;
   pruneOldBuckets();
 
+  analyticsDb.insertTrafficEvent({
+    tsMs: meta.tsMs,
+    day: dayKey,
+    hour: hourKey,
+    method: req.method || 'GET',
+    path: pathname,
+    routeBucket: bucket,
+    page: page,
+    status: status,
+    statusGroup: sGroup,
+    ms: ms,
+    visitorHash: meta.visitorHash,
+    ipHash: ipHash,
+    userType: meta.userType,
+    email: (req._userEmail || ''),
+    countryCode: meta.countryCode,
+    country: meta.country,
+    region: meta.region,
+    city: meta.city
+  });
+
   if (pathname.startsWith('/api/') || bucket === 'pages') {
     recentEvents.unshift({
-      ts: now.toISOString(),
+      ts: meta.iso,
       method: req.method || 'GET',
       path: pathname,
+      routeBucket: bucket,
+      page: page,
       status: status,
       ms: ms,
       ipHash: ipHash,
-      email: (req._userEmail || '')
+      userType: meta.userType,
+      email: (req._userEmail || ''),
+      countryCode: meta.countryCode,
+      country: meta.country,
+      city: meta.city
     });
     if (recentEvents.length > MAX_RECENT_EVENTS) recentEvents.length = MAX_RECENT_EVENTS;
   }
@@ -499,6 +602,32 @@ async function handleAdmin(req, res, meta) {
   const urlObj = new URL(req.url || '/api/admin', 'http://localhost');
   const pathname = urlObj.pathname;
 
+  if (pathname === '/api/admin/analytics' && req.method === 'GET') {
+    const filters = {
+      from: urlObj.searchParams.get('from') || '',
+      to: urlObj.searchParams.get('to') || '',
+      country: urlObj.searchParams.get('country') || 'all',
+      page: urlObj.searchParams.get('page') || 'all',
+      route: urlObj.searchParams.get('route') || 'all',
+      userType: urlObj.searchParams.get('userType') || 'all'
+    };
+    const result = analyticsDb.queryAnalytics(filters);
+    // Fallback to legacy trafficState totals on all-time unfiltered view if SQLite was just initialized
+    const unfiltered = !filters.from && !filters.to && filters.country === 'all' && filters.page === 'all' && filters.route === 'all' && filters.userType === 'all';
+    if (unfiltered) {
+      if ((trafficState.totalRequests || 0) > result.traffic.totalRequests) {
+        result.traffic.totalRequests = trafficState.totalRequests;
+      }
+      Object.keys(trafficState.byPage || {}).forEach(function (k) {
+        result.traffic.byPage[k] = Math.max(result.traffic.byPage[k] || 0, trafficState.byPage[k] || 0);
+      });
+      const legacyPvSum = Object.values(result.traffic.byPage).reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
+      result.visitors.pageviews = Math.max(result.visitors.pageviews, legacyPvSum);
+      result.visitors.allTimePageviews = Math.max(result.visitors.allTimePageviews, legacyPvSum);
+    }
+    return sendJson(res, 200, result);
+  }
+
   if (pathname === '/api/admin/overview' && req.method === 'GET') {
     const reviews = await readAllReviews();
     const ratings = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -509,6 +638,7 @@ async function handleAdmin(req, res, meta) {
     }
     const avgRating = reviews.length ? Number((sum / reviews.length).toFixed(2)) : 0;
     const mem = process.memoryUsage();
+    const live = analyticsDb.getLivePresence();
     return sendJson(res, 200, {
       ok: true,
       server: {
@@ -520,6 +650,7 @@ async function handleAdmin(req, res, meta) {
         lsp: meta && meta.lsp ? meta.lsp : null,
         sql: meta && meta.sql ? meta.sql : null
       },
+      live: live,
       traffic: {
         totalRequests: trafficState.totalRequests || 0,
         byRoute: trafficState.byRoute,
@@ -675,15 +806,27 @@ async function handleAdmin(req, res, meta) {
   }
 
   if (pathname === '/api/admin/traffic' && req.method === 'GET') {
+    const filters = {
+      from: urlObj.searchParams.get('from') || '',
+      to: urlObj.searchParams.get('to') || '',
+      country: urlObj.searchParams.get('country') || 'all',
+      page: urlObj.searchParams.get('page') || 'all',
+      route: urlObj.searchParams.get('route') || 'all',
+      userType: urlObj.searchParams.get('userType') || 'all'
+    };
+    const dbEvents = analyticsDb.available ? analyticsDb.queryTrafficEvents(filters, 300) : [];
+    const hasFilter = Boolean(filters.from || filters.to || filters.country !== 'all' || filters.page !== 'all' || filters.route !== 'all' || filters.userType !== 'all');
+    const events = (hasFilter || dbEvents.length) ? dbEvents : recentEvents;
     return sendJson(res, 200, {
       ok: true,
+      filters: filters,
       totalRequests: trafficState.totalRequests || 0,
       byRoute: trafficState.byRoute,
       byPage: trafficState.byPage,
       byStatus: trafficState.byStatus,
       last24h: buildLast24hSeries(),
       series: buildAllSeries(),
-      recent: recentEvents
+      recent: events
     });
   }
 
@@ -723,6 +866,7 @@ async function handleAdmin(req, res, meta) {
         reviews: fileSizeKb(REVIEWS_PATH),
         users: fileSizeKb(USERS_PATH),
         traffic: fileSizeKb(TRAFFIC_PATH),
+        analytics: analyticsDb.getDbSizeKb(),
         blocked: fileSizeKb(BLOCKED_PATH),
         errors: fileSizeKb(ERRORS_PATH)
       },
@@ -913,6 +1057,7 @@ module.exports = {
   trackUser,
   recordTraffic,
   recordPageview,
+  recordHeartbeat,
   recordError,
   flushStateSync,
   handleAdmin

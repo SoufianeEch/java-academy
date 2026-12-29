@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordPageview, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -226,10 +226,21 @@ const server = http.createServer(function (req, res) {
     return dispatchAsync(async function (request, response) {
       let body = {};
       try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
-      recordPageview(body && body.page);
+      recordPageview(body && body.page, request);
       response.writeHead(204, { 'Cache-Control': 'no-store' });
       response.end();
     }, req, res, 'Erreur pageview : ');
+  }
+
+  if (pathname === '/api/heartbeat') {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    return dispatchAsync(async function (request, response) {
+      let body = {};
+      try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
+      recordHeartbeat(body && body.page, request);
+      response.writeHead(204, { 'Cache-Control': 'no-store' });
+      response.end();
+    }, req, res, 'Erreur heartbeat : ');
   }
 
   if (pathname === '/api/reviews') {

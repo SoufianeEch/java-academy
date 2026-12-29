@@ -9,12 +9,22 @@
       var h = String(location.hostname || '').toLowerCase();
       var base = (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === 'java-academy-production.up.railway.app')
         ? '' : 'https://java-academy-production.up.railway.app';
-      fetch(base + '/api/pageview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ page: 'index' }),
-        keepalive: true
-      }).catch(function () {});
+      var sendPing = function (ep) {
+        fetch(base + ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page: 'index' }),
+          keepalive: true
+        }).catch(function () {});
+      };
+      sendPing('/api/pageview');
+      var hb = setInterval(function () {
+        if (document.visibilityState === 'visible') sendPing('/api/heartbeat');
+      }, 60000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') sendPing('/api/heartbeat');
+      });
+      window.addEventListener('pagehide', function () { clearInterval(hb); }, { once: true });
     }
   } catch (_e) {}
   var PALETTE_THEME = { daylight: 'light', cahier: 'light', sage: 'light', mist: 'light', blush: 'light', chalk: 'light', honey: 'light', lilac: 'light', coral: 'light', orchid: 'light', latte: 'light', mint: 'light', cyberlight: 'light', sunset: 'light' };
