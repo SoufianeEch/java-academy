@@ -290,7 +290,7 @@ async function handleAdminAsk(req, res, ctx) {
   const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
   const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
   const requestedModel = String(body.model || '').trim();
-  const actorRole = deps && deps.role === 'moderator' ? 'moderator' : 'admin';
+  const actorRole = ctx && ctx.role === 'moderator' ? 'moderator' : 'admin';
   const activeToolSchemas = actorRole === 'moderator'
     ? TOOL_SCHEMAS.filter(function (t) { return t.function && t.function.name !== 'inspect_audit_log'; })
     : TOOL_SCHEMAS;
