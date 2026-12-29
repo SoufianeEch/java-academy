@@ -26,6 +26,7 @@ const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const TRAFFIC_PATH = path.join(DATA_DIR, 'traffic.json');
 const ERRORS_PATH = path.join(DATA_DIR, 'errors.json');
 const POWER_PATH = path.join(DATA_DIR, 'power.json');
+const SERVICES_PATH = path.join(DATA_DIR, 'services.json');
 const REVOKED_PATH = path.join(DATA_DIR, 'revoked.json');
 const REVIEWS_PATH = path.join(DATA_DIR, 'reviews.jsonl');
 
@@ -113,6 +114,52 @@ async function setPowerState(online, message) {
   powerState.updatedAt = new Date().toISOString();
   await atomicWriteJson(POWER_PATH, powerState);
   return getPowerState();
+}
+
+/* ----------------------------- Per-Service Toggle Switches --------------- */
+const SERVICE_DEFS = [
+  { id: 'java',      name: 'Exécution Java',        route: '/api/run',      desc: 'Compilation et exécution JDK' },
+  { id: 'lsp',       name: 'Java LSP (jdtls)',      route: '/lsp/java',     desc: 'Autocomplétion et diagnostics' },
+  { id: 'sql',       name: 'Moteur SQL',            route: '/api/sql',      desc: 'Requêtes SQL côté serveur' },
+  { id: 'ai',        name: 'Tuteur IA (Groq)',      route: '/api/ask',      desc: 'Proxy IA et modèles Groq' },
+  { id: 'reviews',   name: 'Avis étudiants',        route: '/api/reviews',  desc: 'Lecture et soumission d’avis' },
+  { id: 'auth',      name: 'Authentification OTP',  route: '/api/auth/*',   desc: 'Connexion par code email' },
+  { id: 'analytics', name: 'Télémétrie & Présence', route: '/api/pageview', desc: 'Visites et présence en direct' }
+];
+const SERVICE_IDS = new Set(SERVICE_DEFS.map(function (s) { return s.id; }));
+const servicesState = readJsonSyncSafe(SERVICES_PATH, {});
+SERVICE_DEFS.forEach(function (def) {
+  if (typeof servicesState[def.id] !== 'boolean') servicesState[def.id] = true;
+});
+
+function isServiceEnabled(id) {
+  if (!SERVICE_IDS.has(id)) return true;
+  return servicesState[id] !== false;
+}
+
+function getServicesState() {
+  return SERVICE_DEFS.map(function (def) {
+    return {
+      id: def.id,
+      name: def.name,
+      route: def.route,
+      desc: def.desc,
+      enabled: servicesState[def.id] !== false
+    };
+  });
+}
+
+async function setServiceState(id, enabled) {
+  if (id === 'all') {
+    const val = Boolean(enabled);
+    SERVICE_DEFS.forEach(function (def) { servicesState[def.id] = val; });
+    await atomicWriteJson(SERVICES_PATH, servicesState);
+    return getServicesState();
+  }
+  if (!SERVICE_IDS.has(id)) throw new Error('Service inconnu : ' + id);
+  servicesState[id] = Boolean(enabled);
+  await atomicWriteJson(SERVICES_PATH, servicesState);
+  return getServicesState();
 }
 
 /* ----------------------------- Session Revocation (Force Disconnect) ----- */
@@ -840,6 +887,7 @@ async function handleAdmin(req, res, meta) {
     return sendJson(res, 200, {
       ok: true,
       power: getPowerState(),
+      services: getServicesState(),
       process: {
         pid: process.pid,
         nodeVersion: process.version,
@@ -872,6 +920,28 @@ async function handleAdmin(req, res, meta) {
       },
       errors: safeErrorLogs
     });
+  }
+
+  if (pathname === '/api/admin/services' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, services: getServicesState() });
+  }
+
+  if (pathname === '/api/admin/services' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse((await readBody(req, MAX_BODY)) || '{}'); } catch (_e) {
+      return sendJson(res, 400, { error: 'JSON invalide.' });
+    }
+    try {
+      const target = body.all !== undefined ? 'all' : String(body.service || '').trim();
+      const enabled = body.all !== undefined ? Boolean(body.all) : Boolean(body.enabled);
+      const updated = await setServiceState(target, enabled);
+      if ((target === 'lsp' || target === 'all') && !enabled && meta && typeof meta.onPowerOff === 'function') {
+        try { meta.onPowerOff(); } catch (_e) { /* ignore */ }
+      }
+      return sendJson(res, 200, { ok: true, services: updated });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
   }
 
   if (pathname === '/api/admin/power' && req.method === 'POST') {
@@ -1051,6 +1121,8 @@ module.exports = {
   isValidEmail,
   isServerOnline,
   getPowerState,
+  isServiceEnabled,
+  getServicesState,
   isTokenRevoked,
   revokeUserSessions,
   isBlocked,

@@ -18,7 +18,7 @@ const { LIMITS, detectJava, getJavaInfo, handleRun } = require('./server/java-ru
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
-const { isServerOnline, getPowerState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
+const { isServerOnline, getPowerState, isServiceEnabled, getServicesState, isBlocked, trackUser, recordTraffic, recordPageview, recordHeartbeat, recordError, flushStateSync, handleAdmin } = require('./server/admin-store');
 const { attachLspBridge, lspStatus, shutdownLspSessions } = require('./server/lsp/bridge');
 const { getClientIp, isRateLimitEnforced, consume } = require('./server/rate-limit');
 const {
@@ -155,32 +155,38 @@ const server = http.createServer(function (req, res) {
       authConfigured: isAuthConfigured(),
       authRequired: isAuthRequired(),
       lsp: lspStatus(),
+      services: getServicesState(),
       limits: LIMITS
     });
   }
 
   if (pathname === '/api/auth/request-otp') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('auth')) return sendJson(res, 503, { error: 'Le service Authentification OTP est temporairement désactivé.', serviceDisabled: 'auth' });
     return dispatchAsync(handleRequestOtp, req, res, 'Erreur auth : ');
   }
 
   if (pathname === '/api/auth/verify-otp') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('auth')) return sendJson(res, 503, { error: 'Le service Authentification OTP est temporairement désactivé.', serviceDisabled: 'auth' });
     return dispatchAsync(handleVerifyOtp, req, res, 'Erreur auth : ');
   }
 
   if (pathname === '/api/auth/refresh') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('auth')) return sendJson(res, 503, { error: 'Le service Authentification OTP est temporairement désactivé.', serviceDisabled: 'auth' });
     return dispatchAsync(handleRefresh, req, res, 'Erreur auth : ');
   }
 
   if (pathname === '/api/auth/me') {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('auth')) return sendJson(res, 503, { error: 'Le service Authentification OTP est temporairement désactivé.', serviceDisabled: 'auth' });
     return dispatchAsync(handleMe, req, res, 'Erreur auth : ');
   }
 
   if (pathname === '/api/run') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('java')) return sendJson(res, 503, { error: 'Le service Exécution Java est temporairement désactivé.', serviceDisabled: 'java' });
     return dispatchAsync(async function (request, response) {
       let rateKey = null;
       if (isAuthRequired()) {
@@ -206,23 +212,27 @@ const server = http.createServer(function (req, res) {
 
   if (pathname === '/api/groq-models') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('ai')) return sendJson(res, 503, { error: 'Le service Tuteur IA est temporairement désactivé.', serviceDisabled: 'ai' });
     if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
     return dispatchAsync(handleGroqModels, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/ask') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('ai')) return sendJson(res, 503, { error: 'Le service Tuteur IA est temporairement désactivé.', serviceDisabled: 'ai' });
     if (!enforceRateLimit(req, res, 'ai', AI_LIMIT, AI_WINDOW_MS, 'requêtes IA')) return;
     return dispatchAsync(handleAskAI, req, res, 'Erreur interne : ');
   }
 
   if (pathname === '/api/sql') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('sql')) return sendJson(res, 503, { error: 'Le service Moteur SQL est temporairement désactivé.', serviceDisabled: 'sql' });
     return dispatchAsync(handleSql, req, res, 'Erreur SQL interne : ');
   }
 
   if (pathname === '/api/pageview') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('analytics')) { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); return; }
     return dispatchAsync(async function (request, response) {
       let body = {};
       try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
@@ -234,6 +244,7 @@ const server = http.createServer(function (req, res) {
 
   if (pathname === '/api/heartbeat') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('analytics')) { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); return; }
     return dispatchAsync(async function (request, response) {
       let body = {};
       try { body = JSON.parse((await readBody(request, 1024)) || '{}'); } catch (_e) {}
@@ -245,6 +256,7 @@ const server = http.createServer(function (req, res) {
 
   if (pathname === '/api/reviews') {
     if (req.method !== 'POST' && req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
+    if (!isServiceEnabled('reviews')) return sendJson(res, 503, { error: 'Le service Avis étudiants est temporairement désactivé.', serviceDisabled: 'reviews' });
     return dispatchAsync(handleReviews, req, res, 'Erreur avis interne : ');
   }
 
@@ -257,7 +269,9 @@ const server = http.createServer(function (req, res) {
 server.requestTimeout = 60000;
 server.headersTimeout = 15000;
 server.keepAliveTimeout = 5000;
-attachLspBridge(server);
+attachLspBridge(server, {
+  isEnabled: function () { return isServerOnline() && isServiceEnabled('lsp'); }
+});
 
 const DISPLAY_HOST = HOST === '0.0.0.0' ? 'localhost' : HOST;
 
