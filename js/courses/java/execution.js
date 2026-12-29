@@ -697,7 +697,7 @@
     if (JA.track) {
       const feat = compileOnly ? 'java.compile_only' : (result && result.provider === 'judge0' ? 'java.judge0_fallback' : 'java.run');
       const ok = Boolean(result && result.exitCode === 0 && !result.timedOut);
-      JA.track(feat, fromTerminal ? 'terminal' : 'editor', {
+      JA.track(feat, opts.fromTerminal ? 'terminal' : 'editor', {
         ok: ok,
         ms: result && result.timeMs ? result.timeMs : 0,
         meta: result ? String(result.provider || 'local') : (error ? 'error' : 'offline')
