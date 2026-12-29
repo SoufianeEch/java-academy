@@ -646,12 +646,13 @@
   </div>
 
   <!-- ======================= SCRIPTS (EXACT SHARED ENGINE + BDD LAB) ======================= -->
-  <!-- Isolation inter-origine sur GitHub Pages (requis par SharedArrayBuffer / MySQL WASM) -->
+  <!-- Isolation inter-origine + proxy MySQL WASM sur GitHub Pages -->
   <script>
-    if (!window.crossOriginIsolated && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'java-academy-production.up.railway.app') {
       navigator.serviceWorker.register('./coi-sw.js').then(function (reg) {
+        try { reg.update(); } catch (_e) {}
         var reloadedKey = 'bdd:coi-reloaded';
-        if (reg.active && !navigator.serviceWorker.controller && !sessionStorage.getItem(reloadedKey)) {
+        if (reg.active && !window.crossOriginIsolated && !sessionStorage.getItem(reloadedKey)) {
           sessionStorage.setItem(reloadedKey, '1');
           location.reload();
         }

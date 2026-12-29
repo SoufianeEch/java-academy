@@ -86,32 +86,12 @@
 
     async function rows(s, sql) { return (await query(s, sql))[0].rows; }
 
-    function resolveEngineBase() {
-      const localBase = new URL(BASE, root.document.baseURI);
-      const env = root.JA && root.JA.env;
-      if (env && typeof env.isPublicHost === 'function' && env.isPublicHost() && typeof env.apiUrl === 'function') {
-        const remote = env.apiUrl('/' + BASE);
-        if (/^https?:\/\//i.test(remote)) return new URL(remote);
-      }
-      return localBase;
-    }
-
-    function spawnModuleWorker(workerUrl) {
-      if (workerUrl.origin === root.location.origin) {
-        return { worker: new Worker(workerUrl, { type: 'module' }), blobUrl: null };
-      }
-      // Cross-origin worker bridge (e.g. GitHub Pages loading mysql-wasm from Railway)
-      const blob = new Blob(['import ' + JSON.stringify(workerUrl.href) + ';'], { type: 'application/javascript' });
-      const blobUrl = URL.createObjectURL(blob);
-      return { worker: new Worker(blobUrl, { type: 'module' }), blobUrl: blobUrl };
-    }
-
     async function boot() {
       if (!root.crossOriginIsolated || typeof root.SharedArrayBuffer !== 'function') {
-        throw new Error('MySQL nécessite l’isolation inter-origine (rechargez la page ou utilisez un navigateur récent).');
+        throw new Error('MySQL nécessite l’isolation inter-origine : rechargez la page une fois (Ctrl+R) ou utilisez un navigateur récent.');
       }
       const mine = generation;
-      const base = resolveEngineBase();
+      const base = new URL(BASE, root.document.baseURI);
       let protocol;
       try {
         protocol = await import(new URL('src/protocol.mjs', base).href);
@@ -119,11 +99,7 @@
         throw new Error('Les fichiers du moteur MySQL sont introuvables sur ce serveur.');
       }
       if (mine !== generation) throw new Error('Moteur MySQL arrêté.');
-      const spawned = spawnModuleWorker(new URL('src/browser-worker.mjs', base));
-      const worker = spawned.worker;
-      if (spawned.blobUrl) {
-        setTimeout(function () { try { URL.revokeObjectURL(spawned.blobUrl); } catch (_e) {} }, 15000);
-      }
+      const worker = new Worker(new URL('src/browser-worker.mjs', base), { type: 'module' });
       const s = { worker: worker, protocol: protocol, pending: new Map(), lastId: 0, built: new Set(), current: null };
       session = s;
       worker.onmessage = function (e) {
