@@ -419,6 +419,7 @@
     html += '</nav>';
 
     lesson.innerHTML = html;
+    if (typeof JA.mountPillar3Labs === 'function') JA.mountPillar3Labs(lesson);
     JA.updateProgressUI();
     if (JA.updateReadProgress) JA.updateReadProgress();
   };

@@ -17,6 +17,16 @@ window.JAVA_ACADEMY_CHAPTERS.push({
 - Une barre de menu combine **\`JMenuBar\` → \`JMenu\` → \`JMenuItem\`**.
 - Le **\`LookAndFeel\`** (Metal par défaut, Nimbus, Motif, Windows) se configure via \`UIManager.setLookAndFeel(...)\` **avant** d’instancier le moindre composant Swing.
 
+:::analogie En mots simples : la maison, les pièces et la décoration
+- **\`JFrame\`** = la **maison entière** (les murs extérieurs et la barre de titre).
+- **\`JPanel\`** = chaque **pièce** à l’intérieur (un coin formulaire, un coin boutons, un coin tableau).
+- **\`Look & Feel\`** = le **style de peinture** appliqué avant de poser les meubles (c’est pourquoi \`UIManager.setLookAndFeel\` doit toujours passer avant \`new JFrame()\`).
+:::
+
+:::lab swing-frame Studio Fenêtre Swing : JFrame, JMenuBar & Look & Feel
+Changez le Look & Feel en direct, ouvrez les menus Fichier / Gestion / Aide, et cliquez sur la croix × pour voir la différence entre DISPOSE_ON_CLOSE et EXIT_ON_CLOSE.
+:::
+
 ## Structure d’une fenêtre Swing (projet Gestion Universitaire)
 
 \`\`\`diagram
@@ -87,6 +97,12 @@ Sur la **fenêtre principale** (\`FenetrePrincipale\`), on utilise \`JFrame.EXIT
 
 :::exam Règle du LookAndFeel
 L’appel à \`UIManager.setLookAndFeel(...)\` doit impérativement précéder l’instanciation des classes Swing, sinon c’est le thème **Metal** par défaut qui est appliqué.
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *Conteneurs Swing & LookAndFeel*, slides 1–14 & \`FenetrePrincipale.java\` (TD5).
+- [Oracle Swing Tutorial — Using Top-Level Containers (JFrame, JDialog)](https://docs.oracle.com/javase/tutorial/uiswing/components/toplevel.html)
+- [Oracle Swing Tutorial — How to Set the Look and Feel](https://docs.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html)
 :::`,
       examples: [
         {
@@ -175,6 +191,14 @@ JFrame("GESTION UNIVERSITAIRE - FS Tétouan [EXIT_ON_CLOSE]")
 - Les 6 layouts du cours : \`FlowLayout\`, \`BorderLayout\`, \`GridLayout\`, \`BoxLayout\`, \`GridBagLayout\` et \`GroupLayout\`.
 - Sans layout (\`setLayout(null)\`), on positionne manuellement chaque composant avec **\`setBounds(x, y, width, height)\`**, pratique pour un croquis rapide mais non adaptatif au redimensionnement.
 
+:::analogie En mots simples : l’architecte automatique vs la règle en pixels
+Un **Layout Manager** est un architecte qui replace automatiquement vos boutons quand l’utilisateur agrandit ou réduit la fenêtre. À l’inverse, \`setLayout(null)\` + \`setBounds(x, y, w, h)\` cloue chaque composant au sol : si la fenêtre rétrécit, vos boutons disparaissent hors cadre.
+:::
+
+:::lab swing-layouts Bac à sable interactif des Layout Managers Swing
+Basculez entre BorderLayout, GridLayout, FlowLayout, BoxLayout et setBounds, faites glisser la largeur de la fenêtre, et reproduisez le piège classique de BorderLayout.
+:::
+
 ## Panorama des Layout Managers Swing/AWT
 
 | Layout Manager | Comportement | Exemple d’usage dans *Gestion Universitaire* |
@@ -187,6 +211,17 @@ JFrame("GESTION UNIVERSITAIRE - FS Tétouan [EXIT_ON_CLOSE]")
 | **\`GroupLayout\`** | Regroupement hiérarchique par groupes séquentiels/parallèles. | Utilisé par les éditeurs visuels (NetBeans Matisse) |
 
 ### Combiner plusieurs Layouts grâce aux \`JPanel\`
+
+\`\`\`diagram
+type: tree
+- JFrame (BorderLayout) [accent]
+  - NORTH : JPanel haut (BorderLayout)
+    - CENTER : JPanel formulaire (GridLayout 6×2) :: Labels + JTextField + JComboBox
+    - SOUTH : JPanel boutons (FlowLayout) :: Ajouter · Modifier · Supprimer · Vider
+  - CENTER : JPanel bas (BorderLayout) [green]
+    - NORTH : JPanel recherche (FlowLayout) :: Champ recherche dynamique
+    - CENTER : JScrollPane(JTable) :: Liste des professeurs
+\`\`\`
 
 \`\`\`java
 // Organisation réelle de GestionProfesseur.java (TD5)
@@ -225,6 +260,11 @@ Dans \`BorderLayout\`, ajouter deux composants dans la **même région** (ex. de
 
 :::astuce À l’examen écrit
 Pour coder rapidement un formulaire propre sur copie d’examen (ex. \`StoreDB\` ou inscription \`User\`), combinez **\`BorderLayout\`** sur la fenêtre principale, **\`GridLayout(n, 2, 8, 8)\`** pour le panneau formulaire et **\`FlowLayout\`** pour le panneau des boutons.
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *Layout Managers*, slides 15–26 & \`GestionProfesseur.java\` (TD5).
+- [Oracle Swing Tutorial — A Visual Guide to Layout Managers](https://docs.oracle.com/javase/tutorial/uiswing/layout/visual.html)
 :::`,
       examples: [
         {
@@ -297,6 +337,10 @@ public class Main {
 - **\`JButton\`** déclenche une action au clic via un \`ActionListener\`.
 - **\`JOptionPane\`** affiche des messages d’information/erreur (\`showMessageDialog\`) et des confirmations Oui/Non (\`showConfirmDialog\`) avant toute suppression.
 
+:::analogie En mots simples : choisir le bon champ évite la moitié des bugs
+Un \`JTextField\` laisse l’utilisateur taper n’importe quoi. En choisissant \`JPasswordField\` pour un mot de passe (masqué en \`char[]\`) et \`JOptionPane.showConfirmDialog\` avant chaque suppression, votre interface protège l’utilisateur avant même d’exécuter le SQL.
+:::
+
 ## Les composants de saisie de l’Examen Rattrapage 2026 (Q1)
 
 Dans l’examen de rattrapage (*Gestion des utilisateurs*), le formulaire d’inscription rassemble précisément ces composants :
@@ -348,6 +392,11 @@ if (rep == JOptionPane.YES_OPTION) {
 
 :::exam Messages standard du TD5
 Le TD5 insiste sur le retour utilisateur via \`JOptionPane\` : « *Ajouté avec succès !* », « *Modifié avec succès !* », « *Supprimé avec succès !* » et « *Veuillez vérifier les informations saisies.* » après validation des champs.
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *Composants texte & JOptionPane*, Examen Rattrapage 2026 Q1 & Q5.
+- [Oracle Swing Tutorial — How to Make Dialogs (JOptionPane)](https://docs.oracle.com/javase/tutorial/uiswing/components/dialog.html)
 :::`,
       examples: [
         {
@@ -433,6 +482,29 @@ public class Main {
 - Les classes **Adapter** (\`KeyAdapter\`, \`MouseAdapter\`) implémentent déjà toutes les méthodes à vide pour ne redéfinir que celle dont on a besoin.
 - Dans un \`KeyListener\`, appeler **\`e.consume()\`** bloque la saisie d’un caractère interdit (ex. lettres dans un champ âge ou espaces dans un email).
 
+:::analogie En mots simples : la sonnette et le filtre à l’entrée
+- Le **composant** (\`JButton\`, \`JTextField\`) est la **sonnette** qui produit un signal (\`ActionEvent\`, \`KeyEvent\`).
+- Le **Listener** est la personne qui réagit quand ça sonne.
+- Un **Adapter** (\`KeyAdapter\`, \`MouseAdapter\`) est un formulaire pré-rempli : au lieu de réécrire les 5 méthodes de \`MouseListener\`, vous ne remplissez que \`mouseClicked\`.
+- \`e.consume()\` agit comme un videur à l’entrée du champ texte : si la touche est une lettre dans un champ numérique, il la bloque avant qu’elle ne s’affiche.
+:::
+
+\`\`\`diagram
+dir: LR
+node src "Composant Source" [accent]
+  sub: JButton / JTextField
+node evt "Objet Event" [amber]
+  sub: ActionEvent / KeyEvent
+node lst "Listener / Adapter" [green]
+  sub: actionPerformed / keyTyped
+node res "Action ou e.consume()" [muted]
+  sub: Traiter ou rejeter la saisie
+
+src -> evt : déclenche
+evt -> lst : notifie
+lst -> res : exécute
+\`\`\`
+
 ## Tableau des Events et Listeners (\`java.awt.event\`)
 
 | Classe Event | Interface Listener | Méthode(s) clé(s) | Composants typiques |
@@ -497,6 +569,11 @@ txtEmail.addKeyListener(new KeyAdapter() {
 - \`ActionListener\` est une **interface fonctionnelle** (une seule méthode abstraite \`actionPerformed\`) → compatible avec les expressions lambda \`e -> ...\`.
 - \`MouseListener\` a **5 méthodes** ; \`KeyListener\` en a **3** → utilisez \`MouseAdapter\` / \`KeyAdapter\` pour éviter d’écrire des méthodes vides.
 - \`e.consume()\` dans \`keyTyped(KeyEvent e)\` empêche le caractère d’être inséré dans le \`JTextField\`.
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *Gestion des événements*, slides 32–40 & \`SwingJTextKeyListner.java\`.
+- [Oracle Swing Tutorial — Writing Event Listeners](https://docs.oracle.com/javase/tutorial/uiswing/events/index.html)
 :::`,
       examples: [
         {
@@ -578,6 +655,10 @@ txtEmail après filtrage  : "o.abdoun@uae.ac.ma"
 - **\`JComboBox<T>\`** : liste déroulante à **sélection unique** (\`getSelectedItem()\`), idéale pour les **clés étrangères** (\`Departement\`, \`Categorie\`).
 - **\`JCheckBox\`** : cases à cocher à **sélection multiple** (\`isSelected()\`, \`setSelected(boolean)\`).
 
+:::lab swing-controls Atelier composants Swing (StoreDB) & boîtes JOptionPane
+Manipulez JTextField, JComboBox, JSpinner, JSlider, JRadioButton (ButtonGroup), JCheckBox et JOptionPane pour observer les getters Java mis à jour en temps réel.
+:::
+
 ## Code Swing réel de chaque composant (TD5 & Examen Normale 2026)
 
 \`\`\`java
@@ -631,6 +712,11 @@ Ajouter des \`JRadioButton\` dans un même \`JPanel\` ne les rend **pas** mutuel
 
 :::astuce JComboBox et objets métier
 Pour afficher « Informatique » dans un \`JComboBox<Departement>\` tout en conservant son \`idDepartement\` pour l’\`INSERT\` SQL, redéfinissez **\`toString()\`** dans la classe \`Departement\` pour qu’elle retourne \`nomdep\` !
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *Composants de sélection*, Examen Normale 2026 Q2 (*StoreDB*) & TD5.
+- [Oracle Swing Tutorial — A Visual Guide to Swing Components](https://docs.oracle.com/javase/tutorial/uiswing/components/componentlist.html)
 :::`,
       examples: [
         {
@@ -740,7 +826,34 @@ Options (JCheckBox)     : {Livraison=true, Garantie 2 ans=true}
 - Recherche dynamique : attacher un **\`TableRowSorter<DefaultTableModel>\`** et filtrer avec **\`sorter.setRowFilter(RowFilter.regexFilter("(?i)" + mot))\`**.
 - Pour afficher des clés étrangères (TD5 & StoreDB Q4), utilisez un **\`INNER JOIN\`** en SQL afin d’afficher le nom du département/catégorie au lieu de l’ID technique.
 
+:::analogie En mots simples : la vitrine et le classeur
+- **\`JTable\`** est uniquement la **vitrine** qui dessine les lignes et colonnes à l’écran.
+- **\`DefaultTableModel\`** est le **classeur** qui stocke réellement les données (\`addRow\`, \`setValueAt\`, \`removeRow\`).
+- **\`TableRowSorter\`** est une **loupe** entre les deux : si vous filtrez la vitrine, la ligne 0 affichée n’est plus forcément la ligne 0 du classeur — d’où l’appel indispensable à \`convertRowIndexToModel()\`.
+:::
+
+:::lab swing-jtable Atelier JTable + DefaultTableModel + RowFilter CRUD
+Cliquez une ligne pour remplir le formulaire, filtrez en temps réel, testez Ajouter / Modifier / Supprimer et générez l’export TSV (Excel).
+:::
+
 ## Configuration complète d’une \`JTable\` (modèle \`GestionProfesseur.java\`)
+
+\`\`\`diagram
+dir: LR
+node db "MySQL (INNER JOIN)" [green]
+  sub: ResultSet (nom département)
+node mod "DefaultTableModel" [accent]
+  sub: addRow · setValueAt · removeRow
+node sort "TableRowSorter" [amber]
+  sub: RowFilter.regexFilter()
+node tbl "JScrollPane(JTable)" [muted]
+  sub: Affichage + sélection ligne
+
+db -> mod : loadproduct()
+mod -> sort : données
+sort -> tbl : lignes filtrées
+tbl -> mod : convertRowIndexToModel()
+\`\`\`
 
 \`\`\`java
 String[] colonnes = { "ID", "Nom", "Prénom", "Email", "Spécialité", "Genre", "Département" };
@@ -806,6 +919,11 @@ public void loadproduct() {
 
 :::exam Méthodes du DefaultTableModel à mémoriser
 \`addRow(Object[])\`, \`removeRow(int row)\`, \`setValueAt(Object val, int row, int col)\`, \`getValueAt(int row, int col)\`, \`setRowCount(0)\`, \`getRowCount()\`.
+:::
+
+:::refs Références cours & documentation
+- **Cours Pr. Otman Abdoun (FST Tétouan)** : Chapitre 8 — *JTable, DefaultTableModel & RowFilter*, slides 41–48, TD5 & Examen Normale 2026 Q4.
+- [Oracle Swing Tutorial — How to Use Tables (JTable)](https://docs.oracle.com/javase/tutorial/uiswing/components/table.html)
 :::`,
       examples: [
         {
