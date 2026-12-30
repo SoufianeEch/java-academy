@@ -296,7 +296,9 @@
           setStatus('Démarrage OpenJDK 17 WebAssembly…', 'Étape 2/3 · Initialisation de la JVM et de l’affichage AWT / Swing.', 70);
           await window.cheerpjInit({
             version: 17,
-            status: 'none'
+            status: 'none',
+            // Évite la double saisie clavier (keydown/keypress + input sur textarea IME) dans Swing
+            enableInputMethods: false
           });
 
           // Monter le JAR en mémoire (/str/app.jar) : fonctionne en origine opaque (sandbox sans allow-same-origin)
