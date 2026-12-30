@@ -114,6 +114,12 @@
         if (t) t.hidden = true;
       }
     }
+    if (detectedPageKey === 'uml') {
+      if (flags.umlJavaExport === false) {
+        const t = document.getElementById('tab-java');
+        if (t) t.hidden = true;
+      }
+    }
     if (detectedPageKey === 'java') {
       if (flags.javaTerminal === false) {
         const t = document.getElementById('tab-terminal');
@@ -343,6 +349,7 @@
     const file = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
     return file.indexOf('java') === 0 ? 'java' :
       file.indexOf('base-de-donnees') === 0 ? 'bdd' :
+      file.indexOf('coo-uml') === 0 ? 'uml' :
       file.indexOf('reviews') === 0 ? 'reviews' : 'index';
   })();
 

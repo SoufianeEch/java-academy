@@ -58,7 +58,7 @@ const TOOL_SCHEMAS = [
         properties: {
           from: { type: 'string', description: 'Date début YYYY-MM-DD (UTC)' },
           to: { type: 'string', description: 'Date fin YYYY-MM-DD (UTC)' },
-          page: { type: 'string', description: 'all | index | java | bdd | reviews' },
+          page: { type: 'string', description: 'all | index | java | bdd | uml | reviews' },
           country: { type: 'string', description: 'Code pays ISO-2 ou all' },
           userType: { type: 'string', description: 'all | verified | guest' }
         }
@@ -75,7 +75,7 @@ const TOOL_SCHEMAS = [
         properties: {
           from: { type: 'string', description: 'Date début YYYY-MM-DD' },
           to: { type: 'string', description: 'Date fin YYYY-MM-DD' },
-          page: { type: 'string', description: 'all | java | bdd' }
+          page: { type: 'string', description: 'all | java | bdd | uml' }
         }
       }
     }

@@ -21,6 +21,7 @@ const FLAG_DEFS = [
   { id: 'sqlEr',        name: 'Schéma ER interactif',   page: 'bdd',    desc: 'Canevas Entité-Relation pan/zoom dans le Lab SQL' },
   { id: 'javaTerminal', name: 'Terminal Java (JDK)',    page: 'java',   desc: 'Onglet Terminal interactif javac/java dans Java Studio' },
   { id: 'javaUml',      name: 'Diagramme UML en direct',page: 'java',   desc: 'Onglet UML interactif généré depuis les classes Java' },
+  { id: 'umlJavaExport',name: 'Squelette Java (UML)',   page: 'uml',    desc: 'Onglet Squelette Java dans l’Atelier UML (cours COO en UML)' },
   { id: 'aiTutor',      name: 'Tuteur IA étudiant',     page: 'shared', desc: 'Bouton et panneau Tuteur IA dans les pages de cours' },
   { id: 'reviewNudge',  name: 'Rappel avis discret',    page: 'shared', desc: 'Invitation discrète à laisser un avis après lecture' }
 ];

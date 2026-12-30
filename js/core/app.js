@@ -826,6 +826,12 @@
     JA.state.workspaceMode = valid;
     const app = $('#app');
     if (app) app.dataset.workspaceMode = valid;
+    if (valid !== 'studio') {
+      const pane = $('#playground-pane');
+      if (pane && pane.classList.contains('is-maximized')) {
+        pane.classList.remove('is-maximized');
+      }
+    }
     JA.$$('[data-workspace-mode]').forEach(function (btn) {
       const on = btn.dataset.workspaceMode === valid;
       btn.classList.toggle('is-active', on);
