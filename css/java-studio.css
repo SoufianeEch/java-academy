@@ -36,17 +36,29 @@
 
 .jide-tabbar {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
+  gap: 8px;
   background: var(--surface);
 }
-.jide-console-tabs { flex: 1; gap: 2px; }
+.jide-console-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.jide-console-tabs::-webkit-scrollbar { display: none; }
 .jide-console-tabs .file-tab {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 9px;
   font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 .jide-console-tabs .file-tab .icon {
@@ -543,6 +555,9 @@ input.jterm-input:focus-visible {
   border: 1px solid var(--border);
   background: var(--bg);
   white-space: nowrap;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .jgui-status.is-ok {
   color: var(--green);
@@ -558,6 +573,27 @@ input.jterm-input:focus-visible {
   color: var(--red);
   border-color: color-mix(in srgb, var(--red) 45%, var(--border));
   background: var(--red-soft);
+}
+
+.jgui-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: jgui-spin 0.75s linear infinite;
+}
+@keyframes jgui-spin { to { transform: rotate(360deg); } }
+
+.jgui-attribution {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.jgui-attribution a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .jgui-empty {
@@ -613,7 +649,9 @@ input.jterm-input:focus-visible {
 
 @container studio (max-width: 560px) {
   .pg-toolbar #btn-format-java { display: none; }
+  .jgui-status { max-width: 96px; }
 }
 @container studio (max-width: 440px) {
   .pg-toolbar #btn-compile { display: none; }
+  .jgui-status { display: none; }
 }
