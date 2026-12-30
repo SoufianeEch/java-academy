@@ -13,6 +13,7 @@
   min-height: 140px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .jide-lower.is-collapsed {
   height: 36px !important;

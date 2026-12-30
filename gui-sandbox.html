@@ -300,37 +300,21 @@
           });
 
           // Correctif clavier CheerpJ 5.1 :
-          // Sur desktop, keydown/keypress transmet déjà la touche à AWT, puis le <textarea> caché
-          // déclenche un événement `input` (insertText) sans réinitialiser sa valeur ("__"),
-          // ce qui fait accumuler "a" -> "aab" -> "aababc" -> "aababcabcd".
-          // On bloque cet `input` redondant après un keydown matériel (keyCode !== 229) et on
-          // réinitialise toujours le tampon "__" après un vrai input mobile/IME.
-          let lastHardwareKeyAt = 0;
-          document.addEventListener('keydown', function (ev) {
-            if (!ev.isComposing && ev.keyCode !== 229 && ev.key !== 'Process') {
-              lastHardwareKeyAt = performance.now();
-            }
-          }, true);
+          // Le gestionnaire `input` de CheerpJ (aBG) lit `textarea.value.slice(2)` à chaque frappe
+          // mais oublie de réinitialiser `textarea.value = "__"` après `insertText`, ce qui
+          // accumule "a" -> "aab" -> "aababc" -> "aababcabcd".
+          // En phase de remontée (après CheerpJ), on réinitialise simplement le tampon "__"
+          // pour que chaque frappe n'envoie que le caractère courant (sans jamais bloquer l'input).
           document.addEventListener('input', function (ev) {
             const el = ev.target;
-            if (!el || el.tagName !== 'TEXTAREA') return;
-            if (ev.isComposing) return;
-            const inputType = ev.inputType || '';
-            const recentHardwareKey = (performance.now() - lastHardwareKeyAt) < 120;
-            if (recentHardwareKey && (inputType === 'insertText' || inputType === 'deleteContentBackward' || inputType === 'insertLineBreak')) {
-              ev.stopImmediatePropagation();
-              el.value = '__';
-              try { el.setSelectionRange(2, 2); } catch (_e) {}
-              return;
-            }
-            // Cas clavier virtuel mobile / collage : laisser CheerpJ lire une fois puis réinitialiser "__"
+            if (!el || el.tagName !== 'TEXTAREA' || ev.isComposing) return;
             queueMicrotask(function () {
               if (el.value !== '__') {
                 el.value = '__';
                 try { el.setSelectionRange(2, 2); } catch (_e) {}
               }
             });
-          }, true);
+          }, false);
 
           // Monter le JAR en mémoire (/str/app.jar) : fonctionne en origine opaque (sandbox sans allow-same-origin)
           window.cheerpOSAddStringFile('/str/app.jar', jarBytes);
