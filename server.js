@@ -14,7 +14,7 @@
 const http = require('http');
 const os = require('os');
 const { sendJson, readBody, createStaticHandler } = require('./server/http');
-const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, handleRun, handleCompileJar, handleServeGuiJar } = require('./server/java-runner');
+const { LIMITS, detectJava, getJavaInfo, getRunnerMetrics, clearGuiJarCache, handleRun, handleCompileJar, handleServeGuiJar } = require('./server/java-runner');
 const { hasEnvGroqKey, handleGroqModels, handleAskAI } = require('./server/ai-tutor');
 const { getSqlEngine, handleSql } = require('./server/sql-runner');
 const { handleReviews } = require('./server/reviews-store');
@@ -108,7 +108,9 @@ const server = http.createServer(function (req, res) {
         javaRunner: getRunnerMetrics(),
         lsp: lspStatus(),
         sql: { engine: getSqlEngine() },
-        onPowerOff: function () { shutdownLspSessions(); },
+        guiSandboxOrigin: String(process.env.GUI_SANDBOX_ORIGIN || '').trim().replace(/\/+$/, '') || null,
+        onPowerOff: function () { shutdownLspSessions(); clearGuiJarCache(); },
+        onClearGuiCache: function () { return clearGuiJarCache(); },
         onRestart: function () { shutdown(); },
         onDisconnectUser: function (email) { purgeUserTokens(email); }
       });
@@ -153,7 +155,7 @@ const server = http.createServer(function (req, res) {
       ok: true,
       local: javaInfo.ok,
       multiFile: true,
-      guiWasm: javaInfo.ok,
+      guiWasm: javaInfo.ok && isServiceEnabled('guiWasm'),
       guiSandboxOrigin: String(process.env.GUI_SANDBOX_ORIGIN || '').trim().replace(/\/+$/, '') || null,
       java: javaInfo.version,
       error: javaInfo.error,
@@ -227,7 +229,7 @@ const server = http.createServer(function (req, res) {
 
   if (pathname === '/api/compile-jar') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
-    if (!isServiceEnabled('java')) return sendJson(res, 503, { error: 'Le service Exécution Java est temporairement désactivé.', serviceDisabled: 'java' });
+    if (!isServiceEnabled('java') || !isServiceEnabled('guiWasm')) return sendJson(res, 503, { error: 'Le service Exécution GUI Swing (WebAssembly) est temporairement désactivé.', serviceDisabled: 'guiWasm' });
     return dispatchAsync(async function (request, response) {
       let rateKey = null;
       if (isAuthRequired()) {
@@ -254,7 +256,7 @@ const server = http.createServer(function (req, res) {
 
   if (pathname.startsWith('/api/gui-jar/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Méthode non autorisée.' });
-    if (!isServiceEnabled('java')) return sendJson(res, 503, { error: 'Le service Exécution Java est temporairement désactivé.', serviceDisabled: 'java' });
+    if (!isServiceEnabled('java') || !isServiceEnabled('guiWasm')) return sendJson(res, 503, { error: 'Le service Exécution GUI Swing (WebAssembly) est temporairement désactivé.', serviceDisabled: 'guiWasm' });
     const jarFile = pathname.slice('/api/gui-jar/'.length);
     return handleServeGuiJar(req, res, jarFile);
   }

@@ -13,19 +13,46 @@ const { sendJson, readBody } = require('./http');
 
 const GUI_JAR_TTL_MS = 10 * 60 * 1000;
 const MAX_GUI_JARS = 40;
-const MAX_GUI_JAR_BYTES = 2 * 1024 * 1024; // 2 Mo max par archive JAR en mémoire
+const MAX_GUI_JAR_BYTES = 2 * 1024 * 1024;    // 2 Mo max par archive JAR en mémoire
+const MAX_GUI_CACHE_BYTES = 16 * 1024 * 1024; // 16 Mo plafond global RAM pour le cache JAR GUI
 const guiJarCache = new Map(); // jarId -> { buf, createdAt, mainClass }
 
-function pruneGuiJars() {
+function getGuiJarCacheBytes() {
+  let total = 0;
+  for (const v of guiJarCache.values()) {
+    if (v && v.buf) total += v.buf.length;
+  }
+  return total;
+}
+
+function pruneGuiJars(incomingBytes) {
   const now = Date.now();
   for (const [k, v] of guiJarCache.entries()) {
     if (!v || now - v.createdAt > GUI_JAR_TTL_MS) guiJarCache.delete(k);
+  }
+  while (guiJarCache.size >= MAX_GUI_JARS && incomingBytes > 0) {
+    const oldest = guiJarCache.keys().next().value;
+    if (!oldest) break;
+    guiJarCache.delete(oldest);
   }
   while (guiJarCache.size > MAX_GUI_JARS) {
     const oldest = guiJarCache.keys().next().value;
     if (!oldest) break;
     guiJarCache.delete(oldest);
   }
+  const extra = Number(incomingBytes) || 0;
+  while (guiJarCache.size > 0 && (getGuiJarCacheBytes() + extra) > MAX_GUI_CACHE_BYTES) {
+    const oldest = guiJarCache.keys().next().value;
+    if (!oldest) break;
+    guiJarCache.delete(oldest);
+  }
+}
+
+function clearGuiJarCache() {
+  const count = guiJarCache.size;
+  const bytes = getGuiJarCacheBytes();
+  guiJarCache.clear();
+  return { clearedCount: count, clearedBytes: bytes };
 }
 
 const MAX_BODY = 640 * 1024;        // 640 Ko de JSON max
@@ -56,11 +83,23 @@ const runnerStats = {
   compileErrors: 0,
   runtimeErrors: 0,
   timeouts: 0,
-  rejectedBusy: 0
+  rejectedBusy: 0,
+  guiCompiles: 0,
+  guiCompileErrors: 0,
+  guiJarHits: 0,
+  guiJarMisses: 0
 };
 
 function getRunnerMetrics() {
-  return Object.assign({ activeRuns: activeRuns, maxConcurrent: MAX_CONCURRENT }, runnerStats);
+  pruneGuiJars(0);
+  return Object.assign({
+    activeRuns: activeRuns,
+    maxConcurrent: MAX_CONCURRENT,
+    guiJarCount: guiJarCache.size,
+    guiJarMaxCount: MAX_GUI_JARS,
+    guiJarBytes: getGuiJarCacheBytes(),
+    guiJarMaxBytes: MAX_GUI_CACHE_BYTES
+  }, runnerStats);
 }
 
 function detectJava() {
@@ -616,6 +655,7 @@ async function handleCompileJar(req, res) {
     if (compile.timedOut || compile.exitCode !== 0) {
       runnerStats.totalRuns++;
       runnerStats.compileErrors++;
+      runnerStats.guiCompileErrors++;
       sendJson(res, 200, {
         ok: false,
         provider: 'cheerpj-wasm',
@@ -652,10 +692,11 @@ async function handleCompileJar(req, res) {
       sendJson(res, 413, { error: 'Archive JAR trop volumineuse (limite : 2 Mo).' });
       return;
     }
-    pruneGuiJars();
+    pruneGuiJars(buf.length);
     const jarId = crypto.randomBytes(16).toString('hex');
     guiJarCache.set(jarId, { buf: buf, createdAt: Date.now(), mainClass: entryClass });
     runnerStats.totalRuns++;
+    runnerStats.guiCompiles++;
 
     sendJson(res, 200, {
       ok: true,
@@ -688,9 +729,11 @@ function handleServeGuiJar(req, res, jarId) {
   }
   const entry = guiJarCache.get(cleanId);
   if (!entry || !entry.buf) {
+    runnerStats.guiJarMisses++;
     sendJson(res, 404, { error: 'Archive JAR expirée ou introuvable. Relancez la compilation.' });
     return;
   }
+  runnerStats.guiJarHits++;
 
   const buf = entry.buf;
   const total = buf.length;
@@ -753,6 +796,7 @@ module.exports = {
   detectJava,
   getJavaInfo,
   getRunnerMetrics,
+  clearGuiJarCache,
   handleRun,
   handleCompileJar,
   handleServeGuiJar

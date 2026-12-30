@@ -220,8 +220,9 @@ async function setPowerState(online, message) {
 
 /* ----------------------------- Per-Service Toggle Switches --------------- */
 const SERVICE_DEFS = [
-  { id: 'java',      name: 'Exécution Java',        route: '/api/run',      desc: 'Compilation et exécution JDK' },
-  { id: 'lsp',       name: 'Java LSP (jdtls)',      route: '/lsp/java',     desc: 'Autocomplétion et diagnostics' },
+  { id: 'java',      name: 'Exécution Java',        route: '/api/run',         desc: 'Compilation et exécution JDK' },
+  { id: 'guiWasm',   name: 'GUI Swing (WASM)',      route: '/api/compile-jar', desc: 'Compilation JAR & bac à sable Swing CheerpJ' },
+  { id: 'lsp',       name: 'Java LSP (jdtls)',      route: '/lsp/java',        desc: 'Autocomplétion et diagnostics' },
   { id: 'sql',       name: 'Moteur SQL',            route: '/api/sql',      desc: 'Requêtes SQL côté serveur' },
   { id: 'ai',        name: 'Tuteur IA (Groq)',      route: '/api/ask',      desc: 'Proxy IA et modèles Groq' },
   { id: 'reviews',   name: 'Avis étudiants',        route: '/api/reviews',  desc: 'Lecture et soumission d’avis' },
@@ -1371,6 +1372,7 @@ async function handleAdmin(req, res, meta) {
       subsystems: {
         java: meta && meta.java ? meta.java : null,
         javaRunner: meta && meta.javaRunner ? meta.javaRunner : null,
+        guiSandboxOrigin: meta && meta.guiSandboxOrigin ? meta.guiSandboxOrigin : null,
         lsp: meta && meta.lsp ? meta.lsp : null,
         sql: meta && meta.sql ? meta.sql : null
       },
@@ -1574,6 +1576,13 @@ async function handleAdmin(req, res, meta) {
       await atomicWriteJson(ERRORS_PATH, safeErrorLogs);
       recordAuditAction('maintenance_clear_errors', 'errors.json', { before: { count: prevCount }, after: { count: 0 } }, req);
       return sendJson(res, 200, { ok: true, action: action, cleared: prevCount });
+    }
+    if (action === 'clear_gui_cache') {
+      const resClear = (meta && typeof meta.onClearGuiCache === 'function')
+        ? meta.onClearGuiCache()
+        : { clearedCount: 0, clearedBytes: 0 };
+      recordAuditAction('maintenance_clear_gui_cache', 'guiJarCache', { after: resClear }, req);
+      return sendJson(res, 200, Object.assign({ ok: true, action: action }, resClear));
     }
     if (action === 'checkpoint_wal' || action === 'prune_raw') {
       const result = analyticsDb.runMaintenance(action);
