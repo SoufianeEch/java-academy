@@ -174,9 +174,9 @@
     sidebarCollapsed: true,
     sidebarFilter: 'all',
     workspaceMode: 'split',
-    explorerOpen: true,
-    explorerWidth: 215,
-    consoleHeight: 320,
+    explorerOpen: false,
+    explorerWidth: 205,
+    consoleHeight: 380,
     consoleCollapsed: false,
     stdinOpen: false,
     openChapters: {},
@@ -184,7 +184,7 @@
     focusMode: true,
     revisionMode: false,
     expandedTopics: {},
-    umlTab: 'preview', // 'preview' | 'check' | 'java' | 'guide'
+    umlTab: 'canvas', // 'canvas' | 'preview' | 'check' | 'java' | 'guide'
     activeModelId: 'td1-ex1-borne',
     umlCode: '',
     filesOrder: [],
@@ -243,16 +243,17 @@
     st.codeColor = typeof g.codeColor === 'boolean' ? g.codeColor : (s.codeColor !== false);
 
     st.workspaceMode = (s.workspaceMode === 'course' || s.workspaceMode === 'split' || s.workspaceMode === 'studio') ? s.workspaceMode : 'split';
-    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : true;
-    st.explorerWidth = Number.isFinite(s.explorerWidth) ? JA.clamp(s.explorerWidth, 165, 340) : 215;
-    st.consoleHeight = Number.isFinite(s.consoleHeight) ? JA.clamp(s.consoleHeight, 140, 560) : 320;
+    st.explorerOpen = typeof s.explorerOpen === 'boolean' ? s.explorerOpen : false;
+    st.explorerWidth = Number.isFinite(s.explorerWidth) ? JA.clamp(s.explorerWidth, 165, 340) : 205;
+    st.consoleHeight = Number.isFinite(s.consoleHeight) ? JA.clamp(s.consoleHeight, 140, 620) : 380;
     st.consoleCollapsed = Boolean(s.consoleCollapsed);
-    st.courseWidth = Number.isFinite(s.courseWidth) ? JA.clamp(s.courseWidth, 28, 70) : null;
+    const rawCw = Number(s.courseWidth);
+    st.courseWidth = (Number.isFinite(rawCw) && rawCw >= 0.25 && rawCw <= 0.75) ? rawCw : null;
     st.focusMode = typeof s.focusMode === 'boolean' ? s.focusMode : true;
     st.revisionMode = Boolean(s.revisionMode);
     st.openChapters = s.openChapters && typeof s.openChapters === 'object' ? s.openChapters : {};
     st.expandedTopics = s.expandedTopics && typeof s.expandedTopics === 'object' ? s.expandedTopics : {};
-    st.umlTab = (s.umlTab === 'preview' || s.umlTab === 'check' || s.umlTab === 'java' || s.umlTab === 'guide') ? s.umlTab : 'preview';
+    st.umlTab = (s.umlTab === 'canvas' || s.umlTab === 'preview' || s.umlTab === 'check' || s.umlTab === 'java' || s.umlTab === 'guide') ? s.umlTab : 'canvas';
     st.activeModelId = typeof s.activeModelId === 'string' && s.activeModelId ? s.activeModelId : 'td1-ex1-borne';
     st.umlCode = typeof s.umlCode === 'string' ? s.umlCode : '';
 

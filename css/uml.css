@@ -407,3 +407,347 @@ a.menu-action-btn { text-decoration: none; }
   color: var(--text-secondary);
   overflow-x: auto;
 }
+
+/* ==========================================================================
+   Éditeur Visuel Interactif UML (style Draw.io)
+   ========================================================================== */
+.uml-canvas-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  background: var(--bg);
+}
+.uml-canvas-panel.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--bg);
+}
+.uc-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---- Barre d'outils du canevas ---- */
+.uc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.uc-tb-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.uc-tb-right {
+  margin-left: auto;
+}
+.uc-edge-select {
+  height: 26px;
+  max-width: 195px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.uc-edge-select:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ---- Corps 3 colonnes : Palette | Canevas | Inspecteur ---- */
+.uc-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ---- Palette de formes UML (gauche) ---- */
+.uc-palette {
+  width: 176px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.uc-pal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.uc-pal-head {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 2px;
+  user-select: none;
+}
+.uc-pal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.uc-stencil {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: grab;
+  transition: border-color 110ms var(--ease-out), background-color 110ms var(--ease-out), color 110ms var(--ease-out);
+}
+.uc-stencil:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.uc-stencil:active {
+  cursor: grabbing;
+}
+.uc-stencil-ico {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--accent);
+}
+.uc-stencil-lbl {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Zone de dessin SVG (centre) ---- */
+.uc-stage-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 18px 18px;
+  cursor: grab;
+}
+.uc-stage-wrap:active {
+  cursor: grabbing;
+}
+.uc-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.uc-node {
+  cursor: move;
+}
+.uc-edge {
+  cursor: pointer;
+}
+.uc-edge-hit {
+  pointer-events: stroke;
+}
+.uc-edge.is-selected .uc-edge-line {
+  stroke: var(--accent) !important;
+  stroke-width: 2.3 !important;
+}
+.uc-sel-box {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.uc-handle {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  cursor: nwse-resize;
+}
+.uc-handle[data-uc-handle="ne"],
+.uc-handle[data-uc-handle="sw"] {
+  cursor: nesw-resize;
+}
+.uc-port {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.6;
+  cursor: crosshair;
+  opacity: 0.92;
+  transition: r 100ms var(--ease-out);
+}
+.uc-port:hover {
+  opacity: 1;
+}
+.uc-temp-line {
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.uc-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+/* ---- Inspecteur contextuel (droite) ---- */
+.uc-inspector {
+  width: 224px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.uc-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.uc-insp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.uc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.uc-field > span {
+  font-weight: 500;
+}
+.uc-field input,
+.uc-field select,
+.uc-field textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.uc-field textarea {
+  resize: vertical;
+  min-height: 54px;
+}
+.uc-field input:focus,
+.uc-field select:focus,
+.uc-field textarea:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+.uc-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.uc-tones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.uc-tone-btn {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-elevated);
+  cursor: pointer;
+  padding: 0;
+}
+.uc-tone-btn[data-uc-tone="accent"] { background: var(--accent); }
+.uc-tone-btn[data-uc-tone="green"] { background: var(--green); }
+.uc-tone-btn[data-uc-tone="amber"] { background: var(--amber); }
+.uc-tone-btn[data-uc-tone="red"] { background: var(--red); }
+.uc-tone-btn[data-uc-tone="muted"] { background: var(--text-muted); }
+.uc-tone-btn.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.uc-insp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.uc-btn-danger {
+  border-color: color-mix(in srgb, var(--red) 40%, var(--border));
+  background: var(--red-soft);
+  color: var(--red);
+}
+.uc-btn-danger:hover {
+  border-color: var(--red);
+}
+
+@media (max-width: 900px) {
+  .uc-palette {
+    width: 136px;
+  }
+  .uc-pal-grid {
+    grid-template-columns: 1fr;
+  }
+  .uc-inspector {
+    width: 190px;
+  }
+}

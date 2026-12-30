@@ -389,7 +389,7 @@
             <div class="studio-main" id="pg-body">
               <div class="pg-toolbar" role="toolbar" aria-label="Atelier UML">
                 <div class="pg-toolbar-left">
-                  <button id="btn-explorer-toggle" class="icon-btn small" type="button" title="Afficher ou masquer l'explorateur UML (Ctrl+E)" aria-label="Explorateur UML" aria-pressed="true">
+                  <button id="btn-explorer-toggle" class="icon-btn small" type="button" title="Afficher ou masquer l'explorateur UML (Ctrl+E)" aria-label="Explorateur UML" aria-pressed="false">
                     <svg class="icon ri-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M4 5v14h16V7h-8.414l-2-2H4zm8.414 0H21a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h7.414l2 2z"/></svg>
                   </button>
                   <div class="file-tabs" role="tablist">
@@ -427,12 +427,15 @@
 
               <div id="console-resizer" class="resizer resizer-h" role="separator" aria-orientation="horizontal" title="Glisser pour redimensionner"></div>
 
-              <!-- Zone 3 : Aperçu SVG · Vérification · Squelette Java · Guide DSL -->
+              <!-- Zone 3 : Éditeur visuel · Aperçu DSL · Vérification · Squelette Java · Guide DSL -->
               <div id="console-view" class="console-view umlwb-lower">
                 <div class="console-toolbar">
                   <div class="file-tabs" id="file-tabs" role="tablist" aria-label="Vues de l'Atelier UML">
-                    <button type="button" class="file-tab is-active" role="tab" id="tab-preview" aria-selected="true" aria-controls="uml-preview-panel" data-uml-tab="preview">
-                      <span>Aperçu UML</span>
+                    <button type="button" class="file-tab is-active" role="tab" id="tab-canvas" aria-selected="true" aria-controls="uml-canvas-panel" data-uml-tab="canvas">
+                      <span>Éditeur visuel</span>
+                    </button>
+                    <button type="button" class="file-tab" role="tab" id="tab-preview" aria-selected="false" aria-controls="uml-preview-panel" data-uml-tab="preview">
+                      <span>Aperçu DSL</span>
                     </button>
                     <button type="button" class="file-tab" role="tab" id="tab-check" aria-selected="false" aria-controls="uml-check-panel" data-uml-tab="check">
                       <span>Vérification</span>
@@ -447,7 +450,7 @@
                   </div>
                   <div class="console-tools">
                     <span id="console-timing" class="console-meta"></span>
-                    <div id="uml-preview-tools" class="er-toolbar-group" role="group" aria-label="Contrôles de l'aperçu UML">
+                    <div id="uml-preview-tools" class="er-toolbar-group" role="group" aria-label="Contrôles de l'aperçu UML" hidden>
                       <button id="btn-uml-zoom-out" class="icon-btn xs" type="button" title="Dézoomer" aria-label="Dézoomer">
                         <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
                       </button>
@@ -470,7 +473,8 @@
                   </div>
                 </div>
 
-                <div id="uml-preview-panel" class="umlwb-panel uml-preview-panel" role="tabpanel" aria-labelledby="tab-preview" data-diagram-managed="true">
+                <div id="uml-canvas-panel" class="umlwb-panel uml-canvas-panel" role="tabpanel" aria-labelledby="tab-canvas" data-diagram-managed="true"></div>
+                <div id="uml-preview-panel" class="umlwb-panel uml-preview-panel" role="tabpanel" aria-labelledby="tab-preview" data-diagram-managed="true" hidden>
                   <div id="uml-preview-error" class="uml-preview-error" hidden></div>
                   <div id="uml-preview-canvas" class="uml-preview-canvas">
                     <div id="uml-preview-stage" class="uml-preview-stage"></div>
@@ -698,6 +702,7 @@
   <script src="js/core/course.js"></script>
   <script src="js/core/search.js"></script>
   <script src="js/courses/uml/uml-editor.js"></script>
+  <script src="js/courses/uml/uml-canvas.js"></script>
   <script src="js/courses/uml/uml-workbench.js"></script>
   <script src="js/core/ai-tutor.js"></script>
   <script src="js/core/review-nudge.js"></script>

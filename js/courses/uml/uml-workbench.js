@@ -12,6 +12,7 @@
   let activeExerciseId = 'td1-ex1-borne';
   let activeUserModelId = '';
   let lastValidation = null;
+  let umlCanvas = null;
   let previewZoom = 1;
   let previewPanX = 0;
   let previewPanY = 0;
@@ -273,6 +274,7 @@
       btnSol.addEventListener('click', function () {
         JA.UmlEditor.setValue(ex.solution);
         refreshAll(ex.solution);
+        syncCanvasFromCode(ex.solution);
         JA.toast('Solution chargée dans l’Atelier UML', 1800);
       });
     }
@@ -466,9 +468,15 @@
   }
 
   /* ----------------------- Tabs & Lower Console -------------------------- */
+  function syncCanvasFromCode(code) {
+    if (umlCanvas && typeof umlCanvas.importFromDsl === 'function') {
+      umlCanvas.importFromDsl(code);
+    }
+  }
+
   function setActiveTab(tab) {
-    const allowed = { preview: 1, check: 1, java: 1, guide: 1 };
-    const next = allowed[tab] ? tab : 'preview';
+    const allowed = { canvas: 1, preview: 1, check: 1, java: 1, guide: 1 };
+    const next = allowed[tab] ? tab : 'canvas';
     JA.state.umlTab = next;
     JA.saveState();
 
@@ -479,6 +487,7 @@
     });
 
     const map = {
+      canvas: $('#uml-canvas-panel'),
       preview: $('#uml-preview-panel'),
       check: $('#uml-check-panel'),
       java: $('#uml-java-panel'),
@@ -547,8 +556,9 @@
     updateToolbarHeader();
     renderExplorer();
     refreshAll(ex.starter);
+    syncCanvasFromCode(ex.starter);
     if (opts && opts.showCheck) setActiveTab('check');
-    else setActiveTab('preview');
+    else setActiveTab(JA.state.umlTab === 'preview' ? 'preview' : 'canvas');
     if (JA.track) JA.track('uml-workbench', 'load-exercise', { meta: exId });
   }
 
@@ -563,7 +573,8 @@
     updateToolbarHeader();
     renderExplorer();
     refreshAll(tpl.code);
-    setActiveTab('preview');
+    syncCanvasFromCode(tpl.code);
+    setActiveTab(JA.state.umlTab === 'preview' ? 'preview' : 'canvas');
     if (JA.track) JA.track('uml-workbench', 'load-template', { meta: tpl.diagramType });
   }
 
@@ -578,7 +589,8 @@
     updateToolbarHeader();
     renderExplorer();
     refreshAll(m.code || '');
-    setActiveTab('preview');
+    syncCanvasFromCode(m.code || '');
+    setActiveTab(JA.state.umlTab === 'preview' ? 'preview' : 'canvas');
   }
 
   /* ----------------------- Core Shell Hooks ------------------------------ */
@@ -595,7 +607,8 @@
       updateToolbarHeader();
       renderExplorer();
       refreshAll(ex.code || '');
-      setActiveTab('preview');
+      syncCanvasFromCode(ex.code || '');
+      setActiveTab(JA.state.umlTab === 'preview' ? 'preview' : 'canvas');
     }
     if (JA.state.workspaceMode === 'course' && typeof JA.setWorkspaceMode === 'function') {
       JA.setWorkspaceMode('split');
@@ -687,8 +700,23 @@
       consoleView.classList.toggle('is-collapsed', Boolean(JA.state.consoleCollapsed));
     }
 
+    const canvasRoot = $('#uml-canvas-panel');
+    if (canvasRoot && JA.UmlCanvas && typeof JA.UmlCanvas.create === 'function') {
+      umlCanvas = JA.UmlCanvas.create({
+        root: canvasRoot,
+        onRequestDsl: function () { return JA.UmlEditor ? JA.UmlEditor.getValue() : ''; },
+        onSyncDsl: function (dsl) {
+          if (!dsl) return;
+          JA.UmlEditor.setValue(dsl);
+          refreshAll(dsl);
+          if (JA.track) JA.track('uml-workbench', 'canvas-sync', { meta: activeExerciseId || 'free' });
+        }
+      });
+    }
+
     refreshAll(initialCode);
-    setActiveTab(JA.state.umlTab || 'preview');
+    syncCanvasFromCode(initialCode);
+    setActiveTab(JA.state.umlTab || 'canvas');
 
     // Bindings Toolbar & Explorer
     const btnRun = $('#btn-run');
@@ -705,12 +733,14 @@
       if (ex) {
         JA.UmlEditor.setValue(ex.starter);
         refreshAll(ex.starter);
+        syncCanvasFromCode(ex.starter);
         JA.toast('Modèle de départ restauré', 1600);
       } else {
         const tpl = getTemplates().find(function (t) { return t.id === JA.state.activeModelId; }) || getTemplates()[0];
         if (tpl) {
           JA.UmlEditor.setValue(tpl.code);
           refreshAll(tpl.code);
+          syncCanvasFromCode(tpl.code);
           JA.toast('Gabarit restauré', 1600);
         }
       }
@@ -718,8 +748,10 @@
 
     const btnClear = $('#btn-clear-editor');
     if (btnClear) btnClear.addEventListener('click', function () {
-      JA.UmlEditor.setValue('type: class\ntitle: Nouveau schéma\n');
-      refreshAll(JA.UmlEditor.getValue());
+      const blank = 'type: class\ntitle: Nouveau schéma\n';
+      JA.UmlEditor.setValue(blank);
+      refreshAll(blank);
+      syncCanvasFromCode(blank);
     });
 
     const btnExp = $('#btn-explorer-toggle');
@@ -727,15 +759,6 @@
       JA.state.explorerOpen = !JA.state.explorerOpen;
       applyExplorerState();
       JA.saveState();
-    });
-
-    const btnFull = $('#btn-editor-fullscreen');
-    if (btnFull) btnFull.addEventListener('click', function () {
-      const pane = $('#playground-pane');
-      if (!pane) return;
-      const max = pane.classList.toggle('is-maximized');
-      btnFull.setAttribute('aria-pressed', String(max));
-      if (JA.runtime.editor && JA.runtime.editor.layout) JA.runtime.editor.layout();
     });
 
     const btnCollapse = $('#btn-console-collapse');
