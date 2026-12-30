@@ -75,7 +75,7 @@
 }
 
 .ro-page .topic-body h2,
-.ro-page .topic-body h3 {
+.ro-page .topic-body h3:not(.td-enonce-title) {
   margin-top: 20px;
   margin-bottom: 8px;
 }
