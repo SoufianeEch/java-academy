@@ -36,10 +36,14 @@ export async function onRequestPost(context) {
     return json(400, { error: 'Question vide.' });
   }
 
-  const systemPrompt =
-    'Tu es un tuteur pédagogique concis et rigoureux pour ' + subject +
-    (lessonTitle ? ' (leçon active : ' + lessonTitle + ')' : '') +
-    '. Réponds en français avec du Markdown clair et des exemples exacts.';
+  const isRo = subject === 'recherche-operationnelle';
+  const systemPrompt = isRo
+    ? ('Tu es un professeur rigoureux de Recherche Opérationnelle (SMI-S5, FS Tétouan)' +
+      (lessonTitle ? ' (leçon active : ' + lessonTitle + ')' : '') +
+      '. Vérifie chaque calcul, fraction, pivot Simplexe (-Z + c^T x = 0), dualité, écart complémentaire, Branch & Bound et algorithme de graphes (Dijkstra, Bellman-Ford, Kruskal) avant de conclure. Utilise LaTeX ($...$ et $$...$$) pour les formules, sans tirets cadratins ni double tiret "--".')
+    : ('Tu es un tuteur pédagogique concis et rigoureux pour ' + subject +
+      (lessonTitle ? ' (leçon active : ' + lessonTitle + ')' : '') +
+      '. Réponds en français avec du Markdown clair et des exemples exacts.');
 
   const messages = [{ role: 'system', content: systemPrompt }];
   if (Array.isArray(body.history)) {

@@ -350,6 +350,7 @@
     return file.indexOf('java') === 0 ? 'java' :
       file.indexOf('base-de-donnees') === 0 ? 'bdd' :
       file.indexOf('coo-uml') === 0 ? 'uml' :
+      file.indexOf('recherche-operationnelle') === 0 ? 'ro' :
       file.indexOf('reviews') === 0 ? 'reviews' : 'index';
   })();
 
