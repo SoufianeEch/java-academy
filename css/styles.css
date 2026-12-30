@@ -4887,7 +4887,7 @@ h3, h4 {
 
 .tree-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   padding: 0 3px;
   flex-shrink: 0;
@@ -5322,7 +5322,7 @@ h3, h4 {
 
 .stdin-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -7580,7 +7580,7 @@ html.from-landing.from-landing-done .landing-splash {
   display: block;
   margin-bottom: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
@@ -7999,7 +7999,7 @@ html.from-landing.from-landing-done .landing-splash {
 .ai-quick-answer-wrap::before {
   content: 'TUTEUR';
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
@@ -8639,6 +8639,11 @@ html.from-landing.from-landing-done .landing-splash {
   background: var(--surface-elevated, var(--surface));
 }
 
+.ro-source-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .ro-source-badge {
   display: inline-flex;
   align-items: center;
@@ -8654,6 +8659,7 @@ html.from-landing.from-landing-done .landing-splash {
 
 .ro-source-title {
   flex: 1;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text);
@@ -8663,6 +8669,8 @@ html.from-landing.from-landing-done .landing-splash {
   font-size: 11.5px;
   color: var(--text-muted);
   font-family: var(--font-mono);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ro-source-body {
@@ -8697,6 +8705,12 @@ html.from-landing.from-landing-done .landing-splash {
 }
 
 @media (max-width: 680px) {
+  .ro-source-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 9px 12px;
+  }
+
   .ro-source-gallery.is-pair {
     grid-template-columns: 1fr;
   }
@@ -8856,6 +8870,11 @@ html.from-landing.from-landing-done .landing-splash {
   background: rgba(255, 255, 255, 0.18);
 }
 
+.ro-lb-btn:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .ro-lb-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -8958,6 +8977,11 @@ html.from-landing.from-landing-done .landing-splash {
   background: var(--accent-soft);
   border-color: var(--accent);
   transform: translateY(-1px);
+}
+
+.ai-jump-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ai-jump-link.is-snapshot {
