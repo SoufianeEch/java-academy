@@ -228,8 +228,8 @@
     const curH = consoleView.getBoundingClientRect().height || 0;
     if (curH < 320 && JA.state) {
       JA.state.consoleHeight = Math.max(360, Number(JA.state.consoleHeight) || 360);
+      consoleView.style.flex = '';
       consoleView.style.height = JA.state.consoleHeight + 'px';
-      consoleView.style.flex = '0 0 ' + JA.state.consoleHeight + 'px';
     }
   }
 

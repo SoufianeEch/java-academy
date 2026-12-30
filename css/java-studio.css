@@ -545,6 +545,11 @@ input.jterm-input:focus-visible {
   border: 0;
   background: var(--bg);
 }
+body.is-resizing-h .jgui-frame,
+body.is-resizing-v .jgui-frame,
+body.is-resizing .jgui-frame {
+  pointer-events: none !important;
+}
 
 .jgui-status {
   font-family: var(--font-mono);

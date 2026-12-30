@@ -1483,6 +1483,7 @@
       if (!d) return;
       const nextH = JA.clamp(Math.round(d.startH + (d.startY - event.clientY)), 110, d.maxH);
       JA.state.consoleHeight = nextH;
+      consoleView.style.flex = '';
       consoleView.style.height = nextH + 'px';
       if (JA.runtime.editor) JA.runtime.editor.layout();
     });
