@@ -148,6 +148,8 @@
       const runToken = params.get('token') || '';
       const rawParentOrigin = params.get('parentOrigin') || '';
       const targetOrigin = /^https?:\/\/[^/\s]+$/i.test(rawParentOrigin) ? rawParentOrigin : '*';
+      const rawApiOrigin = params.get('apiOrigin') || '';
+      const apiOrigin = /^https?:\/\/[^/\s]+$/i.test(rawApiOrigin) ? rawApiOrigin : (targetOrigin !== '*' ? targetOrigin : '');
       const rawArgs = params.get('args') || '';
       let cliArgs = [];
       try {
@@ -260,10 +262,13 @@
         throw new Error('Impossible de joindre le moteur WebAssembly (CheerpJ). Vérifiez votre connexion Internet ou votre pare-feu, puis cliquez sur « Relancer ».');
       }
 
-      async function verifyJarAvailable(url) {
+      async function fetchJarBytes(url) {
+        const absUrl = /^https?:\/\//i.test(url)
+          ? url
+          : (apiOrigin ? (apiOrigin + url) : url);
         let res;
         try {
-          res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          res = await fetch(absUrl, { method: 'GET', cache: 'no-store', mode: 'cors' });
         } catch (_e) {
           throw new Error('Impossible de contacter le serveur Learn Academy pour récupérer le JAR compilé. Vérifiez que le serveur est actif puis cliquez sur « Relancer ».');
         }
@@ -273,6 +278,7 @@
         if (!res.ok) {
           throw new Error('Impossible de récupérer l’archive compilée (HTTP ' + res.status + '). Cliquez sur « Relancer ».');
         }
+        return new Uint8Array(await res.arrayBuffer());
       }
 
       async function boot() {
@@ -281,8 +287,8 @@
           return;
         }
         try {
-          setStatus('Vérification de l’archive JAR…', 'Étape 1/3 · Contrôle du bytecode compilé.', 15);
-          await verifyJarAvailable(jarUrl);
+          setStatus('Récupération de l’archive JAR…', 'Étape 1/3 · Téléchargement du bytecode Java 17.', 15);
+          const jarBytes = await fetchJarBytes(jarUrl);
 
           setStatus('Chargement du moteur WebAssembly…', 'Étape 1/3 · Téléchargement de CheerpJ (mis en cache par le navigateur).', 35);
           await loadCheerpJ();
@@ -292,6 +298,9 @@
             version: 17,
             status: 'none'
           });
+
+          // Monter le JAR en mémoire (/str/app.jar) : fonctionne en origine opaque (sandbox sans allow-same-origin)
+          window.cheerpOSAddStringFile('/str/app.jar', jarBytes);
 
           const dispW = Math.max(720, stage.clientWidth || 720);
           const dispH = Math.max(480, stage.clientHeight || 480);
@@ -311,20 +320,20 @@
           }
 
           const obs = new MutationObserver(function () {
-            if (stage.querySelector('canvas, .cheerpjWindow')) {
+            const c = stage.querySelector('canvas');
+            if (c && c.width > 0 && c.height > 0) {
               sawCanvas = true;
               setTimeout(reveal, 250);
               obs.disconnect();
             }
           });
-          obs.observe(stage, { childList: true, subtree: true });
+          obs.observe(stage, { childList: true, subtree: true, attributes: true });
           const fallbackTimer = setTimeout(function () {
-            if (stage.querySelector('canvas, .cheerpjWindow')) sawCanvas = true;
+            if (stage.querySelector('canvas')) sawCanvas = true;
             reveal();
-          }, 2400);
+          }, 25000);
 
-          const appPath = '/app' + jarUrl;
-          const exitCode = await window.cheerpjRunMain(mainClass, appPath, ...cliArgs);
+          const exitCode = await window.cheerpjRunMain(mainClass, '/str/app.jar', ...cliArgs);
           clearTimeout(fallbackTimer);
           obs.disconnect();
 

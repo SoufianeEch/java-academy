@@ -679,6 +679,8 @@ async function handleCompileJar(req, res) {
 
 function handleServeGuiJar(req, res, jarId) {
   pruneGuiJars();
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   const cleanId = String(jarId || '').replace(/\.jar$/i, '');
   if (!/^[a-f0-9]{32}$/i.test(cleanId)) {
     sendJson(res, 400, { error: 'Identifiant JAR invalide.' });

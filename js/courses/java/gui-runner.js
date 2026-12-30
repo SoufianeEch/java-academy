@@ -47,6 +47,7 @@
 
   let activeIframe = null;
   let activeRunToken = '';
+  let activeSandboxOrigin = '';
   let expanded = false;
   let lastLaunch = null;
   let liveOutLines = [];
@@ -117,8 +118,28 @@
     }
   }
 
+  function resolveSandboxBase() {
+    // 1) Origine sandbox dédiée configurée par le serveur (isolation SOP en production)
+    const cfgOrigin = JA.env && JA.env.state && JA.env.state.guiSandboxOrigin;
+    if (cfgOrigin && /^https?:\/\//i.test(cfgOrigin)) {
+      return cfgOrigin.replace(/\/+$/, '') + '/gui-sandbox.html';
+    }
+    // 2) En local (127.0.0.1 <-> localhost), basculer sur l'hôte jumeau pour obtenir
+    //    une vraie isolation inter-origine (Same-Origin Policy) tout en gardant IndexedDB pour CheerpJ.
+    if (typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)) {
+      const portPart = location.port ? (':' + location.port) : '';
+      if (location.hostname === '127.0.0.1') {
+        return location.protocol + '//localhost' + portPart + '/gui-sandbox.html';
+      }
+      if (location.hostname === 'localhost') {
+        return location.protocol + '//127.0.0.1' + portPart + '/gui-sandbox.html';
+      }
+    }
+    return (JA.env && typeof JA.env.apiUrl === 'function') ? JA.env.apiUrl('/gui-sandbox.html') : '/gui-sandbox.html';
+  }
+
   function buildSandboxUrl(opts, token) {
-    const apiBase = (JA.env && typeof JA.env.apiUrl === 'function') ? JA.env.apiUrl('/gui-sandbox.html') : '/gui-sandbox.html';
+    const sandboxBase = resolveSandboxBase();
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     const qs = new URLSearchParams();
     qs.set('jar', opts.jarUrl);
@@ -128,11 +149,15 @@
     if (location && /^https?:$/i.test(location.protocol) && location.origin && location.origin !== 'null') {
       qs.set('parentOrigin', location.origin);
     }
+    const apiBase = (JA.env && JA.env.config && JA.env.config.apiBase) ? String(JA.env.config.apiBase).trim().replace(/\/+$/, '') : '';
+    if (apiBase && /^https?:\/\//i.test(apiBase)) {
+      qs.set('apiOrigin', apiBase);
+    }
     if (Array.isArray(opts.args) && opts.args.length) {
       qs.set('args', JSON.stringify(opts.args));
     }
     qs.set('t', String(Date.now()));
-    return apiBase + '?' + qs.toString();
+    return sandboxBase + '?' + qs.toString();
   }
 
   function syncThemeToIframe() {
@@ -144,12 +169,13 @@
         token: activeRunToken,
         type: 'theme',
         theme: theme
-      }, '*');
+      }, activeSandboxOrigin || '*');
     } catch (_e) {}
   }
 
   function stop(silent) {
     activeRunToken = '';
+    activeSandboxOrigin = '';
     if (activeIframe) {
       try { activeIframe.src = 'about:blank'; } catch (_e) {}
       try { activeIframe.remove(); } catch (_e) {}
@@ -225,13 +251,20 @@
 
     const token = generateRunToken();
     activeRunToken = token;
+    const sandboxUrl = buildSandboxUrl(opts, token);
+    try {
+      activeSandboxOrigin = new URL(sandboxUrl, location.href).origin;
+    } catch (_e) {
+      activeSandboxOrigin = '';
+    }
 
     const iframe = document.createElement('iframe');
     iframe.className = 'jgui-frame';
     iframe.title = 'Exécution Java Swing WebAssembly (' + (opts.mainClass || 'Main') + ')';
-    // Isolation stricte à origine opaque (sans allow-same-origin) : bloque tout accès à parent.localStorage / DOM / cookies
-    iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
-    iframe.src = buildSandboxUrl(opts, token);
+    // CheerpJ 5.1 nécessite IndexedDB (allow-same-origin) ; l'isolation DOM/localStorage
+    // est assurée par une origine sandbox séparée (localhost<->127.0.0.1 en local, GUI_SANDBOX_ORIGIN en prod).
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
+    iframe.src = sandboxUrl;
     stage.appendChild(iframe);
     activeIframe = iframe;
 
@@ -260,6 +293,7 @@
 
   window.addEventListener('message', function (ev) {
     if (!activeIframe || ev.source !== activeIframe.contentWindow) return;
+    if (activeSandboxOrigin && activeSandboxOrigin !== 'null' && ev.origin !== activeSandboxOrigin) return;
     const d = ev && ev.data;
     if (!d || d.source !== 'java-gui-wasm') return;
     if (!activeRunToken || d.token !== activeRunToken) return;

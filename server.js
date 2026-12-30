@@ -154,6 +154,7 @@ const server = http.createServer(function (req, res) {
       local: javaInfo.ok,
       multiFile: true,
       guiWasm: javaInfo.ok,
+      guiSandboxOrigin: String(process.env.GUI_SANDBOX_ORIGIN || '').trim().replace(/\/+$/, '') || null,
       java: javaInfo.version,
       error: javaInfo.error,
       service: 'java-academy-local',
