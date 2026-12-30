@@ -88,6 +88,7 @@
     const flags = envState.flags || {};
 
     // Feature flags côté client (appliqués dynamiquement sans redéploiement)
+    document.documentElement.dataset.flagSourceSnapshots = flags.sourceSnapshots === false ? 'off' : 'on';
     if (flags.aiTutor === false) {
       const btnAi = document.getElementById('btn-ai-toggle');
       if (btnAi) btnAi.hidden = true;

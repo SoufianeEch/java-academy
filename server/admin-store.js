@@ -1398,7 +1398,26 @@ async function handleAdmin(req, res, meta) {
       page: urlObj.searchParams.get('page') || 'all',
       feature: urlObj.searchParams.get('feature') || 'all'
     });
-    return sendJson(res, 200, Object.assign({ ok: true }, data));
+    const assetsRoot = path.join(__dirname, '..', 'assets');
+    const countWebp = function (dir) {
+      let n = 0;
+      try {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          if (e.isDirectory()) n += countWebp(path.join(dir, e.name));
+          else if (e.name.toLowerCase().endsWith('.webp')) n++;
+        }
+      } catch (_e) { /* missing dir */ }
+      return n;
+    };
+    const snapshotCoverage = [
+      { id: 'java', label: 'Java Avancé', count: countWebp(path.join(assetsRoot, 'java')) },
+      { id: 'bdd',  label: 'Bases de Données', count: countWebp(path.join(assetsRoot, 'bdd')) },
+      { id: 'uml',  label: 'COO en UML', count: countWebp(path.join(assetsRoot, 'uml')) },
+      { id: 'ro',   label: 'Recherche Opérationnelle', count: countWebp(path.join(assetsRoot, 'ro')) }
+    ];
+    return sendJson(res, 200, Object.assign({ ok: true, snapshotCoverage: snapshotCoverage }, data));
   }
 
   if (pathname === '/api/admin/ai-usage' && req.method === 'GET') {

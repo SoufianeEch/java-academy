@@ -237,8 +237,26 @@
     s = s.replace(/\\\$/g, '$');
 
     s = escapeHtml(s);
+    // Typographie française : espace insécable avant ? ! : ; » et après « pour éviter les retours orphelins
+    s = s.replace(/ ([?!:;»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    s = s.replace(/\[([^\]]+)\]\(([a-z0-9-]+\.html(?:#[a-z0-9-]+)?)\)/g, '<a href="$2">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\((#goto:[^\s)]+)\)/g, function (_m, label, href) {
+      const isSnap = href.indexOf('snapshot=') !== -1;
+      const ico = isSnap
+        ? '<svg class="ai-jump-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'
+        : '<svg class="ai-jump-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+      return '<a class="ai-jump-link' + (isSnap ? ' is-snapshot' : '') + '" href="' + href + '" data-ai-jump="' + href + '">' + ico + '<span>' + label + '</span></a>';
+    });
+    s = s.replace(/\[([^\]]+)\]\(([a-z0-9-]+\.html(?:#[^\s)]+)?)\)/gi, function (_m, label, href) {
+      if (href.indexOf('#goto:') !== -1) {
+        const isSnap = href.indexOf('snapshot=') !== -1;
+        const ico = isSnap
+          ? '<svg class="ai-jump-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'
+          : '<svg class="ai-jump-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+        return '<a class="ai-jump-link' + (isSnap ? ' is-snapshot' : '') + '" href="' + href + '" data-ai-jump="' + href + '">' + ico + '<span>' + label + '</span></a>';
+      }
+      return '<a href="' + href + '">' + label + '</a>';
+    });
     // Gras : autorise les asters simples imbriqués (ex. **WORA (*Write Once*)**).
     s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/__(?=\S)([\s\S]*?\S)__/g, '<strong>$1</strong>');
@@ -565,6 +583,12 @@
         continue;
       }
 
+      // --- Ligne de fermeture ::: orpheline hors bloc ouvert ---
+      if (/^:::\s*$/.test(trimmed)) {
+        i++;
+        continue;
+      }
+
       // --- Bloc mathématique LaTeX $$ ... $$ ou \[ ... \] ---
       if (/^(\$\$|\\\[)/.test(trimmed)) {
         const isBracket = trimmed.startsWith('\\[');
@@ -687,18 +711,55 @@
         }
       }
 
-      // --- Callout :::type Titre ... ::: ---
+      // --- Callout :::type Titre ... ::: (gère l'imbrication ::: dans :::) ---
       const calloutMatch = trimmed.match(/^:::\s*([a-zA-Z-]+)(?:\s+(.*))?$/);
       if (calloutMatch) {
         const type = calloutMatch[1].toLowerCase();
         const customTitle = (calloutMatch[2] || '').trim();
         const buf = [];
+        let depth = 1;
+        let inInnerFence = false;
+        let innerFenceTok = '';
         i++;
-        while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
-          buf.push(lines[i]);
+        while (i < lines.length) {
+          const cur = lines[i];
+          const lt = cur.trim();
+          if (inInnerFence) {
+            if (new RegExp('^\\s*' + innerFenceTok).test(cur)) {
+              inInnerFence = false;
+              innerFenceTok = '';
+            }
+            buf.push(cur);
+            i++;
+            continue;
+          }
+          const fm = cur.match(/^\s*(```|~~~)/);
+          if (fm) {
+            inInnerFence = true;
+            innerFenceTok = fm[1];
+            buf.push(cur);
+            i++;
+            continue;
+          }
+          if (/^:::\s*[a-zA-Z-]+/.test(lt)) {
+            depth++;
+            buf.push(cur);
+            i++;
+            continue;
+          }
+          if (/^:::\s*$/.test(lt)) {
+            depth--;
+            if (depth === 0) {
+              i++; // fermeture ::: externe
+              break;
+            }
+            buf.push(cur);
+            i++;
+            continue;
+          }
+          buf.push(cur);
           i++;
         }
-        i++; // fermeture :::
         const meta = CALLOUT_META[type] || { fallback: 'Note' };
         const title = customTitle || meta.fallback;
         if (type === 'enonce') {
@@ -970,7 +1031,13 @@
       const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
       if (headingMatch) {
         const level = Math.min(headingMatch[1].length + 1, 5); // # -> h2 dans un sujet
-        out.push('<h' + level + '>' + renderInline(headingMatch[2].replace(/\s+#+\s*$/, '')) + '</h' + level + '>');
+        const rawHeading = headingMatch[2].replace(/\s+#+\s*$/, '');
+        const slug = rawHeading
+          .replace(/\$[^$]*\$/g, ' ')
+          .replace(/[*_`]/g, '')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+        out.push('<h' + level + (slug ? ' data-heading-slug="' + escapeHtml(slug) + '"' : '') + '>' + renderInline(rawHeading) + '</h' + level + '>');
         i++;
         continue;
       }
@@ -1093,7 +1160,7 @@
     const h2List = [];
     let inFence = false;
     let fenceToken = '';
-    let inCallout = false;
+    let calloutDepth = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -1114,15 +1181,17 @@
         continue;
       }
 
-      if (inCallout) {
-        if (/^:::\s*$/.test(trimmed)) inCallout = false;
+      if (/^:::\s*[a-zA-Z-]+/.test(trimmed)) {
+        calloutDepth++;
         continue;
       }
 
-      if (/^:::\s*[a-zA-Z-]+/.test(trimmed)) {
-        inCallout = true;
+      if (/^:::\s*$/.test(trimmed)) {
+        if (calloutDepth > 0) calloutDepth--;
         continue;
       }
+
+      if (calloutDepth > 0) continue;
 
       const h2 = trimmed.match(/^##\s+(.*)$/);
       if (h2) {

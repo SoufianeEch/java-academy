@@ -3393,6 +3393,7 @@ h3, h4 {
   font-weight: 600;
   color: var(--text);
   line-height: 1.35;
+  text-wrap: pretty;
 }
 
 .topic-body h2 {
@@ -3414,6 +3415,7 @@ h3, h4 {
 
 .topic-body p {
   margin: 0 0 14px;
+  text-wrap: pretty;
 }
 
 .topic-body ul,
@@ -3424,6 +3426,7 @@ h3, h4 {
 
 .topic-body li {
   margin-bottom: 6px;
+  text-wrap: pretty;
 }
 
 .topic-body strong {
@@ -3502,6 +3505,7 @@ h3, h4 {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .topic-body tr:last-child td {
@@ -8851,6 +8855,58 @@ html.from-landing.from-landing-done .landing-splash {
 }
 
 /* Mobile / touch: prevent automatic viewport zoom on input focus & double-tap */
+/* ---- Liens directs IA (#goto:...) & surbrillance de destination ---- */
+.ai-jump-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  margin: 1px 2px;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
+  color: var(--accent) !important;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none !important;
+  vertical-align: baseline;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.ai-jump-link:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.ai-jump-link.is-snapshot {
+  border-color: color-mix(in srgb, var(--green) 36%, var(--border));
+  background: color-mix(in srgb, var(--green-soft) 70%, var(--surface));
+  color: var(--green) !important;
+}
+
+.ai-jump-link.is-snapshot:hover {
+  background: var(--green-soft);
+  border-color: var(--green);
+}
+
+.ai-jump-ico {
+  flex-shrink: 0;
+}
+
+.is-jump-highlight {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  transition: outline-color 450ms var(--ease-out), background-color 450ms var(--ease-out);
+}
+
+html[data-flag-source-snapshots="off"] .ro-source-block {
+  display: none !important;
+}
+
 @media (pointer: coarse), (max-width: 900px) {
   html {
     -webkit-text-size-adjust: 100%;

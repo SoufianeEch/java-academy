@@ -59,6 +59,11 @@ annuler -> end
 
 :::piege Piège classique, Fusion (◇) vs Union (▬)
 Ne jamais remplacer une **fusion** (branches \`if / else\` mutuellement exclusives) par une barre d’**union (\`join\`)** : si une seule branche arrive sur un \`join\`, l’activité reste bloquée indéfiniment ! Inversement, un \`fork\` s’apparie toujours avec un \`join\` pour synchroniser le parallélisme.
+:::
+
+:::source Support officiel · Chapitre 6 : Décision & Synchronisation Join (Diapos 19 & 22)
+- assets/uml/cours/ch6-p19-decision.webp | Diapo 19 : Nœud de décision et gardes sur les flots sortants
+- assets/uml/cours/ch6-p22-join.webp | Diapo 22 : Nœud d’union (join) pour synchroniser des flots concurrents
 :::`,
       sampleUml: `type: activity
 title: Emprunt d'un livre (fork + join)
@@ -122,6 +127,10 @@ db -> end
 Différence exacte entre **\`«centralBuffer»\`** et **\`«data store»\`** :
 - Dans un **\`«centralBuffer»\`**, la lecture **consomme** la donnée (file d’attente temporaire).
 - Dans un **\`«data store»\`**, la lecture **copie** la donnée qui reste stockée durablement (base de données / fichier persistant).
+:::
+
+:::source Support officiel · Chapitre 6 : Flots d’objets (Diapo 28)
+- assets/uml/cours/ch6-p28-flots-objets.webp | Diapo 28 : Exemple de flot d’objets (emprunt d’un livre)
 :::`,
       sampleUml: `type: activity
 title: Chaînage tar -> gzip (flot d'objets avec états)
@@ -190,6 +199,11 @@ calc -> afficher : [b != 0]
 calc ~> handler : DivisionParZero
 handler -> afficher
 afficher -> end
+:::
+
+:::source Support officiel · Chapitre 6 : Partitions Swimlanes & TP3–TP5 (Diapo 31 + TP3–TP5)
+- assets/uml/cours/ch6-p31-swimlanes.webp | Diapo 31 : Partitions (couloirs d’activité / swimlanes)
+- assets/uml/tds/tp345-enonce.webp | TP 3, 4 & 5 Officiels : Modélisation dynamique (Séquence, États, Activités)
 :::`,
       sampleUml: `type: activity
 title: Processus partitionné avec exception

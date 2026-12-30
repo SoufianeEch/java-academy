@@ -35,6 +35,10 @@ Commercial --> Client : offre(prix)
 
 :::exam À retenir pour l’examen
 Ne confondez pas une **classe** (concept statique) et une **ligne de vie** (une instance qui participe au scénario). Écrivez toujours \`nom : Classe\` (ou \`: Classe\`) dans l’en-tête de chaque ligne de vie.
+:::
+
+:::source Support officiel · Chapitre 4 : Lignes de vie (Diapo 10)
+- assets/uml/cours/ch4-p10-lignes-vie.webp | Diapo 10 : Représentation d’une ligne de vie (participant)
 :::`,
       sampleUml: `type: sequence
 title: Scénario nominal, Consultation produit
@@ -84,6 +88,11 @@ Auth --> User : connexionOK
 User -> Session : deconnecter()
 Session --> User : sessionFermee
 destroy Session
+:::
+
+:::source Support officiel · Chapitre 4 : Messages synchrones, création & destruction (Diapos 19 & 25)
+- assets/uml/cours/ch4-p19-msg-sync.webp | Diapo 19 : Message synchrone et période d’activation
+- assets/uml/cours/ch4-p25-create-destroy.webp | Diapo 25 : Création et destruction dynamique d’objets
 :::`,
       sampleUml: `type: sequence
 title: Messages synchrone, asynchrone, réflexif et création
@@ -138,6 +147,12 @@ end
 - **\`opt\` vs \`alt\`** : utilisez \`opt\` s’il n’y a **qu’une seule branche conditionnelle** (pas de \`else\`) ; utilisez \`alt\` dès qu’il y a **au moins deux alternatives**.
 - **\`break\`** sert pour les scénarios d’erreur / arrêt prématuré (ex. *étudiant suspendu* dans TD3 Exo 3).
 - **\`ref\`** évite de recopier un sous-scénario déjà modélisé ailleurs (ex. *Vérifier retard*, *Résolution polynomiale*).
+:::
+
+:::source Support officiel · Chapitre 4 : Fragments combinés alt & loop (Diapos 31 & 34 + TD3)
+- assets/uml/cours/ch4-p31-alt.webp | Diapo 31 : Opérateur combiné «alt» (alternative conditionnelle)
+- assets/uml/cours/ch4-p34-loop.webp | Diapo 34 : Opérateur combiné «loop» (répétition)
+- assets/uml/tds/td3-corr.webp | TD 3 Officiel (Corrigé) : Diagramme de séquence UML
 :::`,
       sampleUml: `type: sequence
 title: Fragments loop, opt et break

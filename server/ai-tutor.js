@@ -8,7 +8,7 @@ const { recordAiUsage, checkServerAiDailyCap } = require('./admin-store');
 
 const GROQ_BASE_URL = process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
-const MAX_AI_BODY = 64 * 1024;
+const MAX_AI_BODY = 96 * 1024;
 const AI_TIMEOUT_MS = 28000;
 const AI_STREAM_TIMEOUT_MS = 45000;
 const AI_REPAIR_TIMEOUT_MS = 10000;
@@ -119,6 +119,14 @@ const AI_DIAGRAM_CONTRACT = [
   '4) Garde tes explications concises en dehors du bloc ```diagram (1 phrase d’introduction et 2 à 3 phrases clés maximum) et ne mentionne jamais les mots « JSON », « schéma JSON » ou « bloc diagram » dans ton texte : présente simplement le schéma naturellement.'
 ].join('\n');
 
+const AI_NAV_CONTRACT = [
+  'LIENS DIRECTS VERS LE COURS ET LES CAPTURES PDF :',
+  'Lorsque le message inclut une section `[CARTE DU COURS]` listant les sujets (`#goto:topic=...`), sections (`#goto:topic=...&heading=...`) et captures PDF officielles (`#goto:topic=...&snapshot=assets/...`) :',
+  '- Dès que l’étudiant demande où se trouve une notion, un chapitre, un TD/examen ou un extrait/capture PDF (« où se trouve… », « dans quel chapitre… », « où est ce snapshot/extrait… », « montre-moi la diapo… »), ou quand un renvoi direct est utile, fournis **un lien Markdown court cliquable** en reprenant **EXACTEMENT** la cible `#goto:...` de la carte.',
+  '- Format recommandé : `[CH3 · Simplexe en tableau](#goto:topic=ch3-simplexe-tableau)` ou `[Extrait · Diapo 9 (Linéarité)](#goto:topic=ch1-intro-ro&snapshot=assets/ro/cours/ro01-p09-lineaire.webp)`.',
+  '- Règle absolue : n’invente JAMAIS un identifiant `topic=`, un `heading=` ou un chemin `assets/...` qui n’apparaît pas tel quel dans `[CARTE DU COURS]`. Si l’élément est dans un autre module, utilise le lien inter-module (`java.html`, `coo-uml.html`, `base-de-donnees.html`, `recherche-operationnelle.html`).'
+].join('\n');
+
 const AI_SYSTEM_PROMPT = [
   'Tu es un tuteur Java patient, rigoureux et pédagogue intégré dans Java Academy (cours universitaire de Java S5 avec studio multi-fichiers exécutable).',
   'Réponds toujours en français clair et direct (sauf si l’étudiant écrit dans une autre langue).',
@@ -126,6 +134,8 @@ const AI_SYSTEM_PROMPT = [
   'Signale les pièges classiques d’examen quand c’est pertinent, sans bavardage ni formules creuses.',
   'Écris dans un style naturel et humain. N’utilise pas de tirets cadratins (« — »).',
   'Utilise un Markdown simple (`code inline`, blocs ```java, blocs ```diagram, **gras**).',
+  '',
+  AI_NAV_CONTRACT,
   '',
   AI_DIAGRAM_CONTRACT
 ].join('\n');
@@ -140,6 +150,8 @@ const BDD_SYSTEM_PROMPT = [
   'Écris dans un style naturel et humain. N’utilise pas de tirets cadratins (« — »).',
   'Utilise un Markdown simple (`code inline`, blocs ```sql, blocs ```mongodb, blocs ```diagram, **gras**).',
   '',
+  AI_NAV_CONTRACT,
+  '',
   AI_DIAGRAM_CONTRACT
 ].join('\n');
 
@@ -149,6 +161,8 @@ const UML_SYSTEM_PROMPT = [
   'Règle de cohérence critique : quand le contexte inclut un rapport du Validateur déterministe de l’Atelier UML, respecte ses constats objectifs (ne dis jamais qu’un diagramme est correct si le validateur signale une erreur comme un «extend» inversé, une cardinalité manquante ou une composition invalide) ; explique pédagogiquement POURQUOI chaque règle signalée est importante et propose des pistes d’amélioration qualitatives.',
   'Réponds toujours en français clair et direct (sauf si l’étudiant écrit dans une autre langue), sans tirets cadratins (« — »).',
   'Utilise un Markdown simple et un bloc ```diagram dès qu’une visualisation UML aide à comprendre.',
+  '',
+  AI_NAV_CONTRACT,
   '',
   AI_DIAGRAM_CONTRACT
 ].join('\n');
@@ -162,6 +176,8 @@ const RO_SYSTEM_PROMPT = [
   '3) Formate toutes tes expressions mathématiques en LaTeX propre avec $...$ (en ligne) ou $$...$$ (équation centrée). N’écris jamais de commandes LaTeX brutes hors délimiteurs.',
   '4) Utilise des tableaux Markdown propres pour le Simplexe, Dijkstra, Bellman-Ford ou Kruskal. N’utilise jamais de dessins ASCII.',
   '5) Réponds en français clair et direct (sauf si l’étudiant écrit dans une autre langue). N’utilise JAMAIS de tirets cadratins (« — ») ni de double tiret (« -- »).',
+  '',
+  AI_NAV_CONTRACT,
   '',
   AI_DIAGRAM_CONTRACT
 ].join('\n');
@@ -483,6 +499,7 @@ async function handleAskAI(req, res) {
   const selectedText = typeof body.selectedText === 'string' ? body.selectedText.trim() : '';
   const rawQuestion = typeof body.question === 'string' ? body.question.trim() : '';
   const lessonTitle = typeof body.lessonTitle === 'string' ? body.lessonTitle.trim() : '';
+  const courseMap = typeof body.courseMap === 'string' ? body.courseMap.trim().slice(0, 4200) : '';
   const modelMode = body.modelMode === 'manual' ? 'manual' : 'auto';
   const requestedModel = typeof body.model === 'string' && body.model.trim()
     ? body.model.trim()
@@ -505,7 +522,8 @@ async function handleAskAI(req, res) {
   const maxTokens = GROQ_TIER_MAX_TOKENS[routingIntent] || GROQ_TIER_MAX_TOKENS.simple;
 
   const wantStream = Boolean(body.stream);
-  const systemPrompt = SYSTEM_PROMPTS_BY_SUBJECT[subject] || AI_SYSTEM_PROMPT;
+  const basePrompt = SYSTEM_PROMPTS_BY_SUBJECT[subject] || AI_SYSTEM_PROMPT;
+  const systemPrompt = courseMap ? (basePrompt + '\n\n[CARTE DU COURS]\n' + courseMap) : basePrompt;
 
   const userParts = [];
   if (lessonTitle) userParts.push('Chapitre / sujet actuel : ' + lessonTitle.slice(0, 240));

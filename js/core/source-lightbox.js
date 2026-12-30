@@ -67,6 +67,9 @@
       img.alt = item.caption || 'Extrait officiel PDF';
       img.classList.remove('is-zoomed');
     }
+    if (JA.track) {
+      JA.track('source.lightbox', 'open', { meta: String(item.src || '').split('/').pop() });
+    }
     if (srcEl) srcEl.textContent = item.source || 'Support officiel PDF';
     if (capEl) capEl.textContent = item.caption || '';
     if (prevBtn) prevBtn.disabled = lbIndex <= 0;
