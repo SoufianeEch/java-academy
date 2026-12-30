@@ -842,31 +842,80 @@
             }
           });
           if (items.length) {
-            const gridCls = items.length === 1 ? ' is-single' : (items.length === 2 ? ' is-pair' : ' is-grid');
-            let srcHtml = '<details class="ro-source-block" open>';
+            const isStack = items.length > 1;
+            const gridCls = isStack ? ' is-stack' : ' is-single';
+            const firstCap = items[0].caption || '';
+
+            // Option auteur : :::source open Titre, :::source Titre {open} ou {open} Titre
+            let srcTitleText = customTitle;
+            let srcOpen = !isStack;
+            if (/^\{\s*open\s*\}\s*/i.test(srcTitleText)) {
+              srcOpen = true;
+              srcTitleText = srcTitleText.replace(/^\{\s*open\s*\}\s*/i, '').trim();
+            }
+            if (/\s*\{\s*open\s*\}\s*$/i.test(srcTitleText)) {
+              srcOpen = true;
+              srcTitleText = srcTitleText.replace(/\s*\{\s*open\s*\}\s*$/i, '').trim();
+            }
+            if (/^open(?:\s+|$)/i.test(srcTitleText)) {
+              srcOpen = true;
+              srcTitleText = srcTitleText.replace(/^open(?:\s+|$)/i, '').trim();
+            }
+            const srcTitle = srcTitleText || meta.fallback;
+
+            let srcHtml = '<details class="ro-source-block' + (isStack ? ' has-stack' : '') + '"' + (srcOpen ? ' open' : '') + '>';
             srcHtml += '<summary class="ro-source-head">';
-            srcHtml += '<span class="ro-source-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>PDF Officiel</span></span>';
-            srcHtml += '<span class="ro-source-title">' + renderInline(title) + '</span>';
+            if (isStack) {
+              srcHtml += '<span class="ro-source-thumbs" aria-hidden="true">';
+              items.slice(0, 3).forEach(function (it) {
+                srcHtml += '<img src="' + escapeHtml(it.src) + '" alt="" loading="lazy" decoding="async">';
+              });
+              srcHtml += '</span>';
+            } else {
+              srcHtml += '<span class="ro-source-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>PDF Officiel</span></span>';
+            }
+            srcHtml += '<span class="ro-source-title">' + renderInline(srcTitle) + '</span>';
             srcHtml += '<span class="ro-source-count">' + items.length + (items.length > 1 ? ' extraits' : ' extrait') + '</span>';
             srcHtml += '</summary>';
             srcHtml += '<div class="ro-source-body">';
             if (notes.length) {
               srcHtml += '<div class="ro-source-note">' + parseBlocks(notes) + '</div>';
             }
-            srcHtml += '<div class="ro-source-gallery' + gridCls + '">';
-            items.forEach(function (it, idx) {
-              const cap = it.caption || ('Extrait ' + (idx + 1));
-              srcHtml += '<figure class="ro-slide-card">';
-              srcHtml += '<button type="button" class="ro-slide-trigger" data-ro-zoom-img="' + escapeHtml(it.src) + '" data-ro-zoom-caption="' + escapeHtml(cap) + '" data-ro-zoom-source="' + escapeHtml(title) + '" title="Cliquer pour agrandir cet extrait">';
-              srcHtml += '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(cap) + '" loading="lazy" decoding="async">';
-              srcHtml += '<span class="ro-slide-zoom-pill" aria-hidden="true">Agrandir</span>';
+            if (isStack) {
+              srcHtml += '<div class="ro-source-gallery is-stack" data-ro-stack>';
+              srcHtml += '<button type="button" class="icon-btn ro-stack-arrow ro-stack-prev" data-ro-stack-prev aria-label="Image précédente" title="Image précédente"><svg class="icon ri-svg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></button>';
+              srcHtml += '<button type="button" class="ro-stack-deck" data-ro-stack-open aria-label="Agrandir l’image : ' + escapeHtml(firstCap || 'Extrait 1') + '" title="Cliquer pour agrandir cet extrait">';
+              srcHtml += '<span class="ro-stack-stage" data-ro-stack-stage>';
+              items.forEach(function (it, idx) {
+                const cap = it.caption || ('Extrait ' + (idx + 1));
+                const capHtml = renderInline(it.caption || '');
+                srcHtml += '<img class="ro-stack-card" src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(cap) + '" loading="lazy" decoding="async"' +
+                  ' data-ro-zoom-img="' + escapeHtml(it.src) + '" data-ro-zoom-caption="' + escapeHtml(cap) + '" data-ro-zoom-source="' + escapeHtml(srcTitle) + '"' +
+                  ' data-ro-caption-html="' + escapeHtml(capHtml) + '">';
+              });
+              srcHtml += '</span>';
               srcHtml += '</button>';
-              if (it.caption) {
-                srcHtml += '<figcaption class="ro-slide-caption">' + renderInline(it.caption) + '</figcaption>';
-              }
-              srcHtml += '</figure>';
-            });
-            srcHtml += '</div></div></details>';
+              srcHtml += '<button type="button" class="icon-btn ro-stack-arrow ro-stack-next" data-ro-stack-next aria-label="Image suivante" title="Image suivante"><svg class="icon ri-svg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"/></svg></button>';
+              srcHtml += '<div class="ro-stack-caption" data-ro-stack-caption aria-live="polite" aria-atomic="true">' + renderInline(firstCap) + '</div>';
+              srcHtml += '<span class="ro-stack-counter" data-ro-stack-counter>1 / ' + items.length + '</span>';
+              srcHtml += '</div>';
+            } else {
+              srcHtml += '<div class="ro-source-gallery' + gridCls + '">';
+              items.forEach(function (it, idx) {
+                const cap = it.caption || ('Extrait ' + (idx + 1));
+                srcHtml += '<figure class="ro-slide-card">';
+                srcHtml += '<button type="button" class="ro-slide-trigger" data-ro-zoom-img="' + escapeHtml(it.src) + '" data-ro-zoom-caption="' + escapeHtml(cap) + '" data-ro-zoom-source="' + escapeHtml(srcTitle) + '" title="Cliquer pour agrandir cet extrait">';
+                srcHtml += '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(cap) + '" loading="lazy" decoding="async">';
+                srcHtml += '<span class="ro-slide-zoom-pill" aria-hidden="true">Agrandir</span>';
+                srcHtml += '</button>';
+                if (it.caption) {
+                  srcHtml += '<figcaption class="ro-slide-caption">' + renderInline(it.caption) + '</figcaption>';
+                }
+                srcHtml += '</figure>';
+              });
+              srcHtml += '</div>';
+            }
+            srcHtml += '</div></details>';
             out.push(srcHtml);
             continue;
           }

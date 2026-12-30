@@ -7,6 +7,8 @@
 
   let lbItems = [];
   let lbIndex = 0;
+  let lbOnChange = null;
+  let lbOnClose = null;
 
   function ensureModal() {
     let modal = document.getElementById('ro-lightbox');
@@ -51,7 +53,7 @@
     return img;
   }
 
-  function renderLightbox() {
+  function renderLightbox(notify) {
     const modal = ensureModal();
     const item = lbItems[lbIndex];
     if (!item) return;
@@ -75,19 +77,28 @@
     if (prevBtn) prevBtn.disabled = lbIndex <= 0;
     if (nextBtn) nextBtn.disabled = lbIndex >= lbItems.length - 1;
     if (counter) counter.textContent = lbItems.length > 1 ? ((lbIndex + 1) + ' / ' + lbItems.length) : '';
+    if (notify && typeof lbOnChange === 'function') lbOnChange(lbIndex);
   }
 
   function closeLightbox() {
     const modal = document.getElementById('ro-lightbox');
-    if (modal) modal.hidden = true;
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    const onClose = lbOnClose;
+    const index = lbIndex;
+    lbOnChange = null;
+    lbOnClose = null;
+    if (typeof onClose === 'function') onClose(index);
   }
 
-  function openLightbox(items, startIdx) {
+  function openLightbox(items, startIdx, opts) {
     if (!items || !items.length) return;
     const modal = ensureModal();
     lbItems = items;
     lbIndex = Math.max(0, Math.min(items.length - 1, startIdx || 0));
-    renderLightbox();
+    lbOnChange = opts && typeof opts.onChange === 'function' ? opts.onChange : null;
+    lbOnClose = opts && typeof opts.onClose === 'function' ? opts.onClose : null;
+    renderLightbox(false);
     modal.hidden = false;
   }
 
@@ -117,10 +128,10 @@
         closeLightbox();
       } else if (ev.target.id === 'ro-lb-prev' && lbIndex > 0) {
         lbIndex--;
-        renderLightbox();
+        renderLightbox(true);
       } else if (ev.target.id === 'ro-lb-next' && lbIndex < lbItems.length - 1) {
         lbIndex++;
-        renderLightbox();
+        renderLightbox(true);
       }
     });
 
@@ -128,8 +139,8 @@
       const modal = document.getElementById('ro-lightbox');
       if (!modal || modal.hidden) return;
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeLightbox(); }
-      else if (ev.key === 'ArrowLeft' && lbIndex > 0) { ev.preventDefault(); lbIndex--; renderLightbox(); }
-      else if (ev.key === 'ArrowRight' && lbIndex < lbItems.length - 1) { ev.preventDefault(); lbIndex++; renderLightbox(); }
+      else if (ev.key === 'ArrowLeft' && lbIndex > 0) { ev.preventDefault(); ev.stopPropagation(); lbIndex--; renderLightbox(true); }
+      else if (ev.key === 'ArrowRight' && lbIndex < lbItems.length - 1) { ev.preventDefault(); ev.stopPropagation(); lbIndex++; renderLightbox(true); }
     }, true);
   }
 
