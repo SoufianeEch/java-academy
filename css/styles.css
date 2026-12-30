@@ -6047,11 +6047,15 @@ h3, h4 {
   }
 
   .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
     padding: 0;
     border-right: none;
   }
 
   .topbar-right-zone {
+    flex: 0 0 auto;
     padding: 0;
     justify-content: flex-end;
   }
@@ -6173,14 +6177,6 @@ h3, h4 {
 
   .brand-name {
     font-size: 14px;
-  }
-
-  .brand-name .brand-full {
-    display: none;
-  }
-
-  .brand-name .brand-short {
-    display: inline;
   }
 
   .search-wrap {
