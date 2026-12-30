@@ -76,6 +76,7 @@
     reviewsApi: false,
     aiProxyApi: false,
     authRequired: false,
+    guiSandboxOrigin: null,
     flags: {},
     banner: null,
     appearance: null,
@@ -290,6 +291,7 @@
           envState.reviewsApi = data.reviews !== false;
           envState.aiProxyApi = data.aiProxy !== false;
           envState.authRequired = Boolean(data.authRequired);
+          envState.guiSandboxOrigin = typeof data.guiSandboxOrigin === 'string' && /^https?:\/\//i.test(data.guiSandboxOrigin) ? data.guiSandboxOrigin : null;
           envState.flags = (data.flags && typeof data.flags === 'object') ? data.flags : {};
           envState.banner = data.banner || null;
           envState.appearance = data.appearance || null;

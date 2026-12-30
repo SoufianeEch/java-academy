@@ -13,18 +13,46 @@ const { sendJson, readBody } = require('./http');
 
 const GUI_JAR_TTL_MS = 10 * 60 * 1000;
 const MAX_GUI_JARS = 40;
+const MAX_GUI_JAR_BYTES = 2 * 1024 * 1024;    // 2 Mo max par archive JAR en mémoire
+const MAX_GUI_CACHE_BYTES = 16 * 1024 * 1024; // 16 Mo plafond global RAM pour le cache JAR GUI
 const guiJarCache = new Map(); // jarId -> { buf, createdAt, mainClass }
 
-function pruneGuiJars() {
+function getGuiJarCacheBytes() {
+  let total = 0;
+  for (const v of guiJarCache.values()) {
+    if (v && v.buf) total += v.buf.length;
+  }
+  return total;
+}
+
+function pruneGuiJars(incomingBytes) {
   const now = Date.now();
   for (const [k, v] of guiJarCache.entries()) {
     if (!v || now - v.createdAt > GUI_JAR_TTL_MS) guiJarCache.delete(k);
+  }
+  while (guiJarCache.size >= MAX_GUI_JARS && incomingBytes > 0) {
+    const oldest = guiJarCache.keys().next().value;
+    if (!oldest) break;
+    guiJarCache.delete(oldest);
   }
   while (guiJarCache.size > MAX_GUI_JARS) {
     const oldest = guiJarCache.keys().next().value;
     if (!oldest) break;
     guiJarCache.delete(oldest);
   }
+  const extra = Number(incomingBytes) || 0;
+  while (guiJarCache.size > 0 && (getGuiJarCacheBytes() + extra) > MAX_GUI_CACHE_BYTES) {
+    const oldest = guiJarCache.keys().next().value;
+    if (!oldest) break;
+    guiJarCache.delete(oldest);
+  }
+}
+
+function clearGuiJarCache() {
+  const count = guiJarCache.size;
+  const bytes = getGuiJarCacheBytes();
+  guiJarCache.clear();
+  return { clearedCount: count, clearedBytes: bytes };
 }
 
 const MAX_BODY = 640 * 1024;        // 640 Ko de JSON max
@@ -55,11 +83,23 @@ const runnerStats = {
   compileErrors: 0,
   runtimeErrors: 0,
   timeouts: 0,
-  rejectedBusy: 0
+  rejectedBusy: 0,
+  guiCompiles: 0,
+  guiCompileErrors: 0,
+  guiJarHits: 0,
+  guiJarMisses: 0
 };
 
 function getRunnerMetrics() {
-  return Object.assign({ activeRuns: activeRuns, maxConcurrent: MAX_CONCURRENT }, runnerStats);
+  pruneGuiJars(0);
+  return Object.assign({
+    activeRuns: activeRuns,
+    maxConcurrent: MAX_CONCURRENT,
+    guiJarCount: guiJarCache.size,
+    guiJarMaxCount: MAX_GUI_JARS,
+    guiJarBytes: getGuiJarCacheBytes(),
+    guiJarMaxBytes: MAX_GUI_CACHE_BYTES
+  }, runnerStats);
 }
 
 function detectJava() {
@@ -97,6 +137,26 @@ function killTree(child) {
   }
 }
 
+function buildSafeChildEnv(workDir) {
+  const safeTmp = workDir || os.tmpdir();
+  const env = {
+    PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    HOME: safeTmp,
+    TMPDIR: safeTmp,
+    TEMP: safeTmp,
+    TMP: safeTmp
+  };
+  if (process.env.JAVA_HOME) env.JAVA_HOME = process.env.JAVA_HOME;
+  if (process.platform === 'win32') {
+    if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+    if (process.env.COMSPEC) env.COMSPEC = process.env.COMSPEC;
+    if (process.env.WINDIR) env.WINDIR = process.env.WINDIR;
+  }
+  return env;
+}
+
 /**
  * Lance un processus fils sans shell, avec timeout et plafond de sortie.
  */
@@ -109,7 +169,7 @@ function runProcess(command, args, options) {
         cwd: options.cwd || undefined,
         stdio: ['pipe', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
-        env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' })
+        env: buildSafeChildEnv(options.workDir || options.cwd)
       });
     } catch (err) {
       resolve({ spawnError: err.message, stdout: '', stderr: '', exitCode: null, timedOut: false, timeMs: 0 });
@@ -352,12 +412,13 @@ async function handleRun(req, res) {
       }
     }
 
-    // 1) Compilation de tous les fichiers .java du projet
-    const compileArgs = ['-encoding', 'UTF-8', '-J-Xmx256m', '-d', outDir].concat(javaAbsPaths);
+    // 1) Compilation de tous les fichiers .java du projet (sans annotation processors)
+    const compileArgs = ['-proc:none', '-encoding', 'UTF-8', '-J-Xmx256m', '-d', outDir].concat(javaAbsPaths);
     const compile = await runProcess('javac', compileArgs, {
       timeout: COMPILE_TIMEOUT,
       input: '',
-      cwd: projectDir
+      cwd: projectDir,
+      workDir: workDir
     });
 
     if (compile.spawnError) {
@@ -432,7 +493,7 @@ async function handleRun(req, res) {
     const run = await runProcess(
       'java',
       ['-Xmx256m', '-Xss512k', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', outDir, entryClass].concat(cliArgs),
-      { timeout: RUN_TIMEOUT, input: stdin, cwd: projectDir }
+      { timeout: RUN_TIMEOUT, input: stdin, cwd: projectDir, workDir: workDir }
     );
 
     if (run.spawnError) {
@@ -517,6 +578,10 @@ async function handleCompileJar(req, res) {
       sendJson(res, 400, { error: 'Aucun code à compiler.' });
       return;
     }
+    if (Buffer.byteLength(source, 'utf8') > MAX_SOURCE) {
+      sendJson(res, 413, { error: 'Code trop volumineux (limite : 320 Ko).' });
+      return;
+    }
     normalizedFiles.push({ path: 'Main.java', content: source });
   }
 
@@ -561,19 +626,23 @@ async function handleCompileJar(req, res) {
         javaAbsPaths.push(abs);
         javaMetas.push(extractJavaMeta(f.path, f.content));
       } else {
-        // Copier les ressources non-.java (ex. .txt, .properties) dans le JAR
-        const resDest = path.join(outDir, f.path.replace(/^src\//, ''));
-        await fsp.mkdir(path.dirname(resDest), { recursive: true });
-        await fsp.writeFile(resDest, f.content, 'utf8');
+        // Copier uniquement les ressources sûres (exclure META-INF/* et .class)
+        const relRes = f.path.replace(/^src\//, '');
+        if (!/^META-INF(?:\/|$)/i.test(relRes) && !/\.class$/i.test(relRes)) {
+          const resDest = path.join(outDir, relRes);
+          await fsp.mkdir(path.dirname(resDest), { recursive: true });
+          await fsp.writeFile(resDest, f.content, 'utf8');
+        }
       }
     }
 
-    // Compiler en bytecode Java 17 compatible CheerpJ 5.1 WebAssembly JVM
-    const compileArgs = ['--release', '17', '-encoding', 'UTF-8', '-J-Xmx256m', '-d', outDir].concat(javaAbsPaths);
+    // Compiler en bytecode Java 17 compatible CheerpJ 5.1 WebAssembly JVM (sans annotation processors)
+    const compileArgs = ['-proc:none', '--release', '17', '-encoding', 'UTF-8', '-J-Xmx256m', '-d', outDir].concat(javaAbsPaths);
     const compile = await runProcess('javac', compileArgs, {
       timeout: COMPILE_TIMEOUT,
       input: '',
-      cwd: projectDir
+      cwd: projectDir,
+      workDir: workDir
     });
 
     if (compile.spawnError) {
@@ -586,6 +655,7 @@ async function handleCompileJar(req, res) {
     if (compile.timedOut || compile.exitCode !== 0) {
       runnerStats.totalRuns++;
       runnerStats.compileErrors++;
+      runnerStats.guiCompileErrors++;
       sendJson(res, 200, {
         ok: false,
         provider: 'cheerpj-wasm',
@@ -607,7 +677,8 @@ async function handleCompileJar(req, res) {
     const jarRes = await runProcess('jar', ['cfe', jarPath, entryClass, '-C', outDir, '.'], {
       timeout: COMPILE_TIMEOUT,
       input: '',
-      cwd: workDir
+      cwd: workDir,
+      workDir: workDir
     });
     if (jarRes.spawnError || jarRes.exitCode !== 0) {
       sendJson(res, 500, {
@@ -617,10 +688,15 @@ async function handleCompileJar(req, res) {
     }
 
     const buf = await fsp.readFile(jarPath);
-    pruneGuiJars();
+    if (buf.length > MAX_GUI_JAR_BYTES) {
+      sendJson(res, 413, { error: 'Archive JAR trop volumineuse (limite : 2 Mo).' });
+      return;
+    }
+    pruneGuiJars(buf.length);
     const jarId = crypto.randomBytes(16).toString('hex');
     guiJarCache.set(jarId, { buf: buf, createdAt: Date.now(), mainClass: entryClass });
     runnerStats.totalRuns++;
+    runnerStats.guiCompiles++;
 
     sendJson(res, 200, {
       ok: true,
@@ -644,6 +720,8 @@ async function handleCompileJar(req, res) {
 
 function handleServeGuiJar(req, res, jarId) {
   pruneGuiJars();
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   const cleanId = String(jarId || '').replace(/\.jar$/i, '');
   if (!/^[a-f0-9]{32}$/i.test(cleanId)) {
     sendJson(res, 400, { error: 'Identifiant JAR invalide.' });
@@ -651,9 +729,11 @@ function handleServeGuiJar(req, res, jarId) {
   }
   const entry = guiJarCache.get(cleanId);
   if (!entry || !entry.buf) {
+    runnerStats.guiJarMisses++;
     sendJson(res, 404, { error: 'Archive JAR expirée ou introuvable. Relancez la compilation.' });
     return;
   }
+  runnerStats.guiJarHits++;
 
   const buf = entry.buf;
   const total = buf.length;
@@ -669,14 +749,34 @@ function handleServeGuiJar(req, res, jarId) {
   const rangeHdr = req.headers && req.headers.range;
   if (rangeHdr && /^bytes=\d*-\d*$/i.test(rangeHdr.trim())) {
     const parts = rangeHdr.trim().slice(6).split('-');
-    let start = parts[0] !== '' ? Number(parts[0]) : 0;
-    let end = parts[1] !== '' ? Number(parts[1]) : (total - 1);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+    const hasStart = parts[0] !== '';
+    const hasEnd = parts[1] !== '';
+    let start;
+    let end;
+    if (!hasStart && !hasEnd) {
       res.writeHead(416, Object.assign({}, baseHeaders, { 'Content-Range': 'bytes */' + total }));
       res.end();
       return;
+    } else if (!hasStart && hasEnd) {
+      // RFC 9110 suffix-byte-range-spec : bytes=-N -> les N derniers octets
+      const suffixLen = Number(parts[1]);
+      if (!Number.isFinite(suffixLen) || suffixLen <= 0 || total === 0) {
+        res.writeHead(416, Object.assign({}, baseHeaders, { 'Content-Range': 'bytes */' + total }));
+        res.end();
+        return;
+      }
+      start = Math.max(0, total - suffixLen);
+      end = total - 1;
+    } else {
+      start = Number(parts[0]);
+      end = hasEnd ? Number(parts[1]) : (total - 1);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+        res.writeHead(416, Object.assign({}, baseHeaders, { 'Content-Range': 'bytes */' + total }));
+        res.end();
+        return;
+      }
+      end = Math.min(end, total - 1);
     }
-    end = Math.min(end, total - 1);
     const slice = buf.subarray(start, end + 1);
     res.writeHead(206, Object.assign({}, baseHeaders, {
       'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
@@ -696,6 +796,7 @@ module.exports = {
   detectJava,
   getJavaInfo,
   getRunnerMetrics,
+  clearGuiJarCache,
   handleRun,
   handleCompileJar,
   handleServeGuiJar

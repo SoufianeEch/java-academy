@@ -564,10 +564,11 @@
     }
 
     // Exécution GUI Swing/AWT réelle via Compilation JAR serveur + JVM WebAssembly (CheerpJ 5.1)
-    if (!compileOnly && !opts.fromTerminal && JA.isSwingGuiProject && JA.isSwingGuiProject(files) && JA.guiRunner) {
+    if (!compileOnly && JA.isSwingGuiProject && JA.isSwingGuiProject(files) && JA.guiRunner) {
       if (JA.switchMobileView) JA.switchMobileView('playground');
       if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) JA.setWorkspaceMode('split');
       if (JA.state.consoleCollapsed && JA.setConsoleCollapsed) JA.setConsoleCollapsed(false);
+      if (JA.guiRunner.prepareCompile) JA.guiRunner.prepareCompile(reqMain || 'Main');
       setRunning(true, false);
       try {
         const jarRes = await compileJarViaLocal(files, { mainClass: reqMain });
@@ -575,6 +576,7 @@
         if (JA.setJavacDiagnostics) JA.setJavacDiagnostics(javacDiags);
 
         if (!jarRes.ok || !jarRes.jarUrl) {
+          JA.guiRunner.stop(false);
           if (JA.switchConsoleTab) JA.switchConsoleTab('console');
           JA.renderResult({
             provider: 'local',
@@ -590,18 +592,29 @@
           return { ok: false, result: jarRes };
         }
 
+        const usesStdin = Boolean(JA.hasStdinScannerUsage && JA.hasStdinScannerUsage(files));
         JA.guiRunner.launch({
           jarUrl: jarRes.jarUrl,
           mainClass: jarRes.mainClass || 'Main',
           args: args,
           compileTimeMs: jarRes.timeMs || 0,
-          jarSize: jarRes.jarSize || 0
+          jarSize: jarRes.jarSize || 0,
+          usesStdin: usesStdin
         });
         updateProviderStatus({ provider: 'local', runner: 'OpenJDK 17 WebAssembly (GUI)' }, false);
         setRunning(false, false);
         JA.saveState();
-        return { ok: true, result: jarRes };
+        return {
+          ok: true,
+          result: Object.assign({
+            provider: 'cheerpj-wasm',
+            stdout: 'Fenêtre Swing lancée dans l’onglet GUI (' + (jarRes.mainClass || 'Main') + ').',
+            stderr: '',
+            exitCode: 0
+          }, jarRes)
+        };
       } catch (err) {
+        JA.guiRunner.stop(false);
         if (JA.switchConsoleTab) JA.switchConsoleTab('console');
         JA.renderFailure(err);
         setRunning(false, false);
@@ -697,7 +710,7 @@
     if (JA.track) {
       const feat = compileOnly ? 'java.compile_only' : (result && result.provider === 'judge0' ? 'java.judge0_fallback' : 'java.run');
       const ok = Boolean(result && result.exitCode === 0 && !result.timedOut);
-      JA.track(feat, fromTerminal ? 'terminal' : 'editor', {
+      JA.track(feat, opts.fromTerminal ? 'terminal' : 'editor', {
         ok: ok,
         ms: result && result.timeMs ? result.timeMs : 0,
         meta: result ? String(result.provider || 'local') : (error ? 'error' : 'offline')
