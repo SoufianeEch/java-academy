@@ -1571,7 +1571,7 @@ h3, h4 {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
 }
 
 .topbar-right-zone {
@@ -1602,6 +1602,7 @@ h3, h4 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 24px;
   font-family: var(--font-display);
   font-size: 16px;
@@ -1610,6 +1611,17 @@ h3, h4 {
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-short {
+  display: none;
 }
 
 .brand-mark {
@@ -6159,6 +6171,18 @@ h3, h4 {
     font-size: 13px;
   }
 
+  .brand-name {
+    font-size: 14px;
+  }
+
+  .brand-name .brand-full {
+    display: none;
+  }
+
+  .brand-name .brand-short {
+    display: inline;
+  }
+
   .search-wrap {
     flex: 1;
     width: auto;
@@ -6507,11 +6531,13 @@ html.from-landing .splash-L-letter {
 .landing-splash-title {
   font-family: 'NewBlack', var(--font-display), Georgia, serif;
   font-weight: 400;
-  font-size: clamp(28px, 6vw, 72px);
-  line-height: 1.25;
+  font-size: clamp(22px, 5vw, 62px);
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text);
-  white-space: nowrap;
+  max-width: min(92vw, 960px);
+  padding: 0 16px;
+  text-wrap: balance;
   text-align: center;
 }
 
