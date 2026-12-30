@@ -1,19 +1,26 @@
 /* ==========================================================================
    Java Academy — Exécuteur GUI Swing/AWT en WebAssembly (CheerpJ 5.1 · OpenJDK 17)
-   Compile via /api/compile-jar (JDK 21 --release 17) puis exécute le vrai .jar
-   dans un bac à sable iframe isolé (gui-sandbox.html).
+   Compile via /api/compile-jar (JDK --release 17) puis exécute le vrai .jar
+   dans une iframe sandboxée à origine opaque (gui-sandbox.html).
    ========================================================================== */
 (function (JA) {
   'use strict';
+
+  function stripJavaCommentsAndStrings(src) {
+    return String(src || '')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\/\/[^\n]*/g, ' ')
+      .replace(/"(?:\\.|[^"\\])*"/g, '""')
+      .replace(/'(?:\\.|[^'\\])*'/g, "''");
+  }
 
   function isSwingGuiProject(files) {
     if (!Array.isArray(files)) return false;
     return files.some(function (f) {
       if (!f || !f.path || !f.path.endsWith('.java')) return false;
-      const src = String(f.content || '');
-      // Strip comments/strings quickly? No, require real import or Swing/AWT API usage
-      return /^\s*import\s+(?:static\s+)?javax\.swing\b/m.test(src) ||
-        /\b(?:javax\.swing\.J(?:Frame|Dialog|Panel|OptionPane|Window)|new\s+J(?:Frame|Dialog)\s*\(|JOptionPane\.show|SwingUtilities\.invokeLater\s*\(|extends\s+J(?:Frame|Dialog|Panel)\b|extends\s+Frame\b)/.test(src);
+      const clean = stripJavaCommentsAndStrings(f.content);
+      return /^\s*import\s+(?:static\s+)?javax\.swing\b/m.test(clean) ||
+        /\b(?:javax\.swing\.J(?:Frame|Dialog|Panel|OptionPane|Window)|java\.awt\.Frame|new\s+(?:JFrame|JDialog|Frame)\s*\(|JOptionPane\.show|SwingUtilities\.invokeLater\s*\(|extends\s+(?:JFrame|JDialog|JPanel|Frame)\b)/.test(clean);
     });
   }
   JA.isSwingGuiProject = isSwingGuiProject;
@@ -22,27 +29,50 @@
     if (!Array.isArray(files)) return false;
     return files.some(function (f) {
       if (!f || !f.path || !f.path.endsWith('.java')) return false;
-      return /^\s*import\s+javafx\./m.test(String(f.content || ''));
+      const clean = stripJavaCommentsAndStrings(f.content);
+      return /^\s*import\s+javafx\./m.test(clean);
     });
   }
   JA.isJavaFxProject = isJavaFxProject;
 
+  function hasStdinScannerUsage(files) {
+    if (!Array.isArray(files)) return false;
+    return files.some(function (f) {
+      if (!f || !f.path || !f.path.endsWith('.java')) return false;
+      const clean = stripJavaCommentsAndStrings(f.content);
+      return /\bnew\s+Scanner\s*\(\s*System\.in\s*\)|\bSystem\.in\b/.test(clean);
+    });
+  }
+  JA.hasStdinScannerUsage = hasStdinScannerUsage;
+
   let activeIframe = null;
+  let activeRunToken = '';
   let expanded = false;
   let lastLaunch = null;
   let liveOutLines = [];
   let liveErrLines = [];
+  let themeObserver = null;
 
   function el(id) { return document.getElementById(id); }
+
+  function generateRunToken() {
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+    return String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+  }
 
   function setStatus(text, tone) {
     const pill = el('jgui-status');
     if (!pill) return;
     pill.textContent = text;
+    pill.title = text;
     pill.className = 'jgui-status' + (tone ? (' is-' + tone) : '');
   }
 
-  function renderEmptyState() {
+  function renderEmptyState(customTitle, customSub) {
     const stage = el('java-gui-stage');
     if (!stage) return;
     stage.innerHTML =
@@ -50,9 +80,10 @@
         '<div class="jgui-empty-icon" aria-hidden="true">' +
           '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><circle cx="7" cy="6.5" r="0.8" fill="currentColor"/><circle cx="10" cy="6.5" r="0.8" fill="currentColor"/></svg>' +
         '</div>' +
-        '<strong>Exécution GUI Java (WebAssembly · OpenJDK 17)</strong>' +
-        '<p>Écrivez n’importe quelle fenêtre <code>JFrame</code>, <code>JPanel</code>, <code>JTable</code> ou <code>JOptionPane</code> dans l’éditeur puis cliquez sur <strong>Exécuter</strong>.</p>' +
+        '<strong>' + JA.escapeHtml(customTitle || 'Exécution GUI Java (WebAssembly · OpenJDK 17)') + '</strong>' +
+        '<p>' + (customSub || 'Écrivez n’importe quelle fenêtre <code>JFrame</code>, <code>JPanel</code>, <code>JTable</code> ou <code>JOptionPane</code> dans l’éditeur puis cliquez sur <strong>Exécuter</strong>.') + '</p>' +
         '<button type="button" class="btn btn-primary jgui-start-tpl" id="btn-gui-load-tpl">Charger un projet Swing (JFrame)</button>' +
+        '<span class="jgui-attribution">Propulsé par <a href="https://cheerpj.com" target="_blank" rel="noopener noreferrer">CheerpJ</a> (Édition Communautaire · usage éducatif)</span>' +
       '</div>';
     const tplBtn = el('btn-gui-load-tpl');
     if (tplBtn) {
@@ -86,13 +117,17 @@
     }
   }
 
-  function buildSandboxUrl(opts) {
+  function buildSandboxUrl(opts, token) {
     const apiBase = (JA.env && typeof JA.env.apiUrl === 'function') ? JA.env.apiUrl('/gui-sandbox.html') : '/gui-sandbox.html';
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     const qs = new URLSearchParams();
     qs.set('jar', opts.jarUrl);
     qs.set('main', opts.mainClass || 'Main');
     qs.set('theme', theme);
+    qs.set('token', token);
+    if (location && /^https?:$/i.test(location.protocol) && location.origin && location.origin !== 'null') {
+      qs.set('parentOrigin', location.origin);
+    }
     if (Array.isArray(opts.args) && opts.args.length) {
       qs.set('args', JSON.stringify(opts.args));
     }
@@ -100,7 +135,21 @@
     return apiBase + '?' + qs.toString();
   }
 
+  function syncThemeToIframe() {
+    if (!activeIframe || !activeIframe.contentWindow || !activeRunToken) return;
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    try {
+      activeIframe.contentWindow.postMessage({
+        source: 'java-gui-host',
+        token: activeRunToken,
+        type: 'theme',
+        theme: theme
+      }, '*');
+    } catch (_e) {}
+  }
+
   function stop(silent) {
+    activeRunToken = '';
     if (activeIframe) {
       try { activeIframe.src = 'about:blank'; } catch (_e) {}
       try { activeIframe.remove(); } catch (_e) {}
@@ -111,6 +160,27 @@
     if (!silent) {
       setStatus('Arrêté', '');
       renderEmptyState();
+    }
+  }
+
+  function prepareCompile(mainClass) {
+    stop(true);
+    liveOutLines = [];
+    liveErrLines = [];
+    if (window.innerWidth <= 900 && JA.toggleExplorer) JA.toggleExplorer(false);
+    if (JA.switchMobileView) JA.switchMobileView('playground');
+    if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) JA.setWorkspaceMode('split');
+    if (JA.switchConsoleTab) JA.switchConsoleTab('gui');
+    ensureComfortableHeight();
+    setStatus('Compilation…', 'loading');
+    const stage = el('java-gui-stage');
+    if (stage) {
+      stage.innerHTML =
+        '<div class="jgui-empty">' +
+          '<div class="jgui-spinner" aria-hidden="true"></div>' +
+          '<strong>Compilation Java 17 en cours…</strong>' +
+          '<p>Empaquetage de <code>' + JA.escapeHtml(mainClass || 'Main') + '</code> en archive JAR pour la JVM WebAssembly.</p>' +
+        '</div>';
     }
   }
 
@@ -143,6 +213,7 @@
     liveErrLines = [];
     stop(true);
 
+    if (window.innerWidth <= 900 && JA.toggleExplorer) JA.toggleExplorer(false);
     if (JA.switchMobileView) JA.switchMobileView('playground');
     if (JA.state.workspaceMode === 'course' && JA.setWorkspaceMode) JA.setWorkspaceMode('split');
     if (JA.switchConsoleTab) JA.switchConsoleTab('gui');
@@ -152,43 +223,61 @@
     if (!stage) return;
     stage.innerHTML = '';
 
+    const token = generateRunToken();
+    activeRunToken = token;
+
     const iframe = document.createElement('iframe');
     iframe.className = 'jgui-frame';
     iframe.title = 'Exécution Java Swing WebAssembly (' + (opts.mainClass || 'Main') + ')';
-    iframe.setAttribute('allow', 'clipboard-read; clipboard-write');
-    iframe.src = buildSandboxUrl(opts);
+    // Isolation stricte à origine opaque (sans allow-same-origin) : bloque tout accès à parent.localStorage / DOM / cookies
+    iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+    iframe.src = buildSandboxUrl(opts, token);
     stage.appendChild(iframe);
     activeIframe = iframe;
 
     const stopBtn = el('btn-gui-stop');
     if (stopBtn) stopBtn.disabled = false;
-    setStatus('Démarrage WebAssembly…', 'loading');
+    setStatus('Démarrage WASM…', 'loading');
 
     const outArea = el('output-area');
     if (outArea) {
-      outArea.innerHTML = '<div class="output-hint">Exécution GUI WebAssembly en cours (<code>' +
+      let hintHtml =
+        '<div class="output-hint">Exécution GUI WebAssembly en cours (<code>' +
         JA.escapeHtml(opts.mainClass || 'Main') + '</code> · JAR ' + Math.max(1, Math.round((opts.jarSize || 0) / 1024)) +
         ' Ko compilé en ' + Math.round(opts.compileTimeMs || 0) + ' ms). Les sorties <code>System.out</code> apparaîtront ici.</div>';
+      if (opts.usesStdin) {
+        hintHtml +=
+          '<div class="output-hint is-warn" style="margin-top:8px">' +
+            '<strong>Note :</strong> <code>Scanner(System.in)</code> n’est pas relié au clavier console en mode fenêtre WebAssembly et peut bloquer le démarrage. ' +
+            'Préférez <code>JOptionPane.showInputDialog(...)</code> ou un <code>JTextField</code> pour demander une saisie utilisateur.' +
+          '</div>';
+      }
+      outArea.innerHTML = hintHtml;
     }
 
     if (JA.track) JA.track('java.gui_wasm', 'launch', { ok: true, ms: Math.round(opts.compileTimeMs || 0), meta: opts.mainClass || '' });
   }
 
   window.addEventListener('message', function (ev) {
+    if (!activeIframe || ev.source !== activeIframe.contentWindow) return;
     const d = ev && ev.data;
     if (!d || d.source !== 'java-gui-wasm') return;
+    if (!activeRunToken || d.token !== activeRunToken) return;
+
     if (d.type === 'status') {
       setStatus(d.title || 'Chargement…', 'loading');
     } else if (d.type === 'running') {
-      setStatus(d.mainClass + ' · OpenJDK 17 WASM', 'ok');
+      setStatus((d.mainClass || 'Swing') + ' · WASM', 'ok');
     } else if (d.type === 'ready') {
       setStatus((d.mainClass || 'Swing') + ' · Actif', 'ok');
     } else if (d.type === 'stdout') {
       appendConsoleLog('stdout', d.text);
     } else if (d.type === 'stderr') {
       appendConsoleLog('stderr', d.text);
+    } else if (d.type === 'rerun') {
+      if (JA.runCode) JA.runCode();
     } else if (d.type === 'exit') {
-      setStatus('Terminé (code ' + d.exitCode + ')', d.exitCode === 0 ? '' : 'err');
+      setStatus('Terminé (' + d.exitCode + ')', d.exitCode === 0 ? '' : 'err');
     } else if (d.type === 'error') {
       setStatus('Erreur WASM', 'err');
       if (JA.track) JA.track('java.gui_wasm', 'error', { ok: false, meta: String(d.message || '').slice(0, 100) });
@@ -207,10 +296,21 @@
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && expanded) setExpanded(false);
     });
+
+    if (!themeObserver && typeof MutationObserver !== 'undefined') {
+      themeObserver = new MutationObserver(function () {
+        syncThemeToIframe();
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
+      });
+    }
   }
 
   JA.guiRunner = {
     init: initGuiRunner,
+    prepareCompile: prepareCompile,
     launch: launch,
     stop: stop,
     setExpanded: setExpanded,
