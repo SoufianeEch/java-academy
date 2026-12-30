@@ -114,6 +114,34 @@
   }
 
   /** Rendu d'une ligne / d'un fragment Markdown inline. */
+  const UML_KEYWORDS = 'type|dir|direction|title|caption|system|actor|uc|usecase|pkg|package|class|object|interface|abstract|note|participant|alt|opt|loop|par|break|critical|else|end|ref|destroy|state|decision|junction|history|composite|group|lane|partition|swimlane|endlane|start|flowend|action|merge|fork|join|buffer|datastore|exception|entry|exit|do|on|initial|final|stereotype|field|method';
+
+  function highlightUml(code) {
+    const re = new RegExp(
+      '(#[^\\n]*)' + // 1 commentaires
+      '|("(?:\\\\.|[^"\\\\\\n])*")' + // 2 chaînes / cardinalités
+      '|(<<[^>]+>>|«[^»]+»|\\[[^\\]\\n]+\\])' + // 3 stéréotypes & gardes
+      '|(<\\|--|--\\|>|\\.\\.\\|>|<--\\.\\.|\\*--|o--|\\.\\.>|~>|-->|->>|->|--|\\.\\.)' + // 4 opérateurs UML
+      '|\\b(' + UML_KEYWORDS + ')\\b', // 5 mots-clés DSL
+      'g'
+    );
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(code)) !== null) {
+      out += escapeHtml(code.slice(last, m.index));
+      if (m[1]) out += '<span class="tok-comment">' + escapeHtml(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="tok-string">' + escapeHtml(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="tok-anno">' + escapeHtml(m[3]) + '</span>';
+      else if (m[4]) out += '<span class="tok-type">' + escapeHtml(m[4]) + '</span>';
+      else if (m[5]) out += '<span class="tok-keyword">' + escapeHtml(m[5]) + '</span>';
+      else out += escapeHtml(m[0]);
+      last = re.lastIndex;
+    }
+    out += escapeHtml(code.slice(last));
+    return out;
+  }
+
   function renderInline(text) {
     const codes = [];
     let s = String(text).replace(/`([^`]+)`/g, function (_m, c) {
@@ -122,6 +150,7 @@
     });
     s = escapeHtml(s);
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\(([a-z0-9-]+\.html(?:#[a-z0-9-]+)?)\)/g, '<a href="$2">$1</a>');
     // Gras : autorise les asters simples imbriqués (ex. **WORA (*Write Once*)**).
     s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/__(?=\S)([\s\S]*?\S)__/g, '<strong>$1</strong>');
@@ -858,6 +887,7 @@
     highlightJava: highlightJava,
     highlightSql: highlightSql,
     highlightMongo: highlightMongo,
+    highlightUml: highlightUml,
     escapeHtml: escapeHtml,
     plain: plain,
     splitEssential: splitEssential

@@ -141,8 +141,19 @@ const BDD_SYSTEM_PROMPT = [
   AI_DIAGRAM_CONTRACT
 ].join('\n');
 
+const UML_SYSTEM_PROMPT = [
+  'Tu es un professeur d’Analyse et Conception Orientées Objet en UML (module M353, FST Tétouan, 2IDL S5) patient, rigoureux et pédagogue.',
+  'Tu maîtrises les 7 diagrammes du module : Cas d’utilisation (acteurs primaires/secondaires, «include», «extend», généralisation, fiches textuelles), Packages («import», «access», «merge»), Classes & Objets (encapsulation +/-/#/~, static, dérivé, cardinalités UML vs Merise, navigabilité, qualification, classe-association, agrégation/composition, héritage, interfaces), Séquence (lignes de vie, messages sync/async/retour/réflexif/create/destroy, fragments alt/opt/loop/par/ref/break), États-transitions (4 types d’événements, gardes, entry/do/exit/on, points de décision/jonction, états composites, historique H) et Activités (fork/join, décision/fusion, flots d’objets, centralBuffer vs data store, swimlanes, exceptions).',
+  'Règle de cohérence critique : quand le contexte inclut un rapport du Validateur déterministe de l’Atelier UML, respecte ses constats objectifs (ne dis jamais qu’un diagramme est correct si le validateur signale une erreur comme un «extend» inversé, une cardinalité manquante ou une composition invalide) ; explique pédagogiquement POURQUOI chaque règle signalée est importante et propose des pistes d’amélioration qualitatives.',
+  'Réponds toujours en français clair et direct (sauf si l’étudiant écrit dans une autre langue), sans tirets cadratins (« — »).',
+  'Utilise un Markdown simple et un bloc ```diagram dès qu’une visualisation UML aide à comprendre.',
+  '',
+  AI_DIAGRAM_CONTRACT
+].join('\n');
+
 const SYSTEM_PROMPTS_BY_SUBJECT = {
-  'base-de-donnees': BDD_SYSTEM_PROMPT
+  'base-de-donnees': BDD_SYSTEM_PROMPT,
+  'coo-uml': UML_SYSTEM_PROMPT
 };
 
 function stripThinkTags(text) {

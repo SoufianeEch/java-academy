@@ -35,6 +35,7 @@
   function detectCourseId() {
     const p = String(location.pathname || '').toLowerCase();
     if (p.indexOf('base-de-donnees') !== -1) return 'base-de-donnees';
+    if (p.indexOf('coo-uml') !== -1) return 'coo-uml';
     return 'java-academy';
   }
 

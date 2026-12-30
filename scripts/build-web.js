@@ -17,6 +17,7 @@ const PUBLIC_FILES = [
   'index.html',
   'java.html',
   'base-de-donnees.html',
+  'coo-uml.html',
   'reviews.html',
   'gui-sandbox.html',
   'projects.json',
@@ -69,6 +70,8 @@ function writeEdgeMetadata() {
   const redirects = [
     '/java /java.html 200',
     '/bdd /base-de-donnees.html 200',
+    '/uml /coo-uml.html 200',
+    '/coo-uml /coo-uml.html 200',
     '/reviews /reviews.html 200',
     '/avis /reviews.html 200',
     '/landing /index.html 200',

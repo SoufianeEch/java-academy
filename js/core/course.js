@@ -207,6 +207,7 @@
       const fn = String(filename || '').toLowerCase();
       if ((ex.lang === 'sql' || fn.endsWith('.sql')) && md.highlightSql) return md.highlightSql(code);
       if ((ex.lang === 'mongodb' || fn.endsWith('.js') || fn.endsWith('.mongodb')) && md.highlightMongo) return md.highlightMongo(code);
+      if ((ex.lang === 'uml' || fn.endsWith('.uml')) && md.highlightUml) return md.highlightUml(code);
       return md.highlightJava(code);
     };
 
