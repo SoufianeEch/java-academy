@@ -33,7 +33,7 @@ window.UML_CHAPTERS.push({
 :::diagram
 type: state
 dir: LR
-title: Automate à états finis — Objet Livre
+title: Automate à états finis, Objet Livre
 state Disponible "Disponible" [green]
   initial: true
 state Emprunte "Emprunté" [amber]
@@ -47,7 +47,7 @@ etatRetour -> EnReparation : [else]
 EnReparation -> Disponible : reparationTerminee()
 :::
 
-:::piege Piège classique — Transition réflexive vs transition interne
+:::piege Piège classique, Transition réflexive vs transition interne
 Une **transition propre** (flèche externe d’un état vers lui-même) fait **quitter puis réintégrer** l’état : elle exécute donc \`exit/\` puis \`entry/\` ! Une **transition interne** (\`on evt / action\` écrite dans le compartiment interne) **ne change pas d’état** et ne déclenche ni \`exit/\` ni \`entry/\`.
 :::`,
       sampleUml: `type: state
@@ -81,7 +81,7 @@ Allumee -> Eteinte : after(2 min)`
 :::diagram
 type: state
 dir: LR
-title: Transitions internes — État En cours de paiement
+title: Transitions internes, État En cours de paiement
 state Cree "Créée" [muted]
   initial: true
 state Paiement "En cours de paiement" [accent]

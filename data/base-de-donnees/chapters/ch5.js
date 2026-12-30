@@ -94,6 +94,24 @@ DELIMITER ;
 - **SQL Dynamique** : construit et compile une requête paramétrée à l’exécution via \`PREPARE stmt FROM @sql; EXECUTE stmt USING @p1; DEALLOCATE PREPARE stmt;\` (protège contre l’injection SQL et évite de recompiler).
 - **Événements programmés (\`CREATE EVENT\`)** : tâches planifiées côté serveur (ex. archivage nocturne \`EVERY 1 DAY\`), actives quand \`event_scheduler = ON\`.
 
+## Cycle d'exécution d'un Trigger (BEFORE vs AFTER)
+
+:::diagram
+dir: LR
+node req "Requête DML" [slate]
+  sub: INSERT / UPDATE / DELETE
+node bef "BEFORE Trigger" [amber]
+  sub: Valide ou modifie NEW.*
+node write "Écriture Table" [accent]
+  sub: Contraintes PK / FK / CHECK
+node aft "AFTER Trigger" [green]
+  sub: Journalise / Audit (ID connu)
+
+req -> bef : Avant écriture
+bef -> write : Si valide
+write -> aft : Après succès
+:::
+
 \`\`\`sql
 DELIMITER $$
 CREATE TRIGGER trg_produit_ai

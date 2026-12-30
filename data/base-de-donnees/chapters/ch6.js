@@ -20,6 +20,22 @@ window.BDD_CHAPTERS.push({
   3. **Orienté Colonnes** (*Cassandra, HBase*) : analytique massive, séries temporelles.
   4. **Orienté Graphes** (*Neo4j*) : réseaux sociaux, recommandations, détection de fraude.
 
+## Taxonomie des 4 familles NoSQL
+
+:::diagram
+type: tree
+title: Les 4 familles de bases de données NoSQL
+root "Bases NoSQL" [accent]
+  child "Clé-Valeur (Redis, DynamoDB)" [teal]
+    child "Cache · Sessions · Ultra-rapide"
+  child "Orienté Documents (MongoDB)" [green]
+    child "JSON / BSON · Schéma souple"
+  child "Orienté Colonnes (Cassandra)" [amber]
+    child "Big Data · Séries temporelles"
+  child "Orienté Graphes (Neo4j)" [slate]
+    child "Réseaux · Relations complexes"
+:::
+
 ## Correspondance Relationnel vs MongoDB
 
 | Concept SQL (SGBDR) | Équivalent MongoDB |

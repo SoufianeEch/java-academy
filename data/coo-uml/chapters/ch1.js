@@ -158,14 +158,14 @@ title: Les 14 diagrammes d'UML 2 (Statiques vs Dynamiques)
 
 ## Passerelle avec la POO Java
 
-Les concepts d’encapsulation, d’héritage et de polymorphisme vus ici correspondent directement à la programmation Java du semestre : voir [Java Avancé — Classes & Objets](java.html#ch2-classes-objets) et [Java Avancé — Polymorphisme](java.html#ch2-polymorphisme).
+Les concepts d’encapsulation, d’héritage et de polymorphisme vus ici correspondent directement à la programmation Java du semestre : voir [Java Avancé (Classes & Objets](java.html#ch2-classes-objets) et [Java Avancé) Polymorphisme](java.html#ch2-polymorphisme).
 
 :::exam À retenir pour l’examen
-- **5 vues UML** : Vue des CU (*Qui / Quoi*), Vue logique statique (*Comment — objets*), Vue implémentation (*Code / packages*), Vue dynamique / processus (*Concurrence / temps*), Vue déploiement (*Où — matériel*).
+- **5 vues UML** : Vue des CU (*Qui / Quoi*), Vue logique statique (*Comment, objets*), Vue implémentation (*Code / packages*), Vue dynamique / processus (*Concurrence / temps*), Vue déploiement (*Où, matériel*).
 - Les **3 diagrammes les plus utilisés** en projet sont : **Cas d’utilisation**, **Classes** et **Séquence**.
 :::`,
       sampleUml: `type: class
-title: Polymorphisme — Forme et sous-classes (Ch. 1)
+title: Polymorphisme, Forme et sous-classes (Ch. 1)
 abstract Forme [accent]
   + surface() : double {abstract}
 class Cercle

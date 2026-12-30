@@ -21,7 +21,7 @@ window.UML_CHAPTERS.push({
 
 :::diagram
 type: usecase
-title: Diagramme de cas d'utilisation — Vente en ligne
+title: Diagramme de cas d'utilisation, Vente en ligne
 system "Système de vente en ligne"
 actor Client [primary]
 actor ClientFidele "Client fidèle" [primary]
@@ -52,7 +52,7 @@ vir --|> pay
 | **Généralisation (CU)** | \`B --|> A\` | Spécialisé → Général | B est un cas particulier de A (ex. *Virement* et *Paiement CB* spécialisent *Paiement*). |
 | **Généralisation (Acteur)** | \`A1 --|> A2\` | Spécialisé → Général | **Seule relation possible entre acteurs** : A1 hérite de tous les CU de A2 (ex. *Client fidèle* hérite de *Client*). |
 
-:::piege Piège d’examen — Sens des flèches «include» vs «extend»
+:::piege Piège d’examen, Sens des flèches «include» vs «extend»
 - **\`«include»\`** pointe **DU cas de base VERS le cas inclus** : \`Retirer produits ..> Saisir code client : «include»\`.
 - **\`«extend»\`** pointe **DU cas d’extension VERS le cas de base** : \`Procéder au paiement ..> Retirer produits : «extend»\`.
 Inverser la flèche d’un \`«extend»\` est l’erreur la plus fréquente en TD et à l’examen !
@@ -109,7 +109,7 @@ ticket ..> retirer : «extend»`
 Dans une fiche textuelle, chaque **SA** ou **SE** doit explicitement citer son **numéro d’étape de départ dans le SN** (ex. *« SE2 commence au point 5 du SN »*) et indiquer soit le **point de reprise** (SA), soit la **fin du CU** (SE).
 :::`,
       sampleUml: `type: usecase
-title: Retrait d'argent — Acteurs & CU
+title: Retrait d'argent, Acteurs & CU
 system "Distributeur Automatique (DAB)"
 actor Client "Porteur de carte" [primary]
 actor Banque "SI Banque" [secondary, system]
@@ -136,7 +136,7 @@ ticket ..> retirer : «extend»`
 
 :::diagram
 type: package
-title: Dépendances entre packages — Vente en ligne
+title: Dépendances entre packages, Vente en ligne
 pkg web "Vente en ligne" [accent]
   + Catalogue
   + Panier
@@ -160,13 +160,13 @@ stock ..> auth : «access»
 
 | Dépendance | Stéréotype | Visibilité des éléments importés dans B | Transitivité si C importe B ? |
 |---|---|---|---|
-| **Importation** | \`«import»\` (\`B ..> A\`) | **Public** dans B (accès direct sans préfixe \`A::\`) | **Oui** — transmis à C. |
-| **Accès** | \`«access»\` (\`B ..> A\`) | **Privé** dans B | **Non** — non transmis à C. |
+| **Importation** | \`«import»\` (\`B ..> A\`) | **Public** dans B (accès direct sans préfixe \`A::\`) | **Oui** : transmis à C. |
+| **Accès** | \`«access»\` (\`B ..> A\`) | **Privé** dans B | **Non** : non transmis à C. |
 | **Fusion** | \`«merge»\` (\`B ..> A\`) | Le contenu de A est fusionné dans B (A reste intact, B intègre les deux) | Selon la visibilité fusionnée. |
 
 ## Passerelle avec Java
 
-En Java, le regroupement par \`package\` et la visibilité par défaut (*package-private*) appliquent directement cette logique d’encapsulation modulaire : voir [Java Avancé — Packages](java.html#ch2-packages).
+En Java, le regroupement par \`package\` et la visibilité par défaut (*package-private*) appliquent directement cette logique d’encapsulation modulaire : voir [Java Avancé, Packages](java.html#ch2-packages).
 
 :::exam À retenir pour l’examen
 Savoir distinguer clairement **\`«import»\`** (transitif, éléments importés en visibilité **publique**) et **\`«access»\`** (non transitif, éléments accédés en visibilité **privée**).

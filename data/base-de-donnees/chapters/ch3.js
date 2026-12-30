@@ -21,7 +21,21 @@ window.BDD_CHAPTERS.push({
   - \`ON DELETE CASCADE\` : supprime automatiquement les lignes enfants associées.
   - \`ON DELETE SET NULL\` : met la FK enfant à \`NULL\`.
 
-## Exemple LDD complet
+## Familles d'instructions SQL & Exemple LDD
+
+:::diagram
+type: tree
+title: Sous-langages SQL (LDD, LMD, LCD, LCT)
+root "Langage SQL" [accent]
+  child "LDD (Structure)" [green]
+    child "CREATE · ALTER · DROP · TRUNCATE"
+  child "LMD (Données)" [amber]
+    child "SELECT · INSERT · UPDATE · DELETE"
+  child "LCD (Droits)" [teal]
+    child "GRANT · REVOKE · CREATE USER"
+  child "LCT (Transactions)" [slate]
+    child "START TRANSACTION · COMMIT · ROLLBACK"
+:::
 
 \`\`\`sql
 CREATE TABLE departements (

@@ -33,7 +33,7 @@ window.UML_CHAPTERS.push({
 
 :::diagram
 type: class
-title: Anatomie d'une classe UML — Article
+title: Anatomie d'une classe UML, Article
 class Article [accent]
   - code : String
   - prixHT : double
@@ -46,7 +46,7 @@ class Article [accent]
 
 ## Passerelle avec Java
 
-Comparez directement ces 4 modificateurs d’accès et membres \`static\` avec [Java Avancé — Modificateurs d’accès](java.html#ch2-acces) et [Java Avancé — static et final](java.html#ch2-static-final).`,
+Comparez directement ces 4 modificateurs d’accès et membres \`static\` avec [Java Avancé (Modificateurs d’accès](java.html#ch2-acces) et [Java Avancé) static et final](java.html#ch2-static-final).`,
       sampleUml: `type: class
 title: Classe CompteBancaire (encapsulation + static + dérivé)
 class CompteBancaire [accent]
@@ -93,8 +93,8 @@ Commande "1" --> "1..*" Produit : contient
 
 ## Piège majeur : Cardinalités UML vs Merise (MCD)
 
-:::piege Attention — Inversion UML vs Merise sur les associations binaires !
-En **UML**, la cardinalité placée **près de la classe B** indique combien d’instances de **B** sont liées à **une** instance de **A** — c’est l’**inverse de Merise** pour les associations binaires :
+:::piege Attention, Inversion UML vs Merise sur les associations binaires !
+En **UML**, la cardinalité placée **près de la classe B** indique combien d’instances de **B** sont liées à **une** instance de **A** : c’est l’**inverse de Merise** pour les associations binaires :
 - Phrase : *« Une personne travaille dans une seule entreprise ; une entreprise emploie 1 ou plusieurs personnes. »*
   - En **UML** : \`Personne  1..*  ────  1  Entreprise\`
   - En **Merise (MCD)** : \`Personne  1,1  ────  1,n  Entreprise\`
@@ -154,7 +154,7 @@ Equipe "0..*" o-- "2..*" Membre : agrégation
 
 ## Passerelle avec Java
 
-Testez ces mêmes concepts en code exécutable dans [Java Avancé — Héritage](java.html#ch2-heritage) et [Java Avancé — Classes abstraites & Interfaces](java.html#ch2-abstrait-interfaces), ou cliquez sur l’onglet **Squelette Java** dans l’Atelier UML à droite pour générer automatiquement les classes Java depuis votre diagramme !
+Testez ces mêmes concepts en code exécutable dans [Java Avancé (Héritage](java.html#ch2-heritage) et [Java Avancé) Classes abstraites & Interfaces](java.html#ch2-abstrait-interfaces), ou cliquez sur l’onglet **Squelette Java** dans l’Atelier UML à droite pour générer automatiquement les classes Java depuis votre diagramme !
 
 :::exam À retenir pour l’examen
 - **Composition** : losange **plein** côté contenant + cycle de vie lié + multiplicité \`1\` (ou \`0..1\`) côté contenant.
@@ -193,11 +193,11 @@ Document "1..*" -- "0..*" PoliceCaracteres : utilise`
   - Les **cardinalités** et la **généralisation** ne sont jamais représentées.
   - Un diagramme d’objets sert à **illustrer** ou **vérifier la cohérence** d’un diagramme de classes (détecter une cardinalité violée, ex. une \`Commande\` liée à 2 \`Client\` alors que la cardinalité est \`1\`).
 
-## Exemple : Diagramme d’objets cohérent (\`Auteur 1 — 2..* Document\`)
+## Exemple : Diagramme d’objets cohérent (\`Auteur 1, 2..* Document\`)
 
 :::diagram
 type: object
-title: Diagramme d'objets — Instance valide de Auteur / Document
+title: Diagramme d'objets, Instance valide de Auteur / Document
 object salah "salah : Auteur" [accent]
   nom = "Salah"
   age = 38
@@ -225,7 +225,7 @@ salah -- v2 : rédige
 9. Valider le modèle avec les utilisateurs métier.
 10. **Itérer** (un bon diagramme converge rarement avant la 3e version).`,
       sampleUml: `type: object
-title: Diagramme d'objets — Cohérence d'une commande
+title: Diagramme d'objets, Cohérence d'une commande
 object c1 "salah : Client" [accent]
   nom = "Salah"
 object cmd1 "cmd42 : Commande" [green]
