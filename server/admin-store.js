@@ -430,7 +430,7 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   startedAt: new Date().toISOString(),
   totalRequests: 0,
   byRoute: {},
-  byPage: { index: 0, java: 0, bdd: 0, uml: 0, reviews: 0 },
+  byPage: { index: 0, java: 0, bdd: 0, uml: 0, ro: 0, reviews: 0 },
   byStatus: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 },
   hourly: {},
   daily: {},
@@ -438,8 +438,9 @@ const trafficState = readJsonSyncSafe(TRAFFIC_PATH, {
   recent: []
 });
 if (!trafficState.byRoute) trafficState.byRoute = {};
-if (!trafficState.byPage) trafficState.byPage = { index: 0, java: 0, bdd: 0, uml: 0, reviews: 0 };
+if (!trafficState.byPage) trafficState.byPage = { index: 0, java: 0, bdd: 0, uml: 0, ro: 0, reviews: 0 };
 if (trafficState.byPage.uml == null) trafficState.byPage.uml = 0;
+if (trafficState.byPage.ro == null) trafficState.byPage.ro = 0;
 if (!trafficState.byStatus) trafficState.byStatus = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
 if (!trafficState.hourly) trafficState.hourly = {};
 if (!trafficState.daily) trafficState.daily = {};
@@ -548,7 +549,7 @@ function scheduleTrafficSave() {
   if (trafficSaveTimer.unref) trafficSaveTimer.unref();
 }
 
-const ALLOWED_PAGES = new Set(['index', 'java', 'bdd', 'uml', 'reviews']);
+const ALLOWED_PAGES = new Set(['index', 'java', 'bdd', 'uml', 'ro', 'reviews']);
 
 function resolveRequestMeta(req, pageOverride) {
   const ip = getClientIp(req);
@@ -588,6 +589,7 @@ function pageFromPathname(pathname) {
   if (p === '/java.html') return 'java';
   if (p === '/base-de-donnees.html') return 'bdd';
   if (p === '/coo-uml.html') return 'uml';
+  if (p === '/recherche-operationnelle.html') return 'ro';
   if (p === '/reviews.html') return 'reviews';
   return '';
 }

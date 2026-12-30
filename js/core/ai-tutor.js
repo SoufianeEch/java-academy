@@ -420,6 +420,7 @@
       return '<div class="ai-msg is-assistant ai-prose">' + renderMarkdown(msg.text, { streaming: Boolean(msg.streaming) }) + '</div>';
     }).join('');
 
+    if (JA.RO && JA.RO.hydrateKatex) JA.RO.hydrateKatex(els.messages);
     els.messages.scrollTop = els.messages.scrollHeight;
   }
 
@@ -586,11 +587,17 @@
   async function requestDirectGroq(payload, apiKey, signal) {
     const chosenModel = (els && els.modelSelect && els.modelSelect.value) || getSavedModel() || DEFAULT_MODEL;
     const subjectLabel = aiConfig.defaultTitle || 'Java Academy';
+    const isRo = aiConfig.subject === 'recherche-operationnelle';
     const lesson = currentLessonLabel();
-    const systemPrompt =
-      'Tu es un tuteur pédagogique concis et précis pour ' + subjectLabel +
-      (lesson ? ' (leçon active : ' + lesson + ')' : '') +
-      '. Réponds en français, utilise Markdown clair et des exemples courts et exacts.';
+    const systemPrompt = isRo
+      ? ('Tu es un professeur rigoureux de Recherche Opérationnelle (SMI-S5, FS Tétouan)' +
+        (lesson ? ' (leçon active : ' + lesson + ')' : '') +
+        '. Tu maîtrises la Programmation Linéaire, la méthode graphique, la forme standard, le Simplexe en tableau (convention -Z + c^T x = 0), le Grand M, la Dualité, les écarts complémentaires, la PLNE (Branch & Bound) et la Théorie des Graphes (Dijkstra, Bellman-Ford, Kruskal). ' +
+        'Vérifie systématiquement chaque calcul arithmétique, fraction, signe, ratio et contrainte étape par étape avant de conclure. ' +
+        'Écris toutes les formules mathématiques en LaTeX propre avec $...$ (en ligne) et $$...$$ (centré). N’utilise jamais de tirets cadratins ni de double tiret "--", ni de dessins ASCII.')
+      : ('Tu es un tuteur pédagogique concis et précis pour ' + subjectLabel +
+        (lesson ? ' (leçon active : ' + lesson + ')' : '') +
+        '. Réponds en français, utilise Markdown clair et des exemples courts et exacts.');
     const messages = [{ role: 'system', content: systemPrompt }];
     (payload.history || []).slice(-12).forEach(function (m) {
       if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string') {
@@ -613,8 +620,8 @@
       body: JSON.stringify({
         model: chosenModel,
         messages: messages,
-        temperature: 0.3,
-        max_tokens: 1800,
+        temperature: isRo ? 0.15 : 0.3,
+        max_tokens: isRo ? 2200 : 1800,
         stream: useStream
       })
     });
@@ -879,6 +886,7 @@
         history: []
       });
       els.quickAnswer.innerHTML = renderMarkdown(answer, { streaming: false });
+      if (JA.RO && JA.RO.hydrateKatex) JA.RO.hydrateKatex(els.quickAnswer);
       clampQuickPopup();
 
       chatHistory.push({ role: 'user', text: q, quote: selectionSnapshot });
@@ -937,6 +945,7 @@
       rafPending = false;
       if (!latestPartial) return;
       streamingEl.innerHTML = renderMarkdown(latestPartial, { streaming: true });
+      if (JA.RO && JA.RO.hydrateKatex) JA.RO.hydrateKatex(streamingEl);
       els.messages.scrollTop = els.messages.scrollHeight;
     }
 
@@ -1040,7 +1049,7 @@
     const zoomBtn = event.target.closest('[data-diagram-zoom]');
     if (zoomBtn) {
       const dBlock = zoomBtn.closest('.diagram-block');
-      const svg = dBlock ? dBlock.querySelector('svg.diagram-svg') : null;
+      const svg = dBlock ? dBlock.querySelector('svg.diagram-svg, svg.ro-svg') : null;
       const titleEl = dBlock ? dBlock.querySelector('.diagram-title') : null;
       if (svg) openDiagramZoom(svg.outerHTML, titleEl ? titleEl.textContent : 'Schéma');
       return;
@@ -1322,16 +1331,38 @@
       });
     }
 
+    // Extraction propre du texte sélectionné (convertit KaTeX en LaTeX lisible au lieu du doublon MathML)
+    function extractSelectionText(sel, range) {
+      try {
+        const frag = range.cloneContents();
+        const katexNodes = frag.querySelectorAll('.katex, .ro-math[data-tex]');
+        if (katexNodes.length) {
+          katexNodes.forEach(function (node) {
+            const ann = node.querySelector('annotation[encoding="application/x-tex"]');
+            const tex = (ann && ann.textContent) || node.getAttribute('data-tex') || '';
+            if (tex) {
+              const isDisp = node.classList.contains('is-display') || Boolean(node.closest('.katex-display'));
+              const repl = document.createTextNode(isDisp ? (' $$' + tex.trim() + '$$ ') : (' $' + tex.trim() + '$ '));
+              node.replaceWith(repl);
+            }
+          });
+          const cleaned = (frag.textContent || '').replace(/[ \t]{2,}/g, ' ').trim();
+          if (cleaned) return cleaned;
+        }
+      } catch (_e) { /* fallback */ }
+      return sel ? sel.toString().trim() : '';
+    }
+
     // Sélection de texte dans le cours ou la console
     document.addEventListener('mouseup', function (event) {
       if (quickPopup.contains(event.target) || panel.contains(event.target)) return;
 
       setTimeout(function () {
         const sel = window.getSelection();
-        const text = sel ? sel.toString().trim() : '';
-        if (!text || text.length < 3 || sel.rangeCount === 0) return;
-
+        if (!sel || sel.rangeCount === 0) return;
         const range = sel.getRangeAt(0);
+        const text = extractSelectionText(sel, range);
+        if (!text || text.length < 2) return;
         const container = range.commonAncestorContainer;
         const coursePane = $(aiConfig.courseSelector || '#course-pane');
         const outputArea = $(aiConfig.outputSelector || '#output-area');
