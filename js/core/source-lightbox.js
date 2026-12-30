@@ -29,7 +29,7 @@
           '<span id="ro-lb-counter" class="ro-lightbox-source"></span>' +
           '<button id="ro-lb-prev" class="ro-lb-btn" type="button" aria-label="Extrait précédent">← Préc.</button>' +
           '<button id="ro-lb-next" class="ro-lb-btn" type="button" aria-label="Extrait suivant">Suiv. →</button>' +
-          '<button id="ro-lb-close" class="ro-lb-btn" type="button" aria-label="Fermer">Fermer (Échap)</button>' +
+          '<button id="ro-lb-close" class="ro-lb-btn" type="button" aria-label="Fermer" title="Fermer (Échap)">Fermer</button>' +
         '</div>' +
       '</div>' +
       '<div id="ro-lightbox-stage" class="ro-lightbox-stage"></div>';
