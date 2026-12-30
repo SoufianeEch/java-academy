@@ -5068,7 +5068,8 @@ h3, h4 {
 .console-view.is-collapsed .output-area,
 .console-view.is-collapsed .jide-panel,
 .console-view.is-collapsed .jide-args-panel,
-.console-view.is-collapsed .sqlwb-panel {
+.console-view.is-collapsed .sqlwb-panel,
+.console-view.is-collapsed .umlwb-panel {
   display: none !important;
 }
 
@@ -5076,13 +5077,15 @@ h3, h4 {
   display: none !important;
 }
 
-.console-view.is-collapsed #btn-console-chevron .icon {
+.console-view.is-collapsed #btn-console-chevron .icon,
+.console-view.is-collapsed #btn-console-collapse svg {
   transform: rotate(180deg);
 }
 
 .console-toolbar {
   height: 36px;
-  padding: 0 8px 0 12px;
+  padding: 0 8px 0 10px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -5091,6 +5094,39 @@ h3, h4 {
   flex-shrink: 0;
   min-width: 0;
   overflow: hidden;
+}
+
+.console-toolbar > .file-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.console-toolbar > .file-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.console-toolbar > .file-tabs .file-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.console-toolbar > .file-tabs .file-tab.is-active {
+  color: var(--text);
 }
 
 .console-toggle {
@@ -5127,9 +5163,16 @@ h3, h4 {
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 60%;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+}
+
+.console-tools > * {
+  flex-shrink: 0;
 }
 
 .console-tools::-webkit-scrollbar {
@@ -5204,8 +5247,17 @@ h3, h4 {
   }
 
   .console-toolbar {
-    padding: 0 6px 0 8px;
+    padding: 0 6px;
     gap: 4px;
+  }
+
+  .console-toolbar > .file-tabs .file-tab {
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+
+  .console-toolbar .console-meta {
+    display: none;
   }
 
   .console-toggle {
@@ -5213,7 +5265,7 @@ h3, h4 {
   }
 
   .console-tools {
-    gap: 1px;
+    gap: 2px;
   }
 
   .mini-btn {

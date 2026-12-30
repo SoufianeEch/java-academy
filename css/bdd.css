@@ -263,17 +263,28 @@ a.menu-action-btn { text-decoration: none; }
 }
 .sqlwb-tabbar {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
   background: var(--surface);
 }
-.sqlwb-tabbar .file-tabs { flex: 1; gap: 2px; }
+.sqlwb-tabbar .file-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.sqlwb-tabbar .file-tabs::-webkit-scrollbar { display: none; }
 .sqlwb-tabbar .file-tab {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
   font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 .sqlwb-tabbar .file-tab .icon {
@@ -282,7 +293,7 @@ a.menu-action-btn { text-decoration: none; }
 .sqlwb-tabbar .file-tab.is-active {
   color: var(--text);
 }
-.sqlwb-tabbar .console-tools { flex-shrink: 0; gap: 4px; }
+.sqlwb-tabbar .console-tools { flex: 0 1 auto; min-width: 0; gap: 4px; }
 .sqlwb-dot {
   width: 6px;
   height: 6px;
