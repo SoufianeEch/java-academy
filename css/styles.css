@@ -236,17 +236,17 @@
 
 :root {
   color-scheme: light;
-  --bg: #fafbfd;
-  --surface: #f2f4f8;
-  --surface-elevated: #e6eaf1;
-  --surface-hover: #dbe1ec;
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.17);
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --surface-elevated: #ececec;
+  --surface-hover: #e0e0e0;
+  --border: rgba(13, 13, 13, 0.1);
+  --border-strong: rgba(13, 13, 13, 0.18);
 
-  --text: #141821;
-  --text-prose: #232a36;
-  --text-secondary: #4a5364;
-  --text-muted: #5e687b;
+  --text: #0d0d0d;
+  --text-prose: #1f1f1f;
+  --text-secondary: #565656;
+  --text-muted: #6b6b6b;
 
   --accent: #2563eb;
   --accent-solid: #2563eb;
@@ -264,12 +264,12 @@
   --tok-type: #0f6b82;
   --tok-str: #156634;
   --tok-num: #9a4d09;
-  --tok-comment: #5e687b;
+  --tok-comment: #6b6b6b;
   --tok-anno: #6b3fa0;
 
-  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
-  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
-  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --scrollbar-thumb: rgba(13, 13, 13, 0.16);
+  --scrollbar-thumb-hover: rgba(13, 13, 13, 0.28);
+  --shadow-elevated: 0 12px 32px rgba(13, 13, 13, 0.12);
 
   --font-display: 'NewBlack', Georgia, 'Iowan Old Style', serif;
   --font-sans: 'Google Sans Flex', system-ui, -apple-system, sans-serif;
@@ -316,40 +316,40 @@
 
 [data-palette="obsidian"] {
   color-scheme: dark;
-  --bg: #0b0d12;
-  --surface: #11141b;
-  --surface-elevated: #181c26;
-  --surface-hover: #202634;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --bg: #212121;
+  --surface: #2a2a2a;
+  --surface-elevated: #343434;
+  --surface-hover: #404040;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
-  --text: #eceff4;
-  --text-prose: #d7dde8;
-  --text-secondary: #9ea8b8;
-  --text-muted: #818c9f;
+  --text: #f1f1f1;
+  --text-prose: #e3e3e3;
+  --text-secondary: #bdbdbd;
+  --text-muted: #9a9a9a;
 
-  --accent: #4f8ef7;
-  --accent-solid: #2563eb;
-  --accent-solid-hover: #1d4ed8;
-  --accent-soft: rgba(79, 142, 247, 0.12);
+  --accent: #7aa7ff;
+  --accent-solid: #3b82f6;
+  --accent-solid-hover: #2f6fe0;
+  --accent-soft: rgba(122, 167, 255, 0.16);
 
-  --green: #4cc38a;
-  --green-soft: rgba(76, 195, 138, 0.12);
-  --amber: #e2a93b;
-  --amber-soft: rgba(226, 169, 59, 0.13);
-  --red: #e55358;
-  --red-soft: rgba(229, 83, 88, 0.13);
+  --green: #5fd08f;
+  --green-soft: rgba(95, 208, 143, 0.14);
+  --amber: #e7b24c;
+  --amber-soft: rgba(231, 178, 76, 0.15);
+  --red: #f07175;
+  --red-soft: rgba(240, 113, 117, 0.15);
 
-  --tok-kw: #7aa7ff;
-  --tok-type: #56c2d6;
-  --tok-str: #8bd49c;
-  --tok-num: #e5c07b;
-  --tok-comment: #818c9f;
-  --tok-anno: #c79bff;
+  --tok-kw: #8db3ff;
+  --tok-type: #68c9dc;
+  --tok-str: #95dca6;
+  --tok-num: #eac983;
+  --tok-comment: #9a9a9a;
+  --tok-anno: #cfa6ff;
 
-  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.48);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
 /* Warm coffee-dark theme */
@@ -706,17 +706,17 @@
 /* Crisp daylight theme (default global light mode) */
 [data-palette="daylight"] {
   color-scheme: light;
-  --bg: #fafbfd;
-  --surface: #f2f4f8;
-  --surface-elevated: #e6eaf1;
-  --surface-hover: #dbe1ec;
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.17);
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --surface-elevated: #ececec;
+  --surface-hover: #e0e0e0;
+  --border: rgba(13, 13, 13, 0.1);
+  --border-strong: rgba(13, 13, 13, 0.18);
 
-  --text: #141821;
-  --text-prose: #232a36;
-  --text-secondary: #4a5364;
-  --text-muted: #5e687b;
+  --text: #0d0d0d;
+  --text-prose: #1f1f1f;
+  --text-secondary: #565656;
+  --text-muted: #6b6b6b;
 
   --accent: #2563eb;
   --accent-solid: #2563eb;
@@ -734,12 +734,12 @@
   --tok-type: #0f6b82;
   --tok-str: #156634;
   --tok-num: #9a4d09;
-  --tok-comment: #5e687b;
+  --tok-comment: #6b6b6b;
   --tok-anno: #6b3fa0;
 
-  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
-  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
-  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --scrollbar-thumb: rgba(13, 13, 13, 0.16);
+  --scrollbar-thumb-hover: rgba(13, 13, 13, 0.28);
+  --shadow-elevated: 0 12px 32px rgba(13, 13, 13, 0.12);
 }
 
 /* Warm French notebook paper theme */
