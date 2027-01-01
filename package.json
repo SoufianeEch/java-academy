@@ -19,7 +19,7 @@
     "check:stamps": "node scripts/stamp-assets.js --check",
     "check:pages": "node scripts/check-pages.js",
     "site:build": "node scripts/build-site.js",
-    "site:dev": "cd site && API_TARGET=${API_TARGET:-http://127.0.0.1:3399} npx astro dev --port 4390"
+    "site:dev": "cd site && rm -rf node_modules/.astro .astro/data-store.json && API_TARGET=${API_TARGET:-http://127.0.0.1:3399} npx astro dev --port 4390"
   },
   "engines": {
     "node": ">=18"

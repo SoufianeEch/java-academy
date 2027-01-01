@@ -16,6 +16,15 @@ import { numberingPlugin, type Num } from "./numbering";
 import { frenchTypography } from "./typography";
 
 const numOf = (node: unknown, key: string): Num | undefined => (node as { data?: { la?: Record<string, Num> } }).data?.la?.[key];
+/**
+ * Generated HTML (KaTeX, figures) is spliced into the tree as a raw string that Sätteri re-parses as Markdown. A literal
+ * "~" (KaTeX's tilde accent), "*", "_" or backtick between tags would then become strikethrough/emphasis and break the
+ * nesting (the browser drops the rest of the page). Escape them as entities in text content; they render the same.
+ */
+function protectRaw(html: string): string {
+  return html.replace(/>([^<]+)</g, (_m, text: string) => `>${text.replace(/[~*_`]/g, (c) => `&#${c.charCodeAt(0)};`)}<`);
+}
+
 /** Longest inline formula allowed; longer ones wrap mid-expression and belong in a display block ($$ … $$). */
 const INLINE_MATH_MAX = 60;
 
@@ -56,7 +65,7 @@ const mathPlugin = defineMdastPlugin({
     if (node.value.length > INLINE_MATH_MAX) {
       throw new Error(`${where(ctx)}: inline formula too long (${node.value.length} chars): "${node.value.slice(0, 50)}…". Put it in a display block ($$ … $$) or split it.`);
     }
-    ctx.replaceNode(node, { raw: tex(node.value, false, ctx), mdxExpressions: false });
+    ctx.replaceNode(node, { raw: protectRaw(tex(node.value, false, ctx)), mdxExpressions: false });
   },
   math(node, ctx) {
     used(ctx, "math");
@@ -64,7 +73,7 @@ const mathPlugin = defineMdastPlugin({
     const html = n
       ? `<div class="equation" id="${n.id}"><div class="equation__body">${tex(node.value, true, ctx)}</div><span class="equation__num">(${n.label})</span></div>`
       : `<div class="equation"><div class="equation__body">${tex(node.value, true, ctx)}</div></div>`;
-    ctx.replaceNode(node, { raw: html, mdxExpressions: false });
+    ctx.replaceNode(node, { raw: protectRaw(html), mdxExpressions: false });
   },
 });
 
@@ -85,7 +94,7 @@ const fencePlugin = defineMdastPlugin({
     if (!html) return;
     used(ctx, lang);
     const featureAttr = block.feature ? ` data-feature="${block.feature}"` : "";
-    ctx.replaceNode(node, { raw: featureAttr ? html.replace(/^<(\w+) /, `<$1${featureAttr} `) : html, mdxExpressions: false });
+    ctx.replaceNode(node, { raw: protectRaw(featureAttr ? html.replace(/^<(\w+) /, `<$1${featureAttr} `) : html), mdxExpressions: false });
   },
 });
 
