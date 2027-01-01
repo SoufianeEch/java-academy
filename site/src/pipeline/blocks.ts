@@ -10,7 +10,7 @@
  * `pack` groups blocks by domain so a page only loads the client code it uses. `feature` links a block to
  * a feature-flag id from features/manifest.json so the admin console can switch it off.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { diagramEngine, mathVisuals, REPO } from "./engines";
 import { figureHtml, escapeHtml } from "./figure";
 
@@ -126,6 +126,16 @@ export const FENCES: Record<string, FenceBlock> = {
   graph: { kind: "fence", pack: "math", render: mathVisual("graph") },
   bnb: { kind: "fence", pack: "math", render: mathVisual("bnb") },
 };
+
+/* Every `feature` must be a flag the admin can actually toggle (features/manifest.json at the repo root). */
+const FLAG_IDS = new Set(
+  (JSON.parse(readFileSync(`${REPO}/features/manifest.json`, "utf8")) as { features: { id: string }[] }).features.map((f) => f.id),
+);
+for (const [name, block] of Object.entries({ ...DIRECTIVES, ...FENCES })) {
+  if (block.feature && !FLAG_IDS.has(block.feature)) {
+    throw new Error(`Block "${name}" uses feature "${block.feature}", which is not in features/manifest.json`);
+  }
+}
 
 /** Packs whose client script must be loaded for a given list of used blocks. */
 export function packsFor(blocks: Iterable<string>): PackId[] {
