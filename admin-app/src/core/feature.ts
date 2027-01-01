@@ -1,0 +1,23 @@
+import type { ComponentType, LazyExoticComponent } from "react";
+import type { LucideIcon } from "lucide-react";
+
+/**
+ * THE CONTRACT every console feature implements (see docs/ARCHITECTURE.md).
+ * A feature is a folder src/features/<id>/ whose index.ts exports one FeatureDef.
+ * The shell (sidebar, routing, role checks) reads the registry and knows nothing else.
+ */
+export type Role = "admin" | "moderator";
+
+export type FeatureDef = {
+  /** URL segment and unique id: /overview, /reviews ... */
+  id: string;
+  /** Sidebar label and page title. */
+  title: string;
+  /** One line shown under the page title. */
+  description: string;
+  icon: LucideIcon;
+  /** Restrict the sidebar entry to roles granted this permission (see /api/admin/auth/me). Omit = visible to everyone signed in. The API always enforces access. */
+  permission?: string;
+  /** The screen, lazy-loaded so the registry stays light: lazy(() => import("./screen")). */
+  Screen: LazyExoticComponent<ComponentType> | ComponentType;
+};
