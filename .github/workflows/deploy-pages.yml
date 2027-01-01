@@ -30,6 +30,9 @@ jobs:
       - name: Build static web bundle & run QA
         run: npm run build:check
 
+      - name: Build the Astro course site into dist/cours
+        run: node scripts/build-site.js --base /learn-academy/cours/ --out dist/cours
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

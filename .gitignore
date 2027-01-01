@@ -11,3 +11,6 @@ desktop/node_modules/
 desktop/dist/
 desktop/src-tauri/target/
 vendor/mysql-wasm/
+
+# Built Astro course site (scripts/build-site.js)
+cours/

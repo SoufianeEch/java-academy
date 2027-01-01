@@ -11,10 +11,17 @@ resources
 reviews-exports
 export-reviews.sh
 node_modules
+site/node_modules
+site/dist
+site/.astro
+cours
 package-lock.json
+!site/package-lock.json
 scripts
 db
 *.md
+# Course content is Markdown: keep it in the context for the site build stage
+!site/src/content/**/*.md
 wrangler.toml
 docker-compose*.yml
 compose*.yml

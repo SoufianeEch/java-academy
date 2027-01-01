@@ -17,7 +17,9 @@
     "test:ui": "node scripts/uitest.js",
     "stamp": "node scripts/stamp-assets.js",
     "check:stamps": "node scripts/stamp-assets.js --check",
-    "check:pages": "node scripts/check-pages.js"
+    "check:pages": "node scripts/check-pages.js",
+    "site:build": "node scripts/build-site.js",
+    "site:dev": "cd site && API_TARGET=${API_TARGET:-http://127.0.0.1:3399} npx astro dev --port 4390"
   },
   "engines": {
     "node": ">=18"

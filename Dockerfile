@@ -3,6 +3,20 @@
 # ============================================================================
 FROM node:22-bookworm-slim AS node-bin
 
+# Astro course site (site/) → static files served by server.js at /cours/.
+# The build reads the shared engines (js/), styles (css/), PDF snapshots (assets/) and the feature manifest.
+FROM node:22-bookworm-slim AS site-build
+WORKDIR /repo/site
+COPY site/package.json site/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+WORKDIR /repo
+COPY css ./css
+COPY js ./js
+COPY assets ./assets
+COPY features ./features
+COPY site ./site
+RUN cd site && SITE_BASE=/cours/ npx astro build
+
 FROM eclipse-temurin:21-jdk-noble
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -79,8 +93,10 @@ RUN node -e ' \
 RUN useradd -m appuser
 WORKDIR /app
 
-COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html reviews.html gui-sandbox.html favicon.ico manifest.webmanifest coi-sw.js ./
+COPY --chown=appuser:appuser package.json server.js projects.json index.html java.html base-de-donnees.html coo-uml.html recherche-operationnelle.html reviews.html gui-sandbox.html favicon.ico manifest.webmanifest coi-sw.js ./
 COPY --chown=appuser:appuser server ./server
+COPY --chown=appuser:appuser features ./features
+COPY --from=site-build --chown=appuser:appuser /repo/site/dist ./cours
 COPY --chown=appuser:appuser css ./css
 COPY --chown=appuser:appuser js ./js
 COPY --chown=appuser:appuser data ./data

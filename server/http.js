@@ -63,7 +63,7 @@ const BLOCKED_ROOT_FILES = new Set([
   'server.js', 'package.json', 'package-lock.json', 'export-reviews.sh',
   'Dockerfile', '.dockerignore', 'docker-compose.yml', 'railway.json', 'render.yaml', 'wrangler.toml', 'DEPLOY.md'
 ]);
-const BLOCKED_TOP_DIRS = new Set(['server', 'scripts', 'desktop', 'resources', 'node_modules', '.git', '.data', 'db', 'functions', 'admin', 'reviews-exports', 'dist']);
+const BLOCKED_TOP_DIRS = new Set(['server', 'scripts', 'desktop', 'resources', 'node_modules', '.git', '.data', 'db', 'functions', 'admin', 'admin-app', 'site', 'reviews-exports', 'dist']);
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);

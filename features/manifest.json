@@ -1,0 +1,74 @@
+{
+  "$comment": "Single list of admin-controllable features. Read by server/platform-config.js (flags API + admin console) and checked by site/ (blocks declare feature ids from here). Add a feature here, then gate it with data-feature=\"<id>\" (site) or JA.env.isFlagEnabled(id) (old pages).",
+  "version": 1,
+  "features": [
+    {
+      "id": "mysqlWasm",
+      "name": "MySQL 9.7 WebAssembly",
+      "page": "bdd",
+      "desc": "Permet de basculer du moteur SQLite vers MySQL 9.7 dans le navigateur"
+    },
+    {
+      "id": "sqlTerminal",
+      "name": "Terminal SQL (REPL)",
+      "page": "bdd",
+      "desc": "Onglet Terminal interactif mysql>/sqlite> dans le Lab SQL"
+    },
+    {
+      "id": "sqlEr",
+      "name": "Schéma ER interactif",
+      "page": "bdd",
+      "desc": "Canevas Entité-Relation pan/zoom dans le Lab SQL"
+    },
+    {
+      "id": "javaTerminal",
+      "name": "Terminal Java (JDK)",
+      "page": "java",
+      "desc": "Onglet Terminal interactif javac/java dans Java Studio"
+    },
+    {
+      "id": "javaUml",
+      "name": "Diagramme UML en direct",
+      "page": "java",
+      "desc": "Onglet UML interactif généré depuis les classes Java"
+    },
+    {
+      "id": "umlJavaExport",
+      "name": "Squelette Java (UML)",
+      "page": "uml",
+      "desc": "Onglet Squelette Java dans l’Atelier UML (cours COO en UML)"
+    },
+    {
+      "id": "aiTutor",
+      "name": "Tuteur IA étudiant",
+      "page": "shared",
+      "desc": "Bouton et panneau Tuteur IA dans les pages de cours"
+    },
+    {
+      "id": "aiDeepLinks",
+      "name": "Liens directs IA (#goto)",
+      "page": "shared",
+      "desc": "Permet au Tuteur IA de renvoyer directement vers un chapitre, une section ou un extrait PDF"
+    },
+    {
+      "id": "sourceSnapshots",
+      "name": "Extraits PDF officiels",
+      "page": "shared",
+      "desc": "Affiche les captures PDF officielles et la visionneuse plein écran (Java, BDD, UML, RO)"
+    },
+    {
+      "id": "reviewNudge",
+      "name": "Rappel avis discret",
+      "page": "shared",
+      "desc": "Invitation discrète à laisser un avis après lecture"
+    },
+    {
+      "id": "winterDecor",
+      "name": "Habillage d’hiver",
+      "page": "shared",
+      "seasonal": true,
+      "windowLabel": "Déc.–Jan.",
+      "desc": "Décoration hivernale optionnelle et temporaire (auto-active en déc.–jan., surchargeable ici)"
+    }
+  ]
+}
