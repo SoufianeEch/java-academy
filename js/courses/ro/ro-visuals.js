@@ -444,7 +444,11 @@
     return wrapVisualCard(title, parts.join(''), '', spec.note || '');
   }
 
+  // When set (renderParts), cards are returned as structured parts so a host can wrap them in its own frame.
+  let partsMode = false;
+
   function wrapVisualCard(title, svgHtml, controlsHtml, note) {
+    if (partsMode) return { title: title, svg: svgHtml, controls: controlsHtml || '', note: note || '' };
     let html = '<div class="diagram-block ro-visual-block">';
     html += '<div class="diagram-head">';
     html += '<span class="diagram-title">' + esc(title) + '</span>';
@@ -465,6 +469,12 @@
     if (t === 'graph') return renderGraph(spec, fallbackTitle);
     if (t === 'bnb') return renderBnb(spec, fallbackTitle);
     return '';
+  }
+
+  /* Same renderers, but returns { title, svg, controls, note } instead of a finished card (used by the Astro site). */
+  function renderParts(spec, fallbackTitle) {
+    partsMode = true;
+    try { return render(spec, fallbackTitle) || null; } finally { partsMode = false; }
   }
 
   /* Interactive binding for LP2D iso-profit sliders */
@@ -520,7 +530,7 @@
     });
   }
 
-  const api = { render: render, bindInteractive: bindInteractive, clipPolygon: clipPolygon, clipLineToBox: clipLineToBox };
+  const api = { render: render, renderParts: renderParts, bindInteractive: bindInteractive, clipPolygon: clipPolygon, clipLineToBox: clipLineToBox };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.ROVisuals = api;
 })(typeof window !== 'undefined' ? window : globalThis);

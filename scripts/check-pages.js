@@ -21,7 +21,7 @@ const SHARED_SCRIPTS = [
   'js/core/auth.js', 'js/core/course.js', 'js/core/source-lightbox.js', 'js/core/source-stack.js',
   'js/core/search.js', 'js/core/ai-tutor.js', 'js/core/review-nudge.js', 'js/core/app.js', 'js/winter.js'
 ];
-const SHARED_STYLES = ['css/tokens.css', 'css/styles.css'];
+const SHARED_STYLES = ['css/tokens.css', 'css/styles.css', 'css/figures.css'];
 // Présent seulement là où il y a un éditeur Monaco.
 const OPTIONAL_SCRIPTS = { 'js/core/monaco-theme.js': ['java.html', 'base-de-donnees.html', 'coo-uml.html'] };
 

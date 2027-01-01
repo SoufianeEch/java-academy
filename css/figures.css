@@ -1,0 +1,543 @@
+/* ==========================================================================
+   Learn Academy — figure engine styles (single source of truth)
+   Internals of the SVG produced by js/core/diagram.js (.diagram-svg .dg-*) and by
+   js/courses/ro/ro-visuals.js (.ro-svg-*, .ro-lp-*). Frames (headers, zoom buttons) are
+   styled by each host: styles.css for the course pages, site/src/styles/figure.css for Astro.
+   ========================================================================== */
+
+/* ---------- Diagram engine ---------- */
+.diagram-svg {
+  display: block;
+  margin: 0 auto;
+  width: min(100%, var(--dg-w, 100%));
+  min-width: var(--dg-min-w, auto);
+  height: auto;
+  flex-shrink: 0;
+  overflow: visible;
+  color: var(--text);
+  font-family: var(--font-sans);
+  user-select: text;
+}
+
+/* Node boxes */
+.diagram-svg .dg-box {
+  fill: var(--surface-elevated);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.diagram-svg .dg-nested-box {
+  fill: var(--surface);
+}
+
+.diagram-svg .dg-title {
+  fill: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.diagram-svg .dg-sub {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.diagram-svg .dg-divider {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.diagram-svg .dg-bullet-dot {
+  fill: var(--accent);
+}
+
+.diagram-svg .dg-item {
+  fill: var(--text-prose);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.diagram-svg .dg-note {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* Nested container badges */
+.diagram-svg .dg-badge-bg {
+  fill: var(--surface-elevated);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.diagram-svg .dg-badge-text {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Edges, arrows & label pills */
+.diagram-svg .dg-edge {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagram-svg .dg-arrow-head {
+  fill: var(--text-muted);
+}
+
+.diagram-svg .dg-arrow-accent {
+  fill: var(--accent);
+}
+
+.diagram-svg .dg-arrow-open {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagram-svg .dg-marker-hollow {
+  fill: var(--bg);
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.diagram-svg .dg-db-cap {
+  fill: var(--surface);
+}
+
+/* Flow groups / swimlanes & memory zones */
+.diagram-svg .dg-group-box {
+  fill: var(--surface);
+  fill-opacity: 0.45;
+  stroke: var(--border-strong);
+  stroke-width: 1.3;
+  stroke-dasharray: 5 4;
+}
+
+/* Sequence diagrams */
+.diagram-svg .dg-seq-lifeline {
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
+
+.diagram-svg .dg-seq-act {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.25;
+}
+
+.diagram-svg .dg-seq-foot {
+  opacity: 0.85;
+}
+
+.diagram-svg .dg-seq-msg-text {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.diagram-svg .dg-seq-note-box {
+  fill: var(--amber-soft);
+  stroke: var(--amber);
+  stroke-width: 1.15;
+}
+
+.diagram-svg .dg-seq-note-text {
+  fill: var(--text-prose);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.diagram-svg .dg-seq-frag-box {
+  fill: var(--surface);
+  fill-opacity: 0.25;
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+}
+
+.diagram-svg .dg-seq-frag-tab {
+  fill: var(--surface-elevated);
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.diagram-svg .dg-seq-frag-op {
+  fill: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.diagram-svg .dg-seq-frag-guard {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.diagram-svg .dg-seq-frag-div {
+  stroke: var(--border-strong);
+  stroke-width: 1.15;
+  stroke-dasharray: 5 4;
+}
+
+/* UML Activity swimlanes & sync bars */
+.diagram-svg .dg-act-lane {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.diagram-svg .dg-act-lane-head {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.diagram-svg .dg-act-bar {
+  fill: var(--text);
+}
+
+.diagram-svg .dg-act-exc {
+  stroke: var(--red);
+}
+
+/* UML class diagrams */
+.diagram-svg .dg-uml-head {
+  fill: var(--surface);
+}
+
+.diagram-svg .dg-tone-accent > .dg-uml-head { fill: var(--accent-soft); }
+.diagram-svg .dg-tone-green > .dg-uml-head { fill: var(--green-soft); }
+.diagram-svg .dg-tone-amber > .dg-uml-head { fill: var(--amber-soft); }
+.diagram-svg .dg-tone-red > .dg-uml-head { fill: var(--red-soft); }
+
+.diagram-svg .dg-uml-stereo {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-style: italic;
+}
+
+/* Stack & Heap memory diagrams */
+.diagram-svg .dg-mem-zone-title {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.diagram-svg .dg-mem-dot {
+  fill: var(--accent);
+}
+
+.diagram-svg .dg-mem-val {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.diagram-svg .dg-mem-cell {
+  fill: var(--bg);
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.diagram-svg .dg-mem-ptr {
+  stroke: var(--accent);
+  stroke-width: 1.75;
+}
+
+/* State / lifecycle diagrams */
+.diagram-svg .dg-state-init {
+  fill: var(--accent);
+}
+
+.diagram-svg .dg-state-final-ring {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+}
+
+.diagram-svg .dg-pill-bg {
+  fill: var(--bg);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.diagram-svg .dg-pill-text {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Tree diagrams */
+.diagram-svg .dg-tree-line {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.diagram-svg .dg-tree-pill {
+  fill: var(--surface-elevated);
+  stroke: var(--border);
+  stroke-width: 1.25;
+}
+
+.diagram-svg .dg-tree-label {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.diagram-svg .dg-tree-label.is-dir {
+  font-weight: 600;
+}
+
+.diagram-svg .dg-tree-leader {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.diagram-svg .dg-tree-note {
+  fill: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+}
+
+/* Semantic tones — automatically adapt to all 20 light/dark themes */
+.diagram-svg .dg-tone-accent > .dg-box,
+.diagram-svg .dg-tone-accent > .dg-tree-pill {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.diagram-svg .dg-tone-accent > .dg-badge-bg {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.diagram-svg .dg-tone-accent > .dg-badge-text,
+.diagram-svg .dg-tone-accent > .dg-tree-label.is-dir {
+  fill: var(--accent);
+}
+
+.diagram-svg .dg-tone-green > .dg-box,
+.diagram-svg .dg-tone-green > .dg-tree-pill {
+  fill: var(--green-soft);
+  stroke: var(--green);
+}
+.diagram-svg .dg-tone-green > .dg-bullet-dot {
+  fill: var(--green);
+}
+.diagram-svg .dg-tone-green > .dg-badge-bg {
+  fill: var(--green-soft);
+  stroke: var(--green);
+}
+.diagram-svg .dg-tone-green > .dg-badge-text {
+  fill: var(--green);
+}
+
+.diagram-svg .dg-tone-amber > .dg-box,
+.diagram-svg .dg-tone-amber > .dg-tree-pill {
+  fill: var(--amber-soft);
+  stroke: var(--amber);
+}
+.diagram-svg .dg-tone-amber > .dg-bullet-dot {
+  fill: var(--amber);
+}
+.diagram-svg .dg-tone-amber > .dg-badge-bg {
+  fill: var(--amber-soft);
+  stroke: var(--amber);
+}
+.diagram-svg .dg-tone-amber > .dg-badge-text {
+  fill: var(--amber);
+}
+
+.diagram-svg .dg-tone-red > .dg-box,
+.diagram-svg .dg-tone-red > .dg-tree-pill {
+  fill: var(--red-soft);
+  stroke: var(--red);
+}
+.diagram-svg .dg-tone-red > .dg-bullet-dot {
+  fill: var(--red);
+}
+.diagram-svg .dg-tone-red > .dg-badge-bg {
+  fill: var(--red-soft);
+  stroke: var(--red);
+}
+.diagram-svg .dg-tone-red > .dg-badge-text {
+  fill: var(--red);
+}
+
+.diagram-svg .dg-tone-muted > .dg-box {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-dasharray: 4 3;
+}
+
+
+/* ---------- Math visuals (lp2d, graph, bnb) ---------- */
+.ro-svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ro-svg-tick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.ro-svg-axis {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.ro-svg-con-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ro-svg-vertex {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--text);
+}
+
+.ro-svg-vertex.is-opt {
+  fill: var(--green);
+  font-weight: 700;
+}
+
+.ro-svg-region-tag {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--accent);
+}
+
+.ro-svg-infeasible {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  fill: var(--red);
+}
+
+.ro-svg-node-label {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.ro-svg-node-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text-secondary);
+}
+
+.ro-svg-weight {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ro-svg-bnb-id {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ro-svg-bnb-sol {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--text);
+}
+
+.ro-svg-bnb-z {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text-secondary);
+}
+
+.ro-svg-bnb-edge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Contrôle interactif de la droite iso-profit Z */
+.ro-lp-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+
+.ro-lp-ctrl-label {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  min-width: 140px;
+}
+
+.ro-lp-ctrl-label strong {
+  color: var(--amber);
+}
+
+.ro-lp-slider {
+  flex: 1;
+  min-width: 140px;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+.ro-lp-reset-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.ro-lp-reset-btn:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.ro-visual-note {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface);
+}
