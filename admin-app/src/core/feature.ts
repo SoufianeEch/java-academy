@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { FilterKey } from "./filters";
+import type { Localized } from "./i18n";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -12,10 +13,10 @@ export type Role = "admin" | "moderator";
 export type FeatureDef = {
   /** URL segment and unique id: /overview, /reviews ... */
   id: string;
-  /** Sidebar label and page title. */
-  title: string;
-  /** One line shown under the page title. */
-  description: string;
+  /** Sidebar label and page title, in each language. */
+  title: Localized;
+  /** One line describing the screen (command palette, docs), in each language. */
+  description: Localized;
   icon: LucideIcon;
   /** Restrict the sidebar entry to roles granted this permission (see /api/admin/auth/me). Omit = visible to everyone signed in. The API always enforces access. */
   permission?: string;

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, Languages, LogOut } from "lucide-react";
 import { toast } from "sonner";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
@@ -14,6 +14,8 @@ import "./shell.css";
 import { features } from "@/features/registry";
 import { prefetchQuery } from "@/core/query";
 import { useFilterSearch } from "@/core/filters";
+import { LOCALES, setLocale, tr, useLocale, useMessages, type Locale } from "@/core/i18n";
+import { shellMessages } from "./messages";
 import { canSee, resetSession, useSession } from "@/core/use-session";
 
 export function AppSidebar() {
@@ -22,6 +24,8 @@ export function AppSidebar() {
   const session = useSession();
   const role = session?.user?.role;
   const visible = features.filter((f) => canSee(f.permission, session));
+  const m = useMessages(shellMessages);
+  const locale = useLocale();
   const filterSearch = useFilterSearch();
   // Screens that honour the global filters keep the current period when you navigate to them.
   const hrefOf = (f: (typeof features)[number]) => (f.filters?.length && filterSearch ? `/${f.id}?${filterSearch}` : `/${f.id}`);
@@ -29,7 +33,7 @@ export function AppSidebar() {
   async function logout() {
     await fetch("/api/session", { method: "DELETE" });
     resetSession();
-    toast.success("Déconnecté");
+    toast.success(m.signedOut);
     router.replace("/login");
   }
 
@@ -51,13 +55,13 @@ export function AppSidebar() {
               {visible.map((f) => (
                 <SidebarMenuItem key={f.id}>
                   <SidebarMenuButton
-                    tooltip={f.title}
+                    tooltip={tr(f.title, locale)}
                     isActive={pathname === `/${f.id}`}
                     onPointerEnter={() => { f.preload?.(); f.prefetch?.forEach((p) => prefetchQuery(p)); }}
                     render={<Link href={hrefOf(f)} />}
                   >
                     <f.icon />
-                    <span>{f.title}</span>
+                    <span>{tr(f.title, locale)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -72,15 +76,24 @@ export function AppSidebar() {
               <span className="sidebar-user__avatar">{session?.user?.username?.[0] ?? "?"}</span>
               <span className="sidebar-user__text">
                 <span className="sidebar-user__name">{session?.user?.username ?? "…"}</span>
-                <span className="sidebar-user__role">{role === "admin" ? "Administrateur" : role === "moderator" ? "Modérateur" : ""}</span>
+                <span className="sidebar-user__role">{role === "admin" ? m.admin : role === "moderator" ? m.moderator : ""}</span>
               </span>
               <ChevronsUpDown className="sidebar-user__chevron" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" className="sidebar-user__menu">
-              <DropdownMenuLabel>Connecté en tant que {session?.user?.username}</DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{m.signedInAs(session?.user?.username ?? "")}</DropdownMenuLabel>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="sidebar-user__section"><Languages className="sidebar-user__section-icon" aria-hidden /> {m.language}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={locale} onValueChange={(v) => setLocale(v as Locale)}>
+                  {(Object.keys(LOCALES) as Locale[]).map((l) => <DropdownMenuRadioItem key={l} value={l}>{LOCALES[l]}</DropdownMenuRadioItem>)}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => void logout()}>
-                <LogOut /> Se déconnecter
+                <LogOut /> {m.signOut}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

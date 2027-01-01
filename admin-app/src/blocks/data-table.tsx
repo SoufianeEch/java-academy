@@ -5,7 +5,9 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from "l
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { common } from "@/core/common-messages";
 import { fmtNumber } from "@/core/format";
+import { useMessages } from "@/core/i18n";
 import { cn } from "@/lib/utils";
 import "./data-table.css";
 
@@ -27,7 +29,6 @@ export type Column<T> = {
   className?: string;
 };
 
-const SIZES = { "10": "10 / page", "20": "20 / page", "50": "50 / page", "100": "100 / page" };
 
 function cellClass<T>(c: Column<T>) {
   return cn(
@@ -50,6 +51,8 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, p
   pageSize?: number;
   label: string;
 }) {
+  const c = useMessages(common);
+  const SIZES = Object.fromEntries(["10", "20", "50", "100"].map((n) => [n, `${n} ${c.perPage}`]));
   const [sort, setSort] = useState(initialSort);
   const [size, setSize] = useState(String(pageSize));
   // The page resets whenever the data set, page size or sort changes (derived, no effect needed).
@@ -120,16 +123,16 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, p
       </div>
       <div className="data-table__footer">
         <span className="data-table__range">
-          {sorted.length ? `${fmtNumber(current * per + 1)}–${fmtNumber(Math.min(sorted.length, current * per + per))} sur ${fmtNumber(sorted.length)}` : "0 résultat"}
+          {sorted.length ? c.rangeOf(fmtNumber(current * per + 1), fmtNumber(Math.min(sorted.length, current * per + per)), fmtNumber(sorted.length)) : c.noResult}
         </span>
-        <nav className="data-table__pager" aria-label="Pagination">
+        <nav className="data-table__pager" aria-label={c.pagination}>
           <Select value={size} onValueChange={(v) => setSize(String(v))} items={SIZES}>
-            <SelectTrigger size="sm" className="data-table__page-size" aria-label="Lignes par page"><SelectValue /></SelectTrigger>
+            <SelectTrigger size="sm" className="data-table__page-size" aria-label={c.rowsPerPage}><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(SIZES).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
           </Select>
-          <Button variant="outline" size="icon-sm" aria-label="Page précédente" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>
+          <Button variant="outline" size="icon-sm" aria-label={c.previousPage} disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>
           <span className="data-table__page">{current + 1} / {pages}</span>
-          <Button variant="outline" size="icon-sm" aria-label="Page suivante" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}><ChevronRight /></Button>
+          <Button variant="outline" size="icon-sm" aria-label={c.nextPage} disabled={current >= pages - 1} onClick={() => setPage(current + 1)}><ChevronRight /></Button>
         </nav>
       </div>
     </div>

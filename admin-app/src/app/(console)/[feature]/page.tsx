@@ -10,7 +10,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[feature]">) {
   const { feature } = await params;
-  return { title: getFeature(feature)?.title ?? "Console" };
+  return { title: getFeature(feature)?.title.fr ?? "Console" }; // server metadata uses the default locale
 }
 
 async function Resolved({ params }: { params: PageProps<"/[feature]">["params"] }) {

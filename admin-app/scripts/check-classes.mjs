@@ -11,7 +11,7 @@ import { join, relative } from "node:path";
 
 const SRC = "src";
 const files = [];
-(function walk(d) { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : p.endsWith(".tsx") && files.push(p); } })(SRC);
+(function walk(d) { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith(".tsx")) files.push(p); } })(SRC);
 
 const MARKER = /^(group|peer)(\/[\w-]+)?$/;
 const UTILITY = /[:[\]]|^-?(flex$|flex-|grid$|grid-|inline$|inline-(flex|block|grid)$|block$|hidden$|contents|table-cell|p[xytrblse]?-|m[xytrblse]?-|gap-|space-[xy]|text-|bg-|w-|h-|size-|min-|max-|rounded|border|ring|shadow|items-|justify-|self-|place-|content-|col-(span|start|end)|row-(span|start|end)|auto-(rows|cols)|absolute$|relative$|fixed$|sticky$|inset-|top-|left-|right-|bottom-|z-|overflow|whitespace|break-|truncate|leading-|tracking-|font-|italic|uppercase|lowercase|opacity-|animate-|transition|duration-|ease-|delay-|fill-|stroke-|line-clamp|select-|cursor-|pointer-events|outline|underline|decoration-|tabular-nums|sr-only|shrink|grow|basis-|order-|aspect-|object-|list-|origin-|scale-|rotate-|translate-|backdrop-|blur|visible|invisible|isolate|@container|@[\w]+\/)/;

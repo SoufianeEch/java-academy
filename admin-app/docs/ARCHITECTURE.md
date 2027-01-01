@@ -55,6 +55,14 @@ carry the current filter query so the range survives navigation. The API chooses
 - Each CSS file starts with `@reference "../../app/globals.css";` so `@apply` can use theme tokens without re-emitting them.
 - Semantic elements first: `<search>` filter bars, `<form>/<fieldset>` settings, `<ul>/<li>` lists, `<article>` chat replies.
 
+## Languages (ADR 0005)
+- French (default) and English. `core/i18n.ts` holds the locale (localStorage `admin-locale`, sets `<html lang>`).
+- Each feature, block and shell part has a co-located `messages.ts`: `defineMessages({ fr, en })`, with `en` type-checked
+  against `fr`. Components read it with `useMessages(messages)`.
+- Shared names (courses, pages, audit actions, severities…) come from `useLabels()` in `core/labels.ts`;
+  numbers, dates and durations from `core/format.ts`, which follow the locale.
+- Switch: user menu in the sidebar footer, the command palette ("Switch to English"), or the login card.
+
 ## Motion
 One easing (`--ease-out`, 200–450 ms). Charts morph between ranges (Recharts animation), numbers tween (`AnimatedNumber`).
 Everything respects `prefers-reduced-motion`. The sidebar panel slides; the content never animates its width.

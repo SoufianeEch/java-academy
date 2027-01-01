@@ -15,17 +15,20 @@ import { api } from "@/core/api";
 import { downloadCsv } from "@/core/csv";
 import { inDateSpan, useFilters } from "@/core/filters";
 import { fmtDateTime, fmtNumber, fmtRelative } from "@/core/format";
+import { useMessages } from "@/core/i18n";
 import { act } from "@/core/notify";
+import { messages } from "./messages";
 import { useApi } from "@/core/use-api";
 import { useUrlState } from "@/core/url-state";
 import { UserActivityTimeline } from "./activity";
 import type { UserRow, UsersResponse } from "./types";
 
-const TYPES = { all: "Tous les types", verified: "Vérifiés", guest: "Invités", blocked: "Bloqués", flagged: "Signalés" };
 
 /** Accounts tab: filterable table (period = last seen), drawer with details, actions and activity timeline. */
 export function Accounts() {
   const { dates } = useFilters();
+  const m = useMessages(messages);
+  const TYPES = { all: m.allTypes, verified: m.verifiedPl, guest: m.guestsPl, blocked: m.blockedPl, flagged: m.flagged };
   const { data, error, loading, refresh } = useApi<UsersResponse>("admin/users", { refreshMs: 30000 });
   const [query, setQuery] = useUrlState("q", "", 250);
   const [type, setType] = useUrlState("type", "all");
@@ -44,31 +47,31 @@ export function Accounts() {
   const open = data?.users.find((u) => u.email === openEmail);
 
   if (loading) return <LoadingBlock rows={6} />;
-  if (error || !data) return <ErrorState message={error?.message ?? "Utilisateurs indisponibles."} onRetry={refresh} />;
+  if (error || !data) return <ErrorState message={error?.message ?? m.unavailable} onRetry={refresh} />;
 
   const toggleBlock = async (email: string, blocked: boolean) => {
     const done = blocked
-      ? await act(() => api.post("admin/unblock", { type: "email", value: email }), `${email} débloqué`)
-      : await act(() => api.post("admin/block", { type: "email", value: email, reason: "Modération" }), `${email} bloqué`);
+      ? await act(() => api.post("admin/unblock", { type: "email", value: email }), m.unblocked(email))
+      : await act(() => api.post("admin/block", { type: "email", value: email, reason: m.moderation }), m.blocked(email));
     if (done) void refresh();
   };
-  const disconnect = async (email: string) => void (await act(() => api.post("admin/disconnect", { email }), `${email} déconnecté`));
-  const exportCsv = () => downloadCsv(`utilisateurs-${new Date().toISOString().slice(0, 10)}.csv`,
-    ["E-mail", "Type", "Première visite", "Dernière visite", "Visites", "Avis", "Bloqué"],
-    rows.map((u) => [u.email, u.type, u.firstSeen, u.lastSeen, u.visitCount, u.reviewCount, u.blocked ? "oui" : "non"]));
+  const disconnect = async (email: string) => void (await act(() => api.post("admin/disconnect", { email }), m.disconnected(email)));
+  const exportCsv = () => downloadCsv(`${m.csvName}-${new Date().toISOString().slice(0, 10)}.csv`,
+    m.csv,
+    rows.map((u) => [u.email, u.type, u.firstSeen, u.lastSeen, u.visitCount, u.reviewCount, u.blocked ? m.yes : m.no]));
 
   const columns: Column<UserRow>[] = [
-    { id: "email", header: "Utilisateur", grow: true, sortValue: (u) => u.email, cell: (u) => (
-      <span className="users-identity"><span className="users-identity__email">{u.email}</span>{u.blocked ? <StatusBadge tone="bad">Bloqué</StatusBadge> : null}</span>
+    { id: "email", header: m.user, grow: true, sortValue: (u) => u.email, cell: (u) => (
+      <span className="users-identity"><span className="users-identity__email">{u.email}</span>{u.blocked ? <StatusBadge tone="bad">{m.blockedBadge}</StatusBadge> : null}</span>
     ) },
-    { id: "type", header: "Type", sortValue: (u) => u.type, hideBelow: "md", cell: (u) => <StatusBadge tone={u.type === "verified" ? "ok" : "neutral"}>{u.type === "verified" ? "vérifié" : "invité"}</StatusBadge> },
-    { id: "lastSeen", header: "Vu", sortValue: (u) => Date.parse(u.lastSeen), hideBelow: "lg", nowrap: true, muted: true, cell: (u) => fmtRelative(u.lastSeen) },
-    { id: "visits", header: "Visites", numeric: true, sortValue: (u) => u.visitCount, hideBelow: "xl", cell: (u) => fmtNumber(u.visitCount) },
-    { id: "reviews", header: "Avis", numeric: true, sortValue: (u) => u.reviewCount, hideBelow: "xl", cell: (u) => fmtNumber(u.reviewCount) },
-    { id: "signals", header: "Signaux", nowrap: true, cell: (u) => (
+    { id: "type", header: m.type, sortValue: (u) => u.type, hideBelow: "md", cell: (u) => <StatusBadge tone={u.type === "verified" ? "ok" : "neutral"}>{u.type === "verified" ? m.verified : m.guest}</StatusBadge> },
+    { id: "lastSeen", header: m.seen, sortValue: (u) => Date.parse(u.lastSeen), hideBelow: "lg", nowrap: true, muted: true, cell: (u) => fmtRelative(u.lastSeen) },
+    { id: "visits", header: m.visits, numeric: true, sortValue: (u) => u.visitCount, hideBelow: "xl", cell: (u) => fmtNumber(u.visitCount) },
+    { id: "reviews", header: m.reviews, numeric: true, sortValue: (u) => u.reviewCount, hideBelow: "xl", cell: (u) => fmtNumber(u.reviewCount) },
+    { id: "signals", header: m.signals, nowrap: true, cell: (u) => (
       <span className="users-signals">
-        {u.sharedIp ? <StatusBadge tone="warn">IP partagée</StatusBadge> : null}
-        {u.ipChanged ? <StatusBadge tone="warn">IP changée</StatusBadge> : null}
+        {u.sharedIp ? <StatusBadge tone="warn">{m.sharedIp}</StatusBadge> : null}
+        {u.ipChanged ? <StatusBadge tone="warn">{m.ipChanged}</StatusBadge> : null}
         {!u.sharedIp && !u.ipChanged ? <span className="users-signals__none">–</span> : null}
       </span>
     ) },
@@ -76,45 +79,45 @@ export function Accounts() {
 
   return (
     <div className="stack">
-      <Toolbar summary={<><span className="toolbar__count">{fmtNumber(rows.length)} sur {fmtNumber(data.count)}</span><Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download data-icon="inline-start" /> CSV</Button></>}>
-        <SearchField placeholder="Rechercher un e-mail" aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <Toolbar summary={<><span className="toolbar__count">{fmtNumber(rows.length)} {m.of} {fmtNumber(data.count)}</span><Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download data-icon="inline-start" /> CSV</Button></>}>
+        <SearchField placeholder={m.searchPlaceholder} aria-label={m.search} value={query} onChange={(e) => setQuery(e.target.value)} />
         <Select value={type} onValueChange={(v) => setType(String(v))} items={TYPES}>
-          <SelectTrigger className="users-type" aria-label="Filtrer par type"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="users-type" aria-label={m.byType}><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(TYPES).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
         </Select>
       </Toolbar>
 
-      {rows.length === 0 ? <EmptyState title="Aucun utilisateur" hint="Aucun compte actif ne correspond à ces filtres et à cette période." />
-        : <DataTable label="Utilisateurs" rows={rows} columns={columns} rowKey={(u) => u.email} initialSort={{ id: "lastSeen", dir: "desc" }} onRowClick={(u) => setOpenEmail(u.email)} />}
+      {rows.length === 0 ? <EmptyState title={m.empty} hint={m.emptyHint} />
+        : <DataTable label={m.users} rows={rows} columns={columns} rowKey={(u) => u.email} initialSort={{ id: "lastSeen", dir: "desc" }} onRowClick={(u) => setOpenEmail(u.email)} />}
 
       <DetailSheet
         open={!!open}
         onOpenChange={(o) => !o && setOpenEmail(null)}
         title={open?.email ?? ""}
-        description={open ? (open.type === "verified" ? "Compte vérifié" : "Invité") : undefined}
+        description={open ? (open.type === "verified" ? m.verifiedAccount : m.guestAccount) : undefined}
         footer={open ? (
           <DetailActions>
-            <ConfirmAction destructive={false} trigger={<Button variant="outline" size="sm"><Unplug data-icon="inline-start" /> Déconnecter</Button>}
-              title="Déconnecter cet utilisateur ?" description={`${open.email} devra se reconnecter.`} confirmLabel="Déconnecter" onConfirm={() => disconnect(open.email)} />
+            <ConfirmAction destructive={false} trigger={<Button variant="outline" size="sm"><Unplug data-icon="inline-start" /> {m.disconnect}</Button>}
+              title={m.disconnectTitle} description={m.disconnectDesc(open.email)} confirmLabel={m.disconnect} onConfirm={() => disconnect(open.email)} />
             <ConfirmAction destructive={!open.blocked}
-              trigger={<Button variant={open.blocked ? "outline" : "destructive"} size="sm">{open.blocked ? <ShieldCheck data-icon="inline-start" /> : <ShieldBan data-icon="inline-start" />}{open.blocked ? "Débloquer" : "Bloquer"}</Button>}
-              title={open.blocked ? "Débloquer cet utilisateur ?" : "Bloquer cet utilisateur ?"}
-              description={open.blocked ? `${open.email} retrouvera l'accès.` : `${open.email} n'aura plus accès à la plateforme.`}
-              confirmLabel={open.blocked ? "Débloquer" : "Bloquer"} onConfirm={() => toggleBlock(open.email, open.blocked)} />
+              trigger={<Button variant={open.blocked ? "outline" : "destructive"} size="sm">{open.blocked ? <ShieldCheck data-icon="inline-start" /> : <ShieldBan data-icon="inline-start" />}{open.blocked ? m.unblock : m.block}</Button>}
+              title={open.blocked ? m.unblockTitle : m.blockTitle}
+              description={open.blocked ? m.unblockDesc(open.email) : m.blockDesc(open.email)}
+              confirmLabel={open.blocked ? m.unblock : m.block} onConfirm={() => toggleBlock(open.email, open.blocked)} />
           </DetailActions>
         ) : null}
       >
         {open ? (
           <>
             <DetailFields>
-              <DetailField label="Première visite">{fmtDateTime(open.firstSeen)}</DetailField>
-              <DetailField label="Dernière visite">{fmtDateTime(open.lastSeen)} ({fmtRelative(open.lastSeen)})</DetailField>
-              <DetailField label="Visites">{fmtNumber(open.visitCount)} · {fmtNumber(open.requestCount)} requêtes</DetailField>
-              <DetailField label="Avis publiés">{fmtNumber(open.reviewCount)}</DetailField>
-              <DetailField label="Adresses IP">{fmtNumber(open.ipCount)}{open.ipLabel ? ` · ${open.ipLabel}` : ""}</DetailField>
-              <DetailField label="Dernière IP"><span className="code-value">{open.lastIpHash}</span></DetailField>
+              <DetailField label={m.firstVisit}>{fmtDateTime(open.firstSeen)}</DetailField>
+              <DetailField label={m.lastVisit}>{fmtDateTime(open.lastSeen)} ({fmtRelative(open.lastSeen)})</DetailField>
+              <DetailField label={m.visits}>{fmtNumber(open.visitCount)} · {fmtNumber(open.requestCount)} {m.requests}</DetailField>
+              <DetailField label={m.publishedReviews}>{fmtNumber(open.reviewCount)}</DetailField>
+              <DetailField label={m.ipAddresses}>{fmtNumber(open.ipCount)}{open.ipLabel ? ` · ${open.ipLabel}` : ""}</DetailField>
+              <DetailField label={m.lastIp}><span className="code-value">{open.lastIpHash}</span></DetailField>
             </DetailFields>
-            <h3 className="detail-sheet__section-title panel__title"><Activity className="panel__icon" aria-hidden /> Activité récente</h3>
+            <h3 className="detail-sheet__section-title panel__title"><Activity className="panel__icon" aria-hidden /> {m.recentActivity}</h3>
             <UserActivityTimeline email={open.email} />
           </>
         ) : null}

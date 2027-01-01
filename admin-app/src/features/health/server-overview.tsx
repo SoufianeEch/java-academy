@@ -4,13 +4,16 @@ import { Cpu, Database, Gauge, Power, Server, Sparkles } from "lucide-react";
 import { Panel } from "@/blocks/panel";
 import { Progress } from "@/components/ui/progress";
 import { fmtDuration, fmtNumber } from "@/core/format";
+import { useMessages } from "@/core/i18n";
 import { cn } from "@/lib/utils";
+import { messages } from "./messages";
 import type { ServerReport } from "./types";
 
 type Tone = "ok" | "warn" | "bad";
 
 /** One picture of the server: subsystem status, memory split, CPU load, storage. Tolerates older API payloads. */
 export function ServerOverview({ report }: { report: ServerReport }) {
+  const m = useMessages(messages);
   const { process: p, host, power } = report;
   const subs = report.subsystems ?? {};
   const services = report.services ?? [];
@@ -24,17 +27,17 @@ export function ServerOverview({ report }: { report: ServerReport }) {
   const loads = host?.loadAvg ?? [];
 
   const tiles: { name: string; value: string; tone: Tone; icon: typeof Power }[] = [
-    { name: "Plateforme", value: power?.online === false ? "Hors ligne" : `En ligne · ${fmtDuration(p?.uptimeSec)}`, tone: power?.online === false ? "bad" : "ok", icon: Power },
-    { name: "Exécution Java", value: subs.java ? (subs.java.ok ? subs.java.version : "Indisponible") : "Inconnu", tone: subs.java ? (subs.java.ok ? "ok" : "bad") : "warn", icon: Cpu },
-    { name: "Serveur de langage", value: subs.lsp ? (subs.lsp.available ? `${subs.lsp.activeSessions}/${subs.lsp.maxSessions} sessions` : "Indisponible") : "Inconnu", tone: subs.lsp ? (subs.lsp.available ? "ok" : "warn") : "warn", icon: Sparkles },
-    { name: "Moteur SQL", value: subs.sql?.engine ?? "Inconnu", tone: subs.sql ? "ok" : "warn", icon: Database },
-    { name: "Services", value: services.length ? `${activeServices}/${services.length} actifs` : "Inconnu", tone: !services.length ? "warn" : activeServices === services.length ? "ok" : "warn", icon: Server },
+    { name: m.platform, value: power?.online === false ? m.offlineTile : m.onlineFor(fmtDuration(p?.uptimeSec)), tone: power?.online === false ? "bad" : "ok", icon: Power },
+    { name: m.java, value: subs.java ? (subs.java.ok ? subs.java.version : m.unavailable) : m.unknown, tone: subs.java ? (subs.java.ok ? "ok" : "bad") : "warn", icon: Cpu },
+    { name: m.lsp, value: subs.lsp ? (subs.lsp.available ? m.sessions(subs.lsp.activeSessions, subs.lsp.maxSessions) : m.unavailable) : m.unknown, tone: subs.lsp ? (subs.lsp.available ? "ok" : "warn") : "warn", icon: Sparkles },
+    { name: m.sql, value: subs.sql?.engine ?? m.unknown, tone: subs.sql ? "ok" : "warn", icon: Database },
+    { name: m.services, value: services.length ? m.activeOf(activeServices, services.length) : m.unknown, tone: !services.length ? "warn" : activeServices === services.length ? "ok" : "warn", icon: Server },
   ];
 
   return (
-    <Panel icon={Server} title="Le serveur en un coup d'œil" description={host ? `${cores} processeurs · ${fmtNumber(totalMb)} Mo de mémoire · Node ${p?.nodeVersion ?? "?"}` : undefined}>
+    <Panel icon={Server} title={m.glance} description={host ? m.hostLine(cores, fmtNumber(totalMb), p?.nodeVersion ?? "?") : undefined}>
       <div className="server-overview">
-        <ul className="server-tiles" aria-label="État des composants">
+        <ul className="server-tiles" aria-label={m.components}>
           {tiles.map((t) => (
             <li key={t.name} className={cn("server-tile", `server-tile--${t.tone}`)}>
               <t.icon className="server-tile__icon" aria-hidden />
@@ -45,30 +48,30 @@ export function ServerOverview({ report }: { report: ServerReport }) {
 
         <div className="server-metrics">
         {host ? (
-          <section className="server-section" aria-label="Mémoire de la machine">
-            <h3 className="server-section__title"><span>Mémoire</span><span>{host.usedMemPct} % utilisée</span></h3>
-            <div className="server-memory" role="img" aria-label={`Learn Academy ${fmtNumber(appMb)} Mo, autres programmes ${fmtNumber(usedMb - appMb)} Mo, libre ${fmtNumber(totalMb - usedMb)} Mo`}>
+          <section className="server-section" aria-label={m.memory}>
+            <h3 className="server-section__title"><span>{m.memory}</span><span>{m.used(host.usedMemPct)}</span></h3>
+            <div className="server-memory" role="img" aria-label={m.memoryAria(fmtNumber(appMb), fmtNumber(usedMb - appMb), fmtNumber(totalMb - usedMb))}>
               <div className="server-memory__part server-memory__part--app" style={{ width: `${pct(appMb)}%` }} />
               <div className="server-memory__part server-memory__part--other" style={{ width: `${pct(usedMb - appMb)}%` }} />
             </div>
             <div className="server-legend">
-              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--app" />Learn Academy {fmtNumber(appMb)} Mo</span>
-              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--other" />Autres programmes {fmtNumber(usedMb - appMb)} Mo</span>
-              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--free" />Libre {fmtNumber(totalMb - usedMb)} Mo</span>
+              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--app" />{m.app} {fmtNumber(appMb)} {m.mb}</span>
+              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--other" />{m.others} {fmtNumber(usedMb - appMb)} {m.mb}</span>
+              <span className="server-legend__item"><span className="server-legend__swatch server-legend__swatch--free" />{m.free} {fmtNumber(totalMb - usedMb)} {m.mb}</span>
             </div>
           </section>
         ) : null}
 
         {loads.length ? (
-          <section className="server-section" aria-label="Charge processeur">
-            <h3 className="server-section__title"><span className="server-section__label"><Gauge className="server-section__icon" aria-hidden /> Charge processeur</span><span>% des {cores} cœurs</span></h3>
+          <section className="server-section" aria-label={m.cpu}>
+            <h3 className="server-section__title"><span className="server-section__label"><Gauge className="server-section__icon" aria-hidden /> {m.cpu}</span><span>{m.ofCores(cores)}</span></h3>
             <div className="server-load">
               {["1 min", "5 min", "15 min"].map((label, i) => {
                 const v = Math.min(100, Math.round(((loads[i] ?? 0) / cores) * 100));
                 return (
                   <div key={label} className="server-load__item">
                     <div className="server-load__label"><span>{label}</span><span className="server-load__value">{v} %</span></div>
-                    <Progress value={v} aria-label={`Charge sur ${label}`} />
+                    <Progress value={v} aria-label={m.loadOver(label)} />
                   </div>
                 );
               })}
@@ -79,10 +82,10 @@ export function ServerOverview({ report }: { report: ServerReport }) {
         </div>
 
         {report.storageKb ? (
-          <p className="server-storage" aria-label="Fichiers de données">
-            Données :{" "}
+          <p className="server-storage" aria-label={m.dataFiles}>
+            {m.data}{" "}
             {Object.entries(report.storageKb).sort((x, y) => y[1] - x[1]).map(([k, kb], i) => (
-              <span key={k}>{i ? " · " : ""}{k} <span className="server-storage__value">{kb >= 1024 ? `${(kb / 1024).toFixed(1)} Mo` : `${kb.toFixed(1)} Ko`}</span></span>
+              <span key={k}>{i ? " · " : ""}{k} <span className="server-storage__value">{kb >= 1024 ? `${(kb / 1024).toFixed(1)} ${m.mb}` : `${kb.toFixed(1)} ${m.ko}`}</span></span>
             ))}
           </p>
         ) : null}

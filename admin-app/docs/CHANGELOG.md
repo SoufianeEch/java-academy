@@ -1,5 +1,13 @@
 # Changelog — admin console
 
+## 2027-01-01 · Round 5: French / English
+- Whole console available in English and French (ADR 0005): every screen, block, the shell, the login page and the AI
+  assistant's proposed actions. Switch from the user menu, the command palette or the login card; the choice is remembered.
+- Dates, numbers, durations, relative times and period names follow the language. Feature titles/descriptions are bilingual.
+- `npm run new:feature` now generates a `messages.ts`.
+- Fixes: a hook called after an early return in the chat bubble, nested `<main>` landmarks, unlabeled "shared" page key,
+  lint warnings (zero left).
+
 ## 2027-01-01 · Round 4.3
 - shadcn primitives migrated: no raw Tailwind left anywhere in the DOM (verified on the live page). Named classes from `data-slot`,
   co-located CSS, explicit layer order (fixes a reset-wins bug caught by the pixel diff).

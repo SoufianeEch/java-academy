@@ -12,20 +12,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { act } from "@/core/notify";
 import { invalidateQueries } from "@/core/query";
 import { extractActions } from "./actions";
+import { messages as text } from "./messages";
+import { useMessages } from "@/core/i18n";
 import { readEvents } from "./stream";
 import "./assistant.css";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; tools: string[]; streaming?: boolean; error?: string };
 
-const SUGGESTIONS = [
-  "Résume l'état de la plateforme en 5 lignes",
-  "Y a-t-il des comptes ou des IP suspects ?",
-  "Quelles fonctionnalités échouent le plus ?",
-  "Quels sujets de cours sont les moins terminés ?",
-];
 const KEY_STORAGE = "admin-ai-key";
 
 export default function AssistantScreen() {
+  const tx = useMessages(text);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +61,7 @@ export default function AssistantScreen() {
       if (res.status === 401 && !res.headers.get("content-type")?.includes("json")) { router.replace("/login"); return; }
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        patch(botId, (m) => ({ ...m, streaming: false, error: err.error ?? `Erreur ${res.status}` }));
+        patch(botId, (m) => ({ ...m, streaming: false, error: err.error ?? tx.httpError(res.status) }));
         return;
       }
       for await (const ev of readEvents(res)) {
@@ -75,7 +72,7 @@ export default function AssistantScreen() {
       patch(botId, (m) => ({ ...m, streaming: false }));
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === "AbortError";
-      patch(botId, (m) => ({ ...m, streaming: false, error: aborted ? undefined : "Connexion interrompue." }));
+      patch(botId, (m) => ({ ...m, streaming: false, error: aborted ? undefined : tx.interrupted }));
     } finally {
       setBusy(false);
       abort.current = null;
@@ -95,9 +92,9 @@ export default function AssistantScreen() {
       <div className="chat-log" role="log" aria-live="polite">
         {messages.length === 0 ? (
           <div className="chat-welcome">
-            <p className="chat-welcome__text">Posez une question sur le trafic, les utilisateurs, la sécurité ou les erreurs. L&apos;assistant lit les données en direct ; il ne modifie rien sans votre confirmation.</p>
+            <p className="chat-welcome__text">{tx.welcome}</p>
             <div className="chat-welcome__suggestions">
-              {SUGGESTIONS.map((s) => <Button key={s} variant="outline" size="sm" onClick={() => void send(s)}>{s}</Button>)}
+              {tx.suggestions.map((s) => <Button key={s} variant="outline" size="sm" onClick={() => void send(s)}>{s}</Button>)}
             </div>
           </div>
         ) : messages.map((m) => <Bubble key={m.id} m={m} />)}
@@ -106,7 +103,7 @@ export default function AssistantScreen() {
 
       {showKey ? (
         <div className="chat-key">
-          <Input type="password" autoComplete="off" placeholder="Clé Groq personnelle (facultative, gardée le temps de la session)" aria-label="Clé Groq" value={apiKey} onChange={(e) => saveKey(e.target.value)} className="chat-key__input" />
+          <Input type="password" autoComplete="off" placeholder={tx.keyPlaceholder} aria-label={tx.keyAria} value={apiKey} onChange={(e) => saveKey(e.target.value)} className="chat-key__input" />
         </div>
       ) : null}
       <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
@@ -114,16 +111,16 @@ export default function AssistantScreen() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
-          placeholder="Votre question…"
-          aria-label="Votre question"
+          placeholder={tx.question}
+          aria-label={tx.questionAria}
           rows={2}
           className="chat-composer__input"
         />
-        <Button type="button" variant="ghost" size="icon" aria-label="Clé Groq personnelle" aria-pressed={showKey} onClick={() => setShowKey((v) => !v)}><KeyRound /></Button>
+        <Button type="button" variant="ghost" size="icon" aria-label={tx.keyToggle} aria-pressed={showKey} onClick={() => setShowKey((v) => !v)}><KeyRound /></Button>
         {busy ? (
-          <Button type="button" variant="outline" onClick={() => abort.current?.abort()}><Square data-icon="inline-start" /> Arrêter</Button>
+          <Button type="button" variant="outline" onClick={() => abort.current?.abort()}><Square data-icon="inline-start" /> {tx.stop}</Button>
         ) : (
-          <Button type="submit" disabled={!input.trim()}><Send data-icon="inline-start" /> Envoyer</Button>
+          <Button type="submit" disabled={!input.trim()}><Send data-icon="inline-start" /> {tx.send}</Button>
         )}
       </form>
     </div>
@@ -131,28 +128,29 @@ export default function AssistantScreen() {
 }
 
 function Bubble({ m }: { m: Message }) {
+  const tx = useMessages(text);
   if (m.role === "user") {
     return <div className="chat-message--user">{m.text}</div>;
   }
-  const { clean, actions } = extractActions(m.text);
+  const { clean, actions } = extractActions(m.text, tx);
   return (
-    <article className="chat-message--assistant" aria-label="Réponse de l'assistant">
+    <article className="chat-message--assistant" aria-label={tx.replyAria}>
       {m.tools.length ? <div className="chat-message__tools">{m.tools.map((t, i) => <StatusBadge key={i} tone="info">{t}</StatusBadge>)}</div> : null}
-      {clean ? <RichText text={clean} /> : m.streaming ? <p className="chat-message__pending">Analyse en cours…</p> : null}
+      {clean ? <RichText text={clean} /> : m.streaming ? <p className="chat-message__pending">{tx.analysing}</p> : null}
       {m.error ? <p role="alert" className="chat-message__error">{m.error}</p> : null}
       {!m.streaming && actions.length ? (
         <div className="chat-actions">
-          <div className="chat-actions__title">Actions proposées (à confirmer)</div>
+          <div className="chat-actions__title">{tx.proposed}</div>
           <div className="chat-actions__list">
             {actions.map((a) => (
               <ConfirmAction
                 key={a.tag}
                 destructive={a.destructive}
                 trigger={<Button variant={a.destructive ? "destructive" : "outline"} size="sm">{a.label}</Button>}
-                title="Exécuter cette action ?"
-                description={`${a.label}. Proposée par l'assistant, enregistrée dans le journal d'audit.`}
-                confirmLabel="Exécuter"
-                onConfirm={async () => { if (await act(a.run, "Action exécutée")) invalidateQueries(""); else toast.message("L'action n'a pas été appliquée."); }}
+                title={tx.runTitle}
+                description={tx.runDesc(a.label)}
+                confirmLabel={tx.run}
+                onConfirm={async () => { if (await act(a.run, tx.done)) invalidateQueries(""); else toast.message(tx.notApplied); }}
               />
             ))}
           </div>

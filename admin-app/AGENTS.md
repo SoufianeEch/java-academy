@@ -11,6 +11,8 @@ Read `docs/STATE.md` first (where we are), then `README.md` (architecture). Keep
 - Styling: no utility strings in markup. Each block/feature has a co-located CSS file with semantic classes written with `@apply`
   (start it with `@reference "../../app/globals.css";`). Mono font only for hashes / code.
 - Global period/segments: declare `filters` in the FeatureDef and build API paths with `withFilters()` (core/filters.ts).
+- Text: French and English (ADR 0005). No visible literal in `.tsx`: put it in the co-located `messages.ts` (`defineMessages({fr, en})`,
+  read with `useMessages`). Shared names via `useLabels()`, dates/numbers via `core/format.ts`.
 - Keep `docs/CHANGELOG.md` and `docs/STATE.md` current in the same change.
 - A feature is `src/features/<id>/` and exposes ONLY `index.ts` (a `FeatureDef`). Register it in `features/registry.ts`.
 - Read `process.env` only in `src/core/config.ts`. The admin token never reaches client JS (httpOnly cookie + `/api/proxy`).

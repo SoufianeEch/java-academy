@@ -10,10 +10,11 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       <AppSidebar />
       <SidebarInset className="app-inset">
         <Topbar />
-        <main className="app-main">
+        {/* SidebarInset already renders the single <main> landmark, so this wrapper is a div. */}
+        <div className="app-main">
           {/* .page-content: capped width + the named container (@container/main) every layout block responds to. */}
           <div className="page-content">{children}</div>
-        </main>
+        </div>
       </SidebarInset>
       <CommandPalette />
       <Warmup />

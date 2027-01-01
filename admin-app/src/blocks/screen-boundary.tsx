@@ -1,6 +1,8 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
+import { common } from "@/core/common-messages";
+import { useMessages } from "@/core/i18n";
 import { ErrorState } from "./states";
 
 /**
@@ -13,8 +15,13 @@ export class ScreenBoundary extends Component<{ children: ReactNode; name: strin
   componentDidCatch(error: Error) { console.error(`[screen:${this.props.name}]`, error); }
   render() {
     if (this.state.error) {
-      return <ErrorState message={`L'écran « ${this.props.name} » n'a pas pu s'afficher (${this.state.error.message}). Le serveur renvoie peut-être un format plus ancien.`} onRetry={() => this.setState({ error: null })} />;
+      return <CrashMessage name={this.props.name} error={this.state.error} onRetry={() => this.setState({ error: null })} />;
     }
     return this.props.children;
   }
+}
+
+function CrashMessage({ name, error, onRetry }: { name: string; error: Error; onRetry: () => void }) {
+  const c = useMessages(common);
+  return <ErrorState message={c.screenCrashed(name, error.message)} onRetry={onRetry} />;
 }

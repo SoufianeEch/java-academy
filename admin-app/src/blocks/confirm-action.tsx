@@ -5,10 +5,12 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
+import { common } from "@/core/common-messages";
+import { useMessages } from "@/core/i18n";
 import { cn } from "@/lib/utils";
 
 /** Any destructive or irreversible action goes through this confirmation. */
-export function ConfirmAction({ trigger, title, description, confirmLabel = "Confirmer", destructive = true, onConfirm }: {
+export function ConfirmAction({ trigger, title, description, confirmLabel, destructive = true, onConfirm }: {
   trigger: React.ReactElement;
   title: string;
   description: string;
@@ -16,6 +18,7 @@ export function ConfirmAction({ trigger, title, description, confirmLabel = "Con
   destructive?: boolean;
   onConfirm: () => void | Promise<void>;
 }) {
+  const c = useMessages(common);
   return (
     <AlertDialog>
       <AlertDialogTrigger render={trigger} />
@@ -25,9 +28,9 @@ export function ConfirmAction({ trigger, title, description, confirmLabel = "Con
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogCancel>{c.cancel}</AlertDialogCancel>
           <AlertDialogAction className={cn(destructive && buttonVariants({ variant: "destructive" }))} onClick={() => void onConfirm()}>
-            {confirmLabel}
+            {confirmLabel ?? c.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

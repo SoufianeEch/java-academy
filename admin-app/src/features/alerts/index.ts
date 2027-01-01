@@ -4,8 +4,8 @@ import { lazyScreen, type FeatureDef } from "@/core/feature";
 export const alertsFeature: FeatureDef = {
   id: "alerts",
   permission: "manage_alerts",
-  title: "Alertes",
-  description: "Alertes actives, seuils de déclenchement et notification par webhook.",
+  title: { fr: "Alertes", en: "Alerts" },
+  description: { fr: "Alertes actives, seuils de déclenchement et notification par webhook.", en: "Active alerts, trigger thresholds and webhook notification." },
   icon: BellRing,
   ...lazyScreen(() => import("./screen")),
   prefetch: ["admin/alerts"],

@@ -7,3 +7,6 @@
 .login-form__field { @apply space-y-1.5; }
 .login-form__control { @apply w-full; }
 .login-form__error { @apply text-sm text-destructive; }
+.login-language { @apply mt-4 flex justify-center gap-1 border-t pt-3; }
+.login-language__option { @apply text-muted-foreground; }
+.login-language__option[aria-pressed="true"] { @apply bg-muted text-foreground; }

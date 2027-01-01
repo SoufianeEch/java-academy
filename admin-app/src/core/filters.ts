@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { getLocale, type Locale } from "./i18n";
 
 /**
  * Global filters (ADR 0002). The URL is the source of truth: ?range=30d&country=MA&page=java&userType=verified
@@ -9,16 +10,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
  */
 export type FilterKey = "date" | "country" | "page" | "userType";
 
-export const RANGE_LABELS = {
-  today: "Aujourd'hui",
-  "7d": "7 derniers jours",
-  "30d": "30 derniers jours",
-  "90d": "90 derniers jours",
-  "12m": "12 derniers mois",
-  all: "Depuis le début",
-  custom: "Personnalisé",
-} as const;
-export type RangeId = keyof typeof RANGE_LABELS;
+export const RANGE_IDS = ["today", "7d", "30d", "90d", "12m", "all", "custom"] as const;
+export type RangeId = (typeof RANGE_IDS)[number];
+const RANGE_TEXT: Record<Locale, Record<RangeId, string>> = {
+  fr: { today: "Aujourd'hui", "7d": "7 derniers jours", "30d": "30 derniers jours", "90d": "90 derniers jours", "12m": "12 derniers mois", all: "Depuis le début", custom: "Personnalisé" },
+  en: { today: "Today", "7d": "Last 7 days", "30d": "Last 30 days", "90d": "Last 90 days", "12m": "Last 12 months", all: "All time", custom: "Custom" },
+};
+/** Range labels in the active locale. */
+export const rangeLabels = (): Record<RangeId, string> => RANGE_TEXT[getLocale()];
 
 export type Filters = { range: RangeId; from: string; to: string; country: string; page: string; userType: string };
 export type DateSpan = { from: string; to: string } | null; // null = no date limit ("all")
@@ -30,7 +29,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function parseFilters(sp: URLSearchParams): Filters {
   const range = sp.get("range");
   return {
-    range: range && range in RANGE_LABELS ? (range as RangeId) : DEFAULT_FILTERS.range,
+    range: range && (RANGE_IDS as readonly string[]).includes(range) ? (range as RangeId) : DEFAULT_FILTERS.range,
     from: DAY.test(sp.get("from") ?? "") ? sp.get("from")! : "",
     to: DAY.test(sp.get("to") ?? "") ? sp.get("to")! : "",
     country: sp.get("country") || "all",
@@ -122,10 +121,10 @@ export function inDateSpan(iso: string | null | undefined, dates: DateSpan | und
   return day >= dates.from && day <= dates.to;
 }
 
-/** Human label for the active span, e.g. "7 derniers jours" or "01/12 → 31/12/2026". */
+/** Human label for the active span in the active locale, e.g. "Last 7 days" or "01/12/2026 → 31/12/2026". */
 export function describeSpan(f: Filters, dates: DateSpan | undefined): string {
-  if (f.range !== "custom" || !dates) return RANGE_LABELS[f.range];
-  const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC" });
+  if (f.range !== "custom" || !dates) return rangeLabels()[f.range];
+  const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(getLocale() === "fr" ? "fr-FR" : "en-GB", { timeZone: "UTC" });
   return dates.from === dates.to ? fmt(dates.from) : `${fmt(dates.from)} → ${fmt(dates.to)}`;
 }
 

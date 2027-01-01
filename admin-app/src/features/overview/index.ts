@@ -5,8 +5,8 @@ import { lazyScreen, type FeatureDef } from "@/core/feature";
 export const overviewFeature: FeatureDef = {
   id: "overview",
   permission: "overview",
-  title: "Vue d'ensemble",
-  description: "L'état de la plateforme en un coup d'œil : trafic, avis, alertes et santé des services.",
+  title: { fr: "Vue d'ensemble", en: "Overview" },
+  description: { fr: "L'état de la plateforme en un coup d'œil : trafic, avis, alertes et santé des services.", en: "The platform at a glance: traffic, reviews, alerts and service health." },
   icon: LayoutDashboard,
   filters: ["date", "country", "page", "userType"],
   ...lazyScreen(() => import("./screen")),

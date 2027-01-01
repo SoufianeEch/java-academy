@@ -41,6 +41,8 @@
 .sidebar-user__role { @apply block truncate text-xs text-muted-foreground; }
 .sidebar-user__chevron { @apply size-4 text-muted-foreground; }
 .sidebar-user__menu { @apply w-56; }
+.sidebar-user__section { @apply flex items-center gap-1.5; }
+.sidebar-user__section-icon { @apply size-3.5; }
 
 /* ---- command palette ---- */
 .palette-item__text { @apply truncate; }

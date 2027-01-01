@@ -4,8 +4,8 @@ import { lazyScreen, type FeatureDef } from "@/core/feature";
 export const usersFeature: FeatureDef = {
   id: "users",
   permission: "users",
-  title: "Utilisateurs",
-  description: "Comptes vérifiés et invités, leur activité, les blocages et la modération.",
+  title: { fr: "Utilisateurs", en: "Users" },
+  description: { fr: "Comptes vérifiés et invités, leur activité, les blocages et la modération.", en: "Verified and guest accounts, their activity, blocks and moderation." },
   icon: Users,
   filters: ["date"],
   ...lazyScreen(() => import("./screen")),
