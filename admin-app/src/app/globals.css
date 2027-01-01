@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./console.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -165,8 +166,7 @@
 /* ---- Layout stability ------------------------------------------------------
    The sidebar used to animate the content's width over 200ms, which re-wrapped every
    line of text on every frame. It now snaps: one reflow, no jitter. */
-[data-slot="sidebar-gap"],
-[data-slot="sidebar-container"] {
+[data-slot="sidebar-gap"] {
   transition: none !important;
 }
 

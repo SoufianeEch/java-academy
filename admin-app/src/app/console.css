@@ -1,0 +1,71 @@
+/* ==========================================================================
+   Semantic layout classes for the console.
+   Tailwind stays the engine (@apply), but the markup reads as what things ARE:
+   <search class="toolbar">, <ul class="row-list">, class="stat-grid"...
+   Containers: everything sits inside `.page-content` (an @container named "main").
+   ========================================================================== */
+
+@layer components {
+  /* ---- page frame ---- */
+  .page-content { @apply mx-auto w-full max-w-[74rem] min-w-0 @container/main; }
+  .stack { @apply space-y-3; }
+
+  /* ---- grids ---- */
+  .stat-grid { @apply grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2; }
+  .columns-2 { @apply grid items-start gap-3 @4xl/main:grid-cols-2; }
+  .columns-main-side { @apply grid items-start gap-3 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]; }
+  .columns-3-wide { @apply grid items-start gap-3 @3xl/main:grid-cols-2 @6xl/main:grid-cols-3; }
+  .form-grid { @apply grid gap-3 @lg/main:grid-cols-2; }
+  .form-grid--3 { @apply grid gap-3 @lg/main:grid-cols-3; }
+
+  /* ---- filter bars ---- */
+  .toolbar { @apply flex flex-wrap items-center gap-2; }
+  .toolbar__summary { @apply ml-auto flex items-center gap-3 text-sm text-muted-foreground; }
+  .toolbar__search { @apply w-full @xl/main:w-72; }
+
+  /* ---- label / value rows inside cards ---- */
+  .row-list { @apply divide-y text-sm; }
+  .list-row { @apply flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0; }
+  .list-row--roomy { @apply gap-4 py-2.5; }
+  .field-row { @apply flex items-center justify-between gap-3; }
+
+  /* ---- meters ---- */
+  .meter-track { @apply h-1.5 overflow-hidden rounded-full bg-muted; }
+  .meter-fill { @apply h-full rounded-full bg-primary; }
+
+  /* ---- small pieces ---- */
+  .link-more { @apply inline-flex items-center gap-1 text-xs text-primary hover:underline dark:text-ring; }
+  .drawer-actions { @apply flex w-full justify-between gap-2; }
+  .form-section { @apply space-y-3; }
+  .form-section__title { @apply text-xs font-medium text-muted-foreground; }
+  .numeric { @apply tabular-nums; }
+}
+
+/* Buttons: a filled button paints its background under its border, so it is exactly as tall as an outlined one. */
+[data-slot="button"] { background-clip: border-box; }
+
+/* The sidebar panel slides (cheap, transform-like), but the content area never animates its width,
+   so text does not re-wrap frame by frame. */
+[data-slot="sidebar-container"] { transition: left 200ms ease-out, right 200ms ease-out, width 200ms ease-out !important; }
+
+@layer components {
+  .search-field { @apply relative; }
+  .search-field__icon { @apply pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground; }
+  .search-field input { @apply pl-8; }
+
+  /* Small muted icon before a card title or after a stat label: orientation, not decoration. */
+  .title-icon { @apply size-4 shrink-0 text-muted-foreground; }
+  .card-title-row { @apply flex items-center gap-2; }
+
+  /* Label on the left, control on the right, unit after: used for threshold-style forms. */
+  .setting-row { @apply flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0; }
+  .setting-row__control { @apply flex items-center gap-2; }
+  .setting-row__unit { @apply w-8 text-xs text-muted-foreground; }
+}
+
+@layer components {
+  /* ---- AI assistant conversation: calm surfaces, full-contrast text ---- */
+  .chat-log { @apply flex-1 space-y-4 overflow-y-auto rounded-lg border bg-card p-4; }
+  .chat-message--user { @apply ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg border bg-secondary px-3 py-2 text-sm text-foreground; }
+  .chat-message--assistant { @apply max-w-[92%] space-y-2 text-sm text-foreground; }
+}

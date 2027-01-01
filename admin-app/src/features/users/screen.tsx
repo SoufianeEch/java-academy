@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, ShieldBan, ShieldCheck, Unplug } from "lucide-react";
+import { Ban, Download, ShieldBan, ShieldCheck, Unplug, Users } from "lucide-react";
 import { ConfirmAction } from "@/components/console/confirm-action";
 import { DataTable, type Column } from "@/components/console/data-table";
 import { DetailSheet, Field } from "@/components/console/detail-sheet";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/console/states";
 import { StatusBadge } from "@/components/console/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/console/search-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BlockedTab } from "./blocked-tab";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,8 +27,8 @@ export default function UsersScreen() {
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
       <TabsList>
-        <TabsTrigger value="accounts">Comptes</TabsTrigger>
-        <TabsTrigger value="blocked">Blocages</TabsTrigger>
+        <TabsTrigger value="accounts"><Users aria-hidden /> Comptes</TabsTrigger>
+        <TabsTrigger value="blocked"><Ban aria-hidden /> Blocages</TabsTrigger>
       </TabsList>
       <TabsContent value="accounts" className="mt-3"><Accounts /></TabsContent>
       <TabsContent value="blocked" className="mt-3"><BlockedTab /></TabsContent>
@@ -85,18 +85,18 @@ function Accounts() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-full @xl/main:w-72" placeholder="Rechercher un e-mail" aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} />
+    <div className="stack">
+      <search className="toolbar">
+        <SearchField className="toolbar__search" placeholder="Rechercher un e-mail" aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Select value={type} onValueChange={(v) => setType(String(v))} items={typeItems}>
           <SelectTrigger className="w-40" aria-label="Filtrer par type"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(typeItems).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
         </Select>
-        <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
+        <div className="toolbar__summary">
           <span className="tabular">{fmtNumber(rows.length)} sur {fmtNumber(data.count)}</span>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download data-icon="inline-start" /> CSV</Button>
         </div>
-      </div>
+      </search>
 
       {rows.length === 0 ? (
         <EmptyState title="Aucun utilisateur" hint="Aucun compte ne correspond à ces filtres." />
@@ -110,7 +110,7 @@ function Accounts() {
         title={open?.email ?? ""}
         description={open ? (open.type === "verified" ? "Compte vérifié" : "Invité") : undefined}
         footer={open ? (
-          <div className="flex w-full justify-between gap-2">
+          <div className="drawer-actions">
             <ConfirmAction
               destructive={false}
               trigger={<Button variant="outline" size="sm"><Unplug data-icon="inline-start" /> Déconnecter</Button>}

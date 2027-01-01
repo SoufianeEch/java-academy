@@ -8,7 +8,7 @@ import { DetailSheet, Field } from "@/components/console/detail-sheet";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/console/states";
 import { StatusBadge } from "@/components/console/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/console/search-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/core/api";
 import { downloadCsv } from "@/core/csv";
@@ -74,9 +74,9 @@ export default function ReviewsScreen() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-full @xl/main:w-72" placeholder="Rechercher un message ou un e-mail" aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} />
+    <div className="stack">
+      <search className="toolbar">
+        <SearchField className="toolbar__search" placeholder="Rechercher un message ou un e-mail" aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Select value={course} onValueChange={(v) => setCourse(String(v))} items={courseItems}>
           <SelectTrigger className="w-48" aria-label="Filtrer par cours"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(courseItems).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
@@ -85,11 +85,11 @@ export default function ReviewsScreen() {
           <SelectTrigger className="w-40" aria-label="Filtrer par note"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(ratingItems).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
         </Select>
-        <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
+        <div className="toolbar__summary">
           <span className="tabular">{fmtNumber(rows.length)} sur {fmtNumber(data.count)}</span>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download data-icon="inline-start" /> CSV</Button>
         </div>
-      </div>
+      </search>
 
       {rows.length === 0 ? (
         <EmptyState title="Aucun avis" hint="Aucun avis ne correspond à ces filtres." />
@@ -103,7 +103,7 @@ export default function ReviewsScreen() {
         title={open ? `${open.rating} / 5 · ${label(COURSE_LABELS, open.course)}` : ""}
         description={open ? fmtDateTime(open.created_at) : undefined}
         footer={open ? (
-          <div className="flex w-full justify-between gap-2">
+          <div className="drawer-actions">
             {open.email && !open.blockedEmail ? (
               <ConfirmAction
                 trigger={<Button variant="outline" size="sm"><Ban data-icon="inline-start" /> Bloquer l&apos;auteur</Button>}

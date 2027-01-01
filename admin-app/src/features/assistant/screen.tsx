@@ -91,7 +91,7 @@ export default function AssistantScreen() {
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-7rem)] min-h-96 w-full max-w-4xl flex-col gap-3">
-      <div className="flex-1 space-y-4 overflow-y-auto rounded-lg border bg-card p-4" aria-live="polite">
+      <div className="chat-log" role="log" aria-live="polite">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="max-w-md text-sm text-muted-foreground">Posez une question sur le trafic, les utilisateurs, la sécurité ou les erreurs. L&apos;assistant lit les données en direct ; il ne modifie rien sans votre confirmation.</p>
@@ -105,7 +105,7 @@ export default function AssistantScreen() {
 
       {showKey ? (
         <div className="flex items-center gap-2">
-          <Input type="password" autoComplete="off" placeholder="Clé Groq personnelle (facultative, gardée le temps de la session)" aria-label="Clé Groq" value={apiKey} onChange={(e) => saveKey(e.target.value)} className="font-mono text-xs" />
+          <Input type="password" autoComplete="off" placeholder="Clé Groq personnelle (facultative, gardée le temps de la session)" aria-label="Clé Groq" value={apiKey} onChange={(e) => saveKey(e.target.value)} className="text-xs" />
         </div>
       ) : null}
       <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
@@ -131,11 +131,11 @@ export default function AssistantScreen() {
 
 function Bubble({ m }: { m: Message }) {
   if (m.role === "user") {
-    return <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">{m.text}</div>;
+    return <div className="chat-message--user">{m.text}</div>;
   }
   const { clean, actions } = extractActions(m.text);
   return (
-    <div className="max-w-[92%] space-y-2 text-sm">
+    <article className="chat-message--assistant" aria-label="Réponse de l'assistant">
       {m.tools.length ? <div className="flex flex-wrap gap-1">{m.tools.map((t, i) => <StatusBadge key={i} tone="info">{t}</StatusBadge>)}</div> : null}
       {clean ? <RichText text={clean} /> : m.streaming ? <p className="text-muted-foreground">Analyse en cours…</p> : null}
       {m.error ? <p role="alert" className="text-destructive">{m.error}</p> : null}
@@ -157,7 +157,7 @@ function Bubble({ m }: { m: Message }) {
           </div>
         </div>
       ) : null}
-    </div>
+    </article>
   );
 }
 

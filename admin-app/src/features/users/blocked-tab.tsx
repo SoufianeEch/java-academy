@@ -27,7 +27,7 @@ export function BlockedTab() {
   };
   const columns: Column<Block>[] = [
     { id: "type", header: "Type", sortValue: (b) => b.type, cell: (b) => <StatusBadge tone={b.type === "ip" ? "warn" : "neutral"}>{b.type === "ip" ? "IP" : "E-mail"}</StatusBadge> },
-    { id: "value", header: "Valeur", sortValue: (b) => b.value, className: "max-w-0 w-full", cell: (b) => <span className="block truncate font-mono text-xs">{b.value}</span> },
+    { id: "value", header: "Valeur", sortValue: (b) => b.value, className: "max-w-0 w-full", cell: (b) => <span className="block truncate text-xs">{b.value}</span> },
     { id: "reason", header: "Motif", className: "hidden max-w-56 truncate text-muted-foreground @3xl/main:table-cell", cell: (b) => b.reason || "–" },
     { id: "at", header: "Depuis", sortValue: (b) => Date.parse(b.blockedAt), className: "hidden whitespace-nowrap text-muted-foreground @2xl/main:table-cell", cell: (b) => fmtDateTime(b.blockedAt) },
     { id: "act", header: "", align: "right", cell: (b) => (

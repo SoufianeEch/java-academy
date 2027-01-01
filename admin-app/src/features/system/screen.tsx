@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Database, Download, Eraser, PackageMinus, RotateCw, Trash2 } from "lucide-react";
+import { Database, DatabaseBackup, Download, Eraser, PackageMinus, RotateCw, Trash2, Wrench } from "lucide-react";
 import { ConfirmAction } from "@/components/console/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,17 +43,17 @@ export default function SystemScreen() {
   }
 
   return (
-    <div className="grid items-start gap-3 @4xl/main:grid-cols-2">
-      <div className="space-y-3">
+    <div className="columns-2">
+      <div className="stack">
         <Card size="sm">
-          <CardHeader><CardTitle>Sauvegarde complète</CardTitle><CardDescription>Avis, utilisateurs, blocages, réglages, limites, statistiques et journal récent dans un fichier JSON.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="card-title-row"><DatabaseBackup className="title-icon" aria-hidden /> Sauvegarde complète</CardTitle><CardDescription>Avis, utilisateurs, blocages, réglages, limites, statistiques et journal récent dans un fichier JSON.</CardDescription></CardHeader>
           <CardContent>
             <Button size="sm" onClick={() => void backup()} disabled={busy === "backup"}><Download data-icon="inline-start" /> {busy === "backup" ? "Préparation…" : "Télécharger la sauvegarde"}</Button>
             <p className="mt-2 text-xs text-muted-foreground">Le fichier contient des données personnelles (e-mails). Conservez-le en lieu sûr.</p>
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardHeader><CardTitle>Redémarrage</CardTitle><CardDescription>Relance le processus serveur. Les utilisateurs perdent leur connexion quelques secondes.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="card-title-row"><RotateCw className="title-icon" aria-hidden /> Redémarrage</CardTitle><CardDescription>Relance le processus serveur. Les utilisateurs perdent leur connexion quelques secondes.</CardDescription></CardHeader>
           <CardContent>
             <ConfirmAction
               trigger={<Button variant="destructive" size="sm"><RotateCw data-icon="inline-start" /> Redémarrer le serveur</Button>}
@@ -66,7 +66,7 @@ export default function SystemScreen() {
         </Card>
       </div>
       <Card size="sm">
-        <CardHeader><CardTitle>Maintenance</CardTitle><CardDescription>Opérations ponctuelles sur les données du serveur.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="card-title-row"><Wrench className="title-icon" aria-hidden /> Maintenance</CardTitle><CardDescription>Opérations ponctuelles sur les données du serveur.</CardDescription></CardHeader>
         <CardContent className="divide-y">
           {MAINTENANCE.map((a) => (
             <div key={a.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">

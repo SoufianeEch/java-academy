@@ -35,6 +35,14 @@ src/core/        config (only place reading process.env), api client, hooks, for
 - **Kit:** `components/console/` has `DataTable` (sort, pagination, per-container column hiding), `DetailSheet` (row drawer), `StatCard`,
   `StatusBadge`, `ConfirmAction`. Filters live in the URL (`useUrlState`), so views are shareable and the command palette (Ctrl/Cmd K) can deep-link.
 
+## Markup conventions (easy to inspect)
+- Tailwind is the engine, but repeated patterns have meaningful names in `src/app/console.css` (via `@apply`): `stat-grid`, `columns-2`,
+  `toolbar`, `row-list` / `list-row`, `setting-row`, `meter-track`, `chat-message--user`... Prefer these (or a new named class) over long
+  utility strings in screens; keep raw utilities for one-off tweaks.
+- Use the element that says what it is: `<search>` for filter bars, `<form>` + `<fieldset>` for settings, `<ul>/<li>` for lists, `<article>` for a chat reply.
+- Fonts: sans for everything. Mono only for true code-like values (IP hashes, inline code, key caps).
+- Page width is capped by `.page-content` (74rem), which is also the named container (`@container/main`) that grids respond to.
+
 ## Security notes
 - Targets come from `ADMIN_TARGETS` (server env, validated allow-list). No production URL is committed.
 - The proxy only forwards `admin/*` paths, rejects cross-origin writes, and streams responses (AI assistant ready).

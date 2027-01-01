@@ -10,8 +10,10 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       <AppSidebar />
       <SidebarInset className="min-w-0">
         <Topbar />
-        {/* @container: children lay out by the space they actually get, not by the viewport. */}
-        <main className="@container/main min-w-0 flex-1 p-3 sm:p-4">{children}</main>
+        <main className="app-main min-w-0 flex-1 p-3 sm:p-4">
+          {/* .page-content is the named container: children lay out by the space they get, not by the window. */}
+          <div className="page-content">{children}</div>
+        </main>
       </SidebarInset>
       <CommandPalette />
       <Warmup />

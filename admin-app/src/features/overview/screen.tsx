@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CircleCheck, Star } from "lucide-react";
+import { Activity, ArrowLeftRight, ArrowRight, CircleCheck, Clock, Eye, History, MemoryStick, MessageSquareText, Radio, Star, TriangleAlert, Users } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { StatCard } from "@/components/console/stat-card";
 import { StatusBadge, type Tone } from "@/components/console/status-badge";
@@ -42,20 +42,20 @@ export default function OverviewScreen() {
   const alertList = alerts.data?.alerts ?? [];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
-        <StatCard label="Visiteurs en direct" value={fmtNumber(live.activeUsers)} hint={`sur ${live.windowSec / 60} min`} />
-        <StatCard label="Requêtes" value={fmtNumber(traffic.totalRequests)} hint={`${fmtPct(failureRate)} en erreur`} tone={failureRate > 5 ? "bad" : undefined} />
-        <StatCard label="Note moyenne" value={rv.total ? `${rv.avgRating.toFixed(1).replace(".", ",")} / 5` : "–"} hint={`${fmtNumber(rv.total)} avis`} />
-        <StatCard label="Utilisateurs" value={fmtNumber(users.total)} hint={`${fmtNumber(users.verified)} vérifiés`} />
-        <StatCard label="Mémoire" value={`${fmtNumber(server.memoryMb)} Mo`} hint="processus serveur" />
-        <StatCard label="Disponibilité" value={fmtDuration(server.uptimeSec)} tone={server.online ? "ok" : "bad"} hint={server.online ? "en ligne" : "hors ligne"} />
+    <div className="stack">
+      <div className="stat-grid">
+        <StatCard icon={Radio} label="Visiteurs en direct" value={fmtNumber(live.activeUsers)} hint={`sur ${live.windowSec / 60} min`} />
+        <StatCard icon={ArrowLeftRight} label="Requêtes" value={fmtNumber(traffic.totalRequests)} hint={`${fmtPct(failureRate)} en erreur`} tone={failureRate > 5 ? "bad" : undefined} />
+        <StatCard icon={Star} label="Note moyenne" value={rv.total ? `${rv.avgRating.toFixed(1).replace(".", ",")} / 5` : "–"} hint={`${fmtNumber(rv.total)} avis`} />
+        <StatCard icon={Users} label="Utilisateurs" value={fmtNumber(users.total)} hint={`${fmtNumber(users.verified)} vérifiés`} />
+        <StatCard icon={MemoryStick} label="Mémoire" value={`${fmtNumber(server.memoryMb)} Mo`} hint="processus serveur" />
+        <StatCard icon={Clock} label="Disponibilité" value={fmtDuration(server.uptimeSec)} tone={server.online ? "ok" : "bad"} hint={server.online ? "en ligne" : "hors ligne"} />
       </div>
 
-      <div className="grid gap-3 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="columns-main-side">
         <Card size="sm">
           <CardHeader>
-            <CardTitle>Trafic</CardTitle>
+            <CardTitle className="card-title-row"><Activity className="title-icon" aria-hidden /> Trafic</CardTitle>
             <CardDescription>Requêtes reçues</CardDescription>
             <CardAction>
               <Tabs value={range} onValueChange={(v) => setRange(v as Range)}>
@@ -84,7 +84,7 @@ export default function OverviewScreen() {
 
         <Card size="sm">
           <CardHeader>
-            <CardTitle>À surveiller</CardTitle>
+            <CardTitle className="card-title-row"><TriangleAlert className="title-icon" aria-hidden /> À surveiller</CardTitle>
             <CardDescription>{alertList.length ? `${alertList.length} alerte${alertList.length > 1 ? "s" : ""} active${alertList.length > 1 ? "s" : ""}` : "Aucune alerte active"}</CardDescription>
             <CardAction><Link href="/alerts" className="text-xs text-primary hover:underline dark:text-ring">Gérer</Link></CardAction>
           </CardHeader>
@@ -107,13 +107,13 @@ export default function OverviewScreen() {
         </Card>
       </div>
 
-      <div className="grid gap-3 @3xl/main:grid-cols-2 @6xl/main:grid-cols-3">
+      <div className="columns-3-wide">
         <Card size="sm">
           <CardHeader>
-            <CardTitle>Derniers avis</CardTitle>
-            <CardAction><Link href="/reviews" className="inline-flex items-center gap-1 text-xs text-primary hover:underline dark:text-ring">Tout voir <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
+            <CardTitle className="card-title-row"><MessageSquareText className="title-icon" aria-hidden /> Derniers avis</CardTitle>
+            <CardAction><Link href="/reviews" className="link-more">Tout voir <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
           </CardHeader>
-          <CardContent className="divide-y text-sm">
+          <CardContent className="row-list">
             {latest.length === 0 ? <p className="text-muted-foreground">Aucun avis pour le moment.</p> : latest.map((r) => (
               <Link key={r.id} href={`/reviews?q=${encodeURIComponent(r.message.slice(0, 40))}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0 hover:text-primary">
                 <span className="tabular mt-0.5 inline-flex shrink-0 items-center gap-0.5 font-medium">{r.rating}<Star className="size-3 fill-current text-warning" aria-hidden /></span>
@@ -127,12 +127,12 @@ export default function OverviewScreen() {
         </Card>
 
         <Card size="sm">
-          <CardHeader><CardTitle>Pages les plus vues</CardTitle><CardDescription>Depuis le démarrage du serveur</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="card-title-row"><Eye className="title-icon" aria-hidden /> Pages les plus vues</CardTitle><CardDescription>Depuis le démarrage du serveur</CardDescription></CardHeader>
           <CardContent className="space-y-2.5">
             {pages.map(([id, n]) => (
               <div key={id} className="space-y-1">
                 <div className="flex justify-between text-sm"><span>{PAGE_LABELS[id] ?? id}</span><span className="tabular text-muted-foreground">{fmtNumber(n)}</span></div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(n / maxPage) * 100}%` }} /></div>
+                <div className="meter-track"><div className="meter-fill" style={{ width: `${(n / maxPage) * 100}%` }} /></div>
               </div>
             ))}
           </CardContent>
@@ -141,13 +141,13 @@ export default function OverviewScreen() {
         {recentAudit ? (
           <Card size="sm" className="@3xl/main:col-span-2 @6xl/main:col-span-1">
             <CardHeader>
-              <CardTitle>Activité d&apos;administration</CardTitle>
-              <CardAction><Link href="/audit" className="inline-flex items-center gap-1 text-xs text-primary hover:underline dark:text-ring">Journal <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
+              <CardTitle className="card-title-row"><History className="title-icon" aria-hidden /> Activité d&apos;administration</CardTitle>
+              <CardAction><Link href="/audit" className="link-more">Journal <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
             </CardHeader>
-            <CardContent className="divide-y text-sm">
+            <CardContent className="row-list">
               {recentAudit.length === 0 ? <p className="text-muted-foreground">Aucune action récente.</p> : recentAudit.map((e) => (
-                <div key={e.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                  <span className="min-w-0 truncate">{auditAction(e.action)} <span className="font-mono text-xs text-muted-foreground">{e.target}</span></span>
+                <div key={e.id} className="list-row">
+                  <span className="min-w-0 truncate">{auditAction(e.action)} <span className="text-xs text-muted-foreground">{e.target}</span></span>
                   <span className="shrink-0 text-xs text-muted-foreground">{fmtRelative(e.ts)}</span>
                 </div>
               ))}

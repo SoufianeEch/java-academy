@@ -1,5 +1,6 @@
 "use client";
 
+import { Activity, Globe, HardDrive, MemoryStick, ScrollText, Server, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { ErrorState, LoadingBlock } from "@/components/console/states";
 import { StatCard } from "@/components/console/stat-card";
@@ -17,9 +18,9 @@ export default function MonitoringScreen() {
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
       <TabsList>
-        <TabsTrigger value="traffic">Trafic</TabsTrigger>
-        <TabsTrigger value="server">Serveur</TabsTrigger>
-        <TabsTrigger value="security">Sécurité</TabsTrigger>
+        <TabsTrigger value="traffic"><Activity aria-hidden /> Trafic</TabsTrigger>
+        <TabsTrigger value="server"><Server aria-hidden /> Serveur</TabsTrigger>
+        <TabsTrigger value="security"><ShieldAlert aria-hidden /> Sécurité</TabsTrigger>
       </TabsList>
       <TabsContent value="traffic" className="mt-4"><TrafficTab /></TabsContent>
       <TabsContent value="server" className="mt-4"><ServerTab /></TabsContent>
@@ -41,8 +42,8 @@ function TrafficTab() {
   const failureRate = traffic.totalRequests ? (failures / traffic.totalRequests) * 100 : 0;
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
+    <div className="stack">
+      <div className="stat-grid">
         <StatCard label="Visiteurs uniques" value={fmtNumber(visitors.uniqueVisitors)} hint={`${fmtNumber(visitors.allTimeUniqueVisitors)} depuis le début`} />
         <StatCard label="Pages vues" value={fmtNumber(visitors.pageviews)} hint={`${fmtNumber(visitors.allTimePageviews)} depuis le début`} />
         <StatCard label="Requêtes" value={fmtNumber(traffic.totalRequests)} />
@@ -51,7 +52,7 @@ function TrafficTab() {
 
       <div className="grid gap-3 @4xl/main:grid-cols-3">
         <Card size="sm" className="@4xl/main:col-span-2">
-          <CardHeader><CardTitle>Dernières requêtes</CardTitle><CardDescription>Les plus récentes d'abord</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="card-title-row"><ScrollText className="title-icon" aria-hidden /> Dernières requêtes</CardTitle><CardDescription>Les plus récentes d'abord</CardDescription></CardHeader>
           <CardContent>
             <div className="max-h-96 overflow-auto rounded-lg border">
               <Table>
@@ -62,7 +63,7 @@ function TrafficTab() {
                   {t.data.recent.map((r, i) => (
                     <TableRow key={`${r.ts}-${i}`}>
                       <TableCell className="tabular text-muted-foreground">{fmtDateTime(r.ts)}</TableCell>
-                      <TableCell className="max-w-64 truncate font-mono text-xs"><span className="text-muted-foreground">{r.method}</span> {r.path}</TableCell>
+                      <TableCell className="max-w-64 truncate text-xs"><span className="text-muted-foreground">{r.method}</span> {r.path}</TableCell>
                       <TableCell><StatusBadge tone={statusTone(r.status)}>{r.status}</StatusBadge></TableCell>
                       <TableCell className="tabular text-right text-muted-foreground">{r.ms} ms</TableCell>
                     </TableRow>
@@ -73,10 +74,10 @@ function TrafficTab() {
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardHeader><CardTitle>Pays</CardTitle><CardDescription>Requêtes et visiteurs</CardDescription></CardHeader>
-          <CardContent className="divide-y text-sm">
+          <CardHeader><CardTitle className="card-title-row"><Globe className="title-icon" aria-hidden /> Pays</CardTitle><CardDescription>Requêtes et visiteurs</CardDescription></CardHeader>
+          <CardContent className="row-list">
             {geo.countries.length === 0 ? <p className="text-muted-foreground">Aucune donnée</p> : geo.countries.map((c) => (
-              <div key={c.countryCode} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
+              <div key={c.countryCode} className="list-row">
                 <span>{c.country}</span>
                 <span className="tabular text-muted-foreground">{fmtNumber(c.requests)} · {fmtNumber(c.visitors)}</span>
               </div>
@@ -104,8 +105,8 @@ function ServerTab() {
   if (error || !data) return <ErrorState message={error?.message ?? "Rapport indisponible."} onRetry={refresh} />;
   const { process: p, host, storageKb, services, power } = data;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
+    <div className="stack">
+      <div className="stat-grid">
         <StatCard label="Disponibilité" value={fmtDuration(p.uptimeSec)} tone={power.online ? "ok" : "bad"} hint={power.online ? "en ligne" : "hors ligne"} />
         <StatCard label="Processus" value={`Node ${p.nodeVersion.replace(/^v/, "")}`} hint={`${p.platform} · pid ${p.pid}`} />
         <StatCard label="Processeurs" value={fmtNumber(host.cpus)} hint={`charge ${host.loadAvg.map((n) => n.toFixed(2)).join(" · ")}`} />
@@ -113,15 +114,15 @@ function ServerTab() {
       </div>
       <div className="grid gap-3 @3xl/main:grid-cols-2">
         <Card size="sm">
-          <CardHeader><CardTitle>Mémoire du processus</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+          <CardHeader><CardTitle className="card-title-row"><MemoryStick className="title-icon" aria-hidden /> Mémoire du processus</CardTitle></CardHeader>
+          <CardContent className="stack">
             <Meter label="Résident (RSS)" value={p.rssMb} max={host.totalMemMb} suffix="Mo" />
             <Meter label="Tas utilisé" value={p.heapUsedMb} max={p.heapTotalMb} suffix="Mo" />
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardHeader><CardTitle>Stockage</CardTitle><CardDescription>Taille des fichiers de données</CardDescription></CardHeader>
-          <CardContent className="divide-y text-sm">
+          <CardHeader><CardTitle className="card-title-row"><HardDrive className="title-icon" aria-hidden /> Stockage</CardTitle><CardDescription>Taille des fichiers de données</CardDescription></CardHeader>
+          <CardContent className="row-list">
             {Object.entries(storageKb).map(([k, kb]) => (
               <div key={k} className="flex justify-between py-2 first:pt-0 last:pb-0"><span className="text-muted-foreground capitalize">{k}</span><span className="tabular">{kb >= 1024 ? `${(kb / 1024).toFixed(1)} Mo` : `${kb.toFixed(1)} Ko`}</span></div>
             ))}
@@ -129,11 +130,11 @@ function ServerTab() {
         </Card>
       </div>
       <Card size="sm">
-        <CardHeader><CardTitle>Services</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="card-title-row"><Server className="title-icon" aria-hidden /> Services</CardTitle></CardHeader>
         <CardContent className="grid gap-x-8 divide-y text-sm @3xl/main:grid-cols-2 @3xl/main:divide-y-0">
           {services.map((s) => (
             <div key={s.id} className="flex items-center justify-between py-2">
-              <div className="min-w-0"><div>{s.name}</div><div className="truncate font-mono text-xs text-muted-foreground">{s.route}</div></div>
+              <div className="min-w-0"><div>{s.name}</div><div className="truncate text-xs text-muted-foreground">{s.route}</div></div>
               <StatusBadge tone={s.enabled ? "ok" : "bad"}>{s.enabled ? "actif" : "désactivé"}</StatusBadge>
             </div>
           ))}
@@ -150,14 +151,14 @@ function SecurityTab() {
   if (loading) return <LoadingBlock rows={4} />;
   if (error || !data) return <ErrorState message={error?.message ?? "Sécurité indisponible."} onRetry={refresh} />;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
+    <div className="stack">
+      <div className="stat-grid">
         <StatCard label="Codes OTP échoués" value={fmtNumber(data.failedOtp)} tone={data.failedOtp > 0 ? "warn" : undefined} />
         <StatCard label="Requêtes limitées" value={fmtNumber(data.rateLimited)} />
         <StatCard label="Tentatives bloquées" value={fmtNumber(data.blockedHits)} />
       </div>
       <Card size="sm">
-        <CardHeader><CardTitle>Événements récents</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="card-title-row"><ShieldAlert className="title-icon" aria-hidden /> Événements récents</CardTitle></CardHeader>
         <CardContent>
           <div className="rounded-lg border">
             <Table>
@@ -167,7 +168,7 @@ function SecurityTab() {
                   <TableRow key={`${e.ts}-${i}`}>
                     <TableCell className="tabular text-muted-foreground">{fmtDateTime(e.ts)}</TableCell>
                     <TableCell>{EVENTS[e.event] ?? e.event}</TableCell>
-                    <TableCell className="font-mono text-xs">{e.email}</TableCell>
+                    <TableCell className="text-xs">{e.email}</TableCell>
                     <TableCell><StatusBadge tone={e.ok ? "ok" : "bad"}>{e.ok ? "réussi" : "refusé"}</StatusBadge></TableCell>
                   </TableRow>
                 ))}
