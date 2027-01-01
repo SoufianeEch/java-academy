@@ -709,6 +709,7 @@ html.reviews-doc body.reviews-page {
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .rv-nav { display: none; }
+  .rv-foot-grid { grid-template-columns: minmax(0, 1fr); }
   .rv-lead { display: none; }
   .rv-rating-text { display: none; }
   .rv-row {
