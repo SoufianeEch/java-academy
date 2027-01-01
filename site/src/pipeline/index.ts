@@ -152,6 +152,13 @@ function shapeSimplex(container: AnyNode, ctx: Ctx, label?: AnyNode) {
 
 const directivePlugin = defineMdastPlugin({
   name: "la-directives",
+  /** A paragraph that is only colons is a fence that closed the wrong block: fail instead of printing ":::". */
+  paragraph(node, ctx) {
+    const text = ctx.textContent(node).trim();
+    if (/^:{3,}\s*$/.test(text) || /^:{3,}[a-z]/.test(text)) {
+      throw new Error(`${where(ctx)}: stray "${text.slice(0, 20)}" in the text. A nested block needs fewer colons than its parent (outer :::: … inner :::).`);
+    }
+  },
   containerDirective(node, ctx) {
     const block = DIRECTIVES[node.name];
     if (!block) {

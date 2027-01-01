@@ -36,11 +36,13 @@ Une contrainte $\le$ devient une égalité en **ajoutant** une **variable d’é
 :::exemple[Un PL avec toutes les difficultés (TD 2, B.4)]
 $$
 \begin{aligned}
-\max\; Z &= 3x_1 + 2x_2 + 4x_3\\
-\text{s.c.}\quad & x_1 + 2x_2 - x_3 \ge 6\\
-& x_1 - x_2 \ge -8\\
-& 2x_1 + x_2 + x_3 = 9\\
-& x_1 \ge 0,\quad x_2 \le 0,\quad x_3 \text{ sans restriction de signe}
+&\max\; Z = 3x_1 + 2x_2 + 4x_3 \\
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & x_1 + 2x_2 - x_3 \ge 6 \\
+  & x_1 - x_2 \ge -8 \\
+  & 2x_1 + x_2 + x_3 = 9 \\
+  & x_1 \ge 0,\quad x_2 \le 0,\quad x_3 \text{ sans restriction de signe}
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -92,17 +94,19 @@ Quatre SBR, quatre sommets : la correspondance se vérifie. Les deux autres solu
 Une contrainte $\ge$ se traite en **retranchant** l’excédent ($-e_i$), pas en l’ajoutant. Et une variable libre demande **deux** variables positives $x^+ - x^-$ : en la remplaçant, changez le signe partout où $x^-$ apparaît (c’est l’erreur du corrigé officiel du TD 2, B.4, qui écrit $-x_3^+ - x_3^-$ au lieu de $-x_3^+ + x_3^-$).
 :::
 
-:::exercice[Mettre sous forme standard]
+::::exercice[Mettre sous forme standard]
 $$
 \begin{aligned}
 &\min\ Z = x_1 + x_2 \\
-\text{s.c.}\quad & 2x_1 + 4x_2 \ge 4 \\
-& x_1 + 7x_2 \ge 7 \\
-& x_1, x_2 \ge 0 \qquad \text{(TD 2, B.2)}
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + 4x_2 \ge 4 \\
+  & x_1 + 7x_2 \ge 7 \\
+  & x_1, x_2 \ge 0 \qquad \text{(TD 2, B.2)}
+\end{aligned}\right.
 \end{aligned}
 $$
 
-::::solution
+:::solution
 Les deux contraintes sont des $\ge$ à second membre positif : on retranche un excédent à chacune.
 $$
 \begin{aligned}
@@ -112,8 +116,8 @@ $$
 \end{aligned}
 $$
 Pour travailler en maximisation : $\max Z' = -x_1 - x_2$. Pour le Simplexe, le corrigé ajoute ensuite les artificielles $V_1$, $V_2$ : $2x_1 + 4x_2 - e_1 + V_1 = 4$ et $x_1 + 7x_2 - e_2 + V_2 = 7$.
-::::
 :::
+::::
 
 :::autoeval
 1. Comment transformer $3x_1 + x_2 \ge 5$ en égalité ?

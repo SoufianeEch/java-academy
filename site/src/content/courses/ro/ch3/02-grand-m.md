@@ -35,9 +35,11 @@ La pénalité $-MV$ rend toute solution avec $V > 0$ catastrophique pour l’obj
 $$
 \begin{aligned}
 &\max Z = 3x_1 + 2x_2 \\
-\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
-& x_1 + 2x_2 \ge 9 \\
-& x_1, x_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 9 \\
+  & x_1 + 2x_2 \ge 9 \\
+  & x_1, x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -46,8 +48,10 @@ Forme standard avec variable artificielle :
 $$
 \begin{aligned}
 &\max Z = 3x_1 + 2x_2 - MV \\
-\text{s.c.}\quad & 2x_1 + x_2 + e_1 = 9 \\
-& x_1 + 2x_2 - e_2 + V = 9
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 + e_1 = 9 \\
+  & x_1 + 2x_2 - e_2 + V = 9
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -107,18 +111,20 @@ Les règles du tableau restent exactement les mêmes. À la fin, $Z^* = -Z'^*$.
 
 Une variable libre $x_k$ se remplace par $x_k = x_k^+ - x_k^-$ avec $x_k^+, x_k^- \ge 0$. Dans une solution de base, **l’une des deux au moins vaut 0** : leurs colonnes sont opposées, elles ne peuvent pas être en base ensemble.
 
-:::exercice[Préparer un tableau au Grand M]
+::::exercice[Préparer un tableau au Grand M]
 Écrivez la forme standard pénalisée et la ligne $-Z$ canonique de
 $$
 \begin{aligned}
 &\max Z = x_1 + x_2 \\
-\text{s.c.}\quad & x_1 + x_2 \ge 2 \\
-& x_1 \le 4 \\
-& x_1, x_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & x_1 + x_2 \ge 2 \\
+  & x_1 \le 4 \\
+  & x_1, x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
-::::solution
+:::solution
 Forme standard : $x_1 + x_2 - e_1 + V = 2$ et $x_1 + e_2 = 4$, avec $\max Z = x_1 + x_2 - MV$.
 
 Ligne $-Z$ initiale (colonnes $x_1, x_2, e_1, e_2, V \mid C$) : $(1,\ 1,\ 0,\ 0,\ -M \mid 0)$.
@@ -126,8 +132,8 @@ Ligne $-Z$ initiale (colonnes $x_1, x_2, e_1, e_2, V \mid C$) : $(1,\ 1,\ 0,\ 0,
 On ajoute $M \times$ (ligne de $V$) $= M \times (1,\ 1,\ -1,\ 0,\ 1 \mid 2)$ :
 $$(1 + M,\ \ 1 + M,\ \ -M,\ \ 0,\ \ 0 \mid 2M).$$
 Le $-M$ sous $V$ a disparu : $e_2$ et $V$ forment une base canonique, on peut commencer.
-::::
 :::
+::::
 
 :::autoeval
 1. Pourquoi ajoute-t-on une variable artificielle à une contrainte $\ge$ ?

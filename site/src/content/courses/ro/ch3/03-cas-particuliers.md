@@ -69,9 +69,11 @@ Le cours ajoute à l’exemple de l’usine une troisième contrainte, **redonda
 $$
 \begin{aligned}
 &\max Z = 3x_1 + 2x_2 \\
-\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
-& x_1 + 2x_2 \le 9 \\
-& x_1 \le 4{,}5
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 9 \\
+  & x_1 + 2x_2 \le 9 \\
+  & x_1 \le 4{,}5
+\end{aligned}\right.
 \end{aligned}
 $$
 

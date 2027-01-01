@@ -1,18 +1,15 @@
 /* Content blocks from the registry (site/src/pipeline/blocks.ts). Class = block block--<variant> block--<name>. */
 .block {
-  margin: 1.4em 0;
-  padding: 14px 16px;
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
   font-size: 15px;
 }
-.block > :first-child { margin-top: 0; }
-.block > * + * { margin-top: 0.75em; }
 /* Block titles are small labels, as on the original page ("L’essentiel"); real section headings stay the only
    large titles. */
 .block__title {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
@@ -39,22 +36,23 @@
 .block--enonce { background: var(--surface); }
 .block--autoeval { background: var(--bg); }
 
-/* Collapsible solution / correction */
+/* Collapsible solution / correction: the summary is the block's title row; content keeps the 16px inset. */
 .block--solution { padding: 0; background: var(--bg); }
 .block--solution > .block__summary {
-  padding: 10px 14px;
+  padding: 12px 16px;
   cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--accent);
   list-style-position: inside;
 }
+.block--solution[open] { padding-bottom: 16px; }
 .block--solution[open] > .block__summary { border-bottom: 1px solid var(--border); }
-.block--solution > :not(summary) { margin-left: 14px; margin-right: 14px; }
-.block--solution > :last-child { margin-bottom: 14px; }
+.block--solution > :not(summary) { margin-inline: 16px; }
+.block > :where(.block__summary) + * { margin-top: 16px; }
 
 /* Official PDF pages (```source). Hidden entirely when the admin turns sourceSnapshots off. */
-.sources { margin: 1.4em 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
+.sources { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
 .sources[hidden] { display: none; }
 .sources__summary {
   display: flex;
@@ -78,7 +76,7 @@
 .block--simplex { background: var(--bg); overflow-x: auto; }
 .block--simplex > .block__title { color: var(--text-secondary); font-weight: 500; }
 .block--simplex > .block__title .caption__label { color: var(--text); }
-.prose .simplex__table { margin: 0; font-size: 14px; }
+.prose .simplex__table { margin-inline: auto; font-size: 14px; }
 .simplex__table td, .simplex__table th { text-align: right; }
 .simplex__table td:first-child, .simplex__table th:first-child { text-align: left; font-weight: 600; color: var(--text); }
 .simplex__cell--enter { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

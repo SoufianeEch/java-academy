@@ -30,10 +30,12 @@ Pour la contrainte $2x_1 + x_2 \le 9$ :
 
 $$
 \begin{aligned}
-\max\; Z &= 3x_1 + 2x_2\\
-\text{s.c.}\quad & 2x_1 + x_2 \le 9\\
-& x_1 + 2x_2 \le 9\\
-& x_1,\ x_2 \ge 0
+&\max\; Z = 3x_1 + 2x_2 \\
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 9 \\
+  & x_1 + 2x_2 \le 9 \\
+  & x_1,\ x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -80,19 +82,21 @@ La solution optimale est $x_1^* = 3$, $x_2^* = 3$ avec $Z^* = 15$.
 Le sens du déplacement dépend du signe des coefficients, pas seulement de « max » ou « min ». Demandez-vous : **si $x_1$ ou $x_2$ augmente, que devient $Z$ ?** Avec $\max Z = -2x_1 - x_2$, par exemple, augmenter les variables **diminue** $Z$ : on pousse la droite vers l’origine (voir le TD 2).
 :::
 
-:::exercice[À vous de tracer]
+::::exercice[À vous de tracer]
 Résolvez graphiquement
 $$
 \begin{aligned}
 &\max\ Z = 3x_1 + 2x_2 \\
-\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
-& x_1 + 2x_2 \ge 9 \\
-& x_1, x_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 9 \\
+  & x_1 + 2x_2 \ge 9 \\
+  & x_1, x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 C’est l’exemple du cours où la seconde contrainte change de sens.
 
-::::solution
+:::solution
 La contrainte $x_1 + 2x_2 \ge 9$ garde cette fois le côté **au-dessus** de sa droite (l’origine ne la vérifie pas). La région réalisable est le triangle de sommets $(0;\ 4{,}5)$, $(0, 9)$ et $(3, 3)$ : elle est **bornée**.
 
 | Sommet | $Z = 3x_1 + 2x_2$ |
@@ -102,8 +106,8 @@ La contrainte $x_1 + 2x_2 \ge 9$ garde cette fois le côté **au-dessus** de sa 
 | $(3, 3)$ | $15$ |
 
 Le maximum vaut $Z^* = 18$ en $(0, 9)$.
-::::
 :::
+::::
 
 :::autoeval
 1. Quelle est la pente de la droite objectif de $Z = 3x_1 + 2x_2$ ?

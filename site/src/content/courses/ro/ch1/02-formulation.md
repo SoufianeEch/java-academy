@@ -42,11 +42,13 @@ Une compagnie fabrique deux produits $A$ et $B$ sur trois machines. Le profit es
 
 $$
 \begin{aligned}
-\max\; Z &= 3x_1 + 5x_2\\
-\text{s.c.}\quad & x_1 \le 4 && \text{(machine 1)}\\
-& 2x_2 \le 12 && \text{(machine 2)}\\
-& 3x_1 + 2x_2 \le 18 && \text{(machine 3)}\\
-& x_1,\ x_2 \ge 0
+&\max\; Z = 3x_1 + 5x_2 \\
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & x_1 \le 4 && \text{(machine 1)} \\
+  & 2x_2 \le 12 && \text{(machine 2)} \\
+  & 3x_1 + 2x_2 \le 18 && \text{(machine 3)} \\
+  & x_1,\ x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 :::
@@ -69,10 +71,12 @@ $$
 
 $$
 \begin{aligned}
-\max\; Z &= 3x_1 + 2x_2\\
-\text{s.c.}\quad & 2x_1 + x_2 \le 9 && \text{(machines)}\\
-& x_1 + 2x_2 \le 9 && \text{(emballage)}\\
-& x_1,\ x_2 \ge 0
+&\max\; Z = 3x_1 + 2x_2 \\
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 9 && \text{(machines)} \\
+  & x_1 + 2x_2 \le 9 && \text{(emballage)} \\
+  & x_1,\ x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -106,28 +110,32 @@ Deux erreurs coûtent des points à chaque examen :
 - **Unités mélangées.** Une disponibilité **par an** face à une production **par mois** : divisez par 12 avant d’écrire la contrainte.
 :::
 
-:::exercice[Reformuler en maximisation]
+::::exercice[Reformuler en maximisation]
 Écrivez le problème suivant sous forme de maximisation :
 $$
 \begin{aligned}
 &\min\ z = 2x_1 + 5x_2 \\
-\text{s.c.}\quad & x_1 + x_2 \ge 4 \\
-& x_1, x_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & x_1 + x_2 \ge 4 \\
+  & x_1, x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
-::::solution
+:::solution
 On maximise l’opposé de l’objectif, les contraintes ne changent pas :
 $$
 \begin{aligned}
 &\max\ y = -z = -2x_1 - 5x_2 \\
-\text{s.c.}\quad & x_1 + x_2 \ge 4 \\
-& x_1, x_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & x_1 + x_2 \ge 4 \\
+  & x_1, x_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 La valeur optimale de $z$ est l’opposé de celle de $y$.
-::::
 :::
+::::
 
 :::autoeval
 1. Un produit se vend $10$ ; sa matière première coûte $2$ et sa main-d’œuvre $5$. Quel coefficient mettre dans la fonction objectif « profit » ?

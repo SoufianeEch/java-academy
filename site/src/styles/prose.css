@@ -48,18 +48,34 @@
   line-height: 1.7;
   color: var(--text-prose);
 }
-.prose > * + * { margin-top: 1em; }
-.prose p, .prose ul, .prose ol { margin-bottom: 0; }
 .prose :is(ul, ol) { padding-left: 1.4em; }
 .prose ul { list-style: disc; }
 .prose ol { list-style: decimal; }
 .prose li > ul { list-style: circle; }
-.prose li + li { margin-top: 0.3em; }
-.prose li > :is(ul, ol) { margin-top: 0.3em; }
+/* ---------- Vertical rhythm (4px grid), defined once ----------
+   Components carry no outer margins; spacing comes only from these sibling rules. All selectors have the same
+   specificity (one class), so later rules win: generic flow, then components, then headings. */
+.prose > *, .block > * { margin-block: 0; }
+.prose > :where(* + *) { margin-top: 16px; }
+.prose > :where(.block, .figure, .table-figure, .sources, .block-details),
+.prose > :where(.block, .figure, .table-figure, .sources) + * { margin-top: 24px; }
+.prose > :where(:first-child) { margin-top: 0; }
+.prose > :where(h2) { margin-top: 48px; }
+.prose > :where(h2) + * { margin-top: 12px; }
+.prose > :where(h3) { margin-top: 32px; }
+.prose > :where(h3) + * { margin-top: 8px; }
+
+.block > :where(* + *) { margin-top: 12px; }
+.block > :where(.block, .figure, .table-figure, .sources, .equation),
+.block > :where(.block, .figure, .table-figure, .sources, .equation) + * { margin-top: 16px; }
+.block > :where(.block__title) + * { margin-top: 8px; }
+.block > :where(:first-child) { margin-top: 0; }
+
+.prose li + li { margin-top: 4px; }
+.prose li > :is(ul, ol) { margin-top: 4px; }
 .prose strong { color: var(--text); font-weight: 600; }
 
 .prose h2 {
-  margin: 2.4em 0 0.7em;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
   font-family: var(--font-display);
@@ -69,7 +85,6 @@
   color: var(--text);
 }
 .prose h3 {
-  margin: 1.8em 0 0.5em;
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
@@ -86,7 +101,6 @@
   font-variant-numeric: tabular-nums;
 }
 h3 .heading__num { min-width: 4em; font-size: 0.82em; }
-.prose h2 + *, .prose h3 + * { margin-top: 0; }
 
 .prose code {
   padding: 0.1em 0.35em;
@@ -116,13 +130,13 @@ h3 .heading__num { min-width: 4em; font-size: 0.82em; }
 
 /* Tables: booktabs rules (strong top and bottom, hairline under the header), sized to their content and numbered
    like a paper ("Tableau 2.3.1"). Wide tables scroll inside their figure instead of overflowing the page. */
-.table-figure { margin: 1.6em 0; }
 .table-figure__caption, .block__title .caption__label { font-size: 13px; }
-.table-figure__caption { margin-bottom: 8px; color: var(--text-secondary); }
+.table-figure__caption { margin-bottom: 8px; color: var(--text-secondary); text-align: center; }
 .caption__label { font-weight: 600; color: var(--text); margin-right: 4px; }
 .table-figure__scroll { overflow-x: auto; max-width: 100%; }
 .prose table {
   width: auto;
+  margin-inline: auto; /* centred when narrower than the column; starts at the left edge and scrolls when wider */
   min-width: min(100%, 360px);
   border-collapse: collapse;
   border-top: 1.5px solid var(--text);
@@ -142,7 +156,6 @@ h3 .heading__num { min-width: 4em; font-size: 0.82em; }
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 16px;
-  margin: 1.1em 0;
 }
 .equation__body { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .equation__body .katex-display { margin: 0; }

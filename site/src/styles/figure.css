@@ -1,7 +1,6 @@
 /* The shared figure frame (site/src/pipeline/figure.ts). Diagrams and math visuals look the same.
    SVG internals are styled by css/figures.css (repo root), shared with the old pages. */
 .figure {
-  margin: 1.6em 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);

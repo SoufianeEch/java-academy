@@ -89,17 +89,17 @@ Avec $2x_1 + x_2 \le 4$ et $x_1, x_2 \ge 0$, on a au plus $x_2 = 4$ (pour $x_1 =
 Une région **ouverte** peut très bien avoir un **optimum fini**. Tout dépend du sens dans lequel la droite objectif s’améliore : si elle s’améliore **vers** le côté fermé de la région, l’optimum existe. C’est le cas en **minimisation** d’un coût positif sur des contraintes $\ge$ (TD 2, exercice A.3).
 :::
 
-:::exercice[Quel cas ?]
+::::exercice[Quel cas ?]
 Sans rien calculer d’autre, dites dans quel cas se trouve chaque problème ($x_1, x_2 \ge 0$ partout).
 
 1. $\min Z = 3x_1 + 2x_2$ sous $2x_1 + x_2 \ge 9$, $x_1 + 2x_2 \ge 9$.
 2. $\max Z = 2x_1 + 4x_2$ sous $2x_1 + x_2 \le 9$, $x_1 + 2x_2 \le 9$.
 
-::::solution
+:::solution
 1. **Optimum fini** malgré la région ouverte : on **minimise** un coût à coefficients positifs, la droite se déplace vers l’origine, donc vers le côté fermé de la région. On la voit s’arrêter au sommet $(3, 3)$, avec $Z^* = 15$ (les deux autres sommets, $(0, 9)$ et $(9, 0)$, donnent $18$ et $27$).
 2. **Infinité d’optimums** : $2x_1 + 4x_2 = 2(x_1 + 2x_2)$ est parallèle à la contrainte $x_1 + 2x_2 = 9$. Tout le segment de $(0;\ 4{,}5)$ à $(3, 3)$ est optimal, avec $Z^* = 18$.
-::::
 :::
+::::
 
 :::autoeval
 1. La droite objectif est parallèle au côté optimal de la région. Combien y a-t-il de solutions optimales ?

@@ -75,7 +75,7 @@ Un problème d’optimisation est un **Programme Linéaire** quand :
 Une expression reste linéaire même si ses **coefficients** ont l’air compliqués. Dans $e^a x_1 + \ln(b)\, x_2$, les nombres $e^a$ et $\ln(b)$ sont des **constantes** quand $a$ et $b$ sont connus. Ce qui casse la linéarité, ce sont les **variables** : un produit $x_i x_j$, un carré $x_j^2$, une racine $\sqrt{x_j}$ ou un inverse $1/x_j$.
 :::
 
-:::exercice[Linéaire ou non ?]
+::::exercice[Linéaire ou non ?]
 Pour chaque inégalité du cours, dites si elle est linéaire ($a$, $b$, $c$ sont des constantes).
 
 1. $-2x_1 + 5x_2 - x_3 \le 4$
@@ -85,7 +85,7 @@ Pour chaque inégalité du cours, dites si elle est linéaire ($a$, $b$, $c$ son
 5. $(x_1 + 2x_2)(x_2 + x_3) \le 4$
 6. $(x_1 + 2x_2) + (x_2 + x_3) \le 4$
 
-::::solution
+:::solution
 | | Linéaire ? | Pourquoi |
 |---|---|---|
 | 1 | **Oui** | Combinaison de $x_1, x_2, x_3$ à coefficients constants. |
@@ -94,8 +94,8 @@ Pour chaque inégalité du cours, dites si elle est linéaire ($a$, $b$, $c$ son
 | 4 | **Oui** | $e^a$ et $\ln(b)$ sont des constantes ; se réécrit $e^a x_1 + \ln(b)\,x_2 - x_3 \le c$. |
 | 5 | **Non** | En développant on obtient $x_1x_2$, $x_2^2$, $x_2x_3$ : termes de degré 2. |
 | 6 | **Oui** | Se simplifie en $x_1 + 3x_2 + x_3 \le 4$. |
-::::
 :::
+::::
 
 :::autoeval
 1. Laquelle de ces notions **n’est pas** une composante d’un modèle d’optimisation ?

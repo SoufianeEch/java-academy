@@ -28,9 +28,11 @@ Le **Simplexe** part d’une solution de base réalisable (en général l’orig
 $$
 \begin{aligned}
 &\max Z = 3x_1 + 2x_2 \\
-\text{s.c.}\quad & 2x_1 + x_2 + e_1 = 9 \\
-& x_1 + 2x_2 + e_2 = 9 \\
-& x_1, x_2, e_1, e_2 \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 + e_1 = 9 \\
+  & x_1 + 2x_2 + e_2 = 9 \\
+  & x_1, x_2, e_1, e_2 \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -77,14 +79,16 @@ Deux erreurs classiques :
 - **Les rapports.** On ne calcule $\theta_i$ que pour les lignes où le coefficient de la colonne pivot est **strictement positif**. Un coefficient nul ou négatif : on ignore la ligne.
 :::
 
-:::exercice[Simplexe à trois variables (TD 3, exercice 1)]
+:::::exercice[Simplexe à trois variables (TD 3, exercice 1)]
 $$
 \begin{aligned}
 &\max Z = 2x_1 - x_2 + 2x_3 \\
-\text{s.c.}\quad & 2x_1 + x_2 \le 10 \\
-& x_1 + 2x_2 - 2x_3 \le 20 \\
-& x_2 + 2x_3 \le 5 \\
-& x_j \ge 0
+&\text{s.c.}\quad \left\{\begin{aligned}
+  & 2x_1 + x_2 \le 10 \\
+  & x_1 + 2x_2 - 2x_3 \le 20 \\
+  & x_2 + 2x_3 \le 5 \\
+  & x_j \ge 0
+\end{aligned}\right.
 \end{aligned}
 $$
 
@@ -106,7 +110,7 @@ Faites les itérations jusqu’au tableau optimal. ($x_1$ et $x_3$ ont le même 
 
 Solution : $x_1^* = 5$, $x_2^* = 0$, $x_3^* = 5/2$, $Z^* = 2 \cdot 5 - 0 + 2 \cdot \frac{5}{2} = 15$.
 ::::
-:::
+:::::
 
 :::autoeval
 1. Dans la ligne $-Z$ on lit les coefficients $(4,\ -1,\ 6,\ 0)$ pour $(x_1, x_2, x_3, e_1)$. Quelle variable entre ?
