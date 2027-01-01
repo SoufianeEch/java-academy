@@ -7,6 +7,7 @@ export const usageFeature: FeatureDef = {
   title: "Utilisation",
   description: "Adoption des fonctionnalités, sujets consultés, recherches sans résultat et consommation IA.",
   icon: ChartColumn,
+  filters: ["date", "page"],
   ...lazyScreen(() => import("./screen")),
   prefetch: ["admin/features", "admin/ai-usage"],
   keywords: ["statistiques", "télémétrie", "ia", "tokens", "recherches"],

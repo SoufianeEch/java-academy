@@ -16,11 +16,13 @@ npm run new:feature -- invoices "Factures"
 ## Architecture (one rule: imports only go down)
 ```
 src/app/         routes only (thin): /login, /[feature], /api/session, /api/proxy/...
-src/shell/       the frame: sidebar, feature host, theme toggle   (reads the registry)
-src/features/    one folder per screen; index.ts is its ONLY public file; registry.ts lists them
-src/components/  ui/ = shadcn (generated, do not hand-edit) · console/ = shared blocks (states, badges, confirm)
-src/core/        config (only place reading process.env), api client, hooks, formatters, FeatureDef contract
+src/shell/       the frame: sidebar, top bar, global filter bar, palette, warm-up (reads the registry)
+src/features/    one folder per screen (index.ts + screen.tsx + <id>.css + types.ts); registry.ts lists them
+src/blocks/      building blocks: Panel, StatCard, TimeSeries, DataTable, DetailSheet, Timeline… (docs/BLOCKS.md)
+src/components/  ui/ = shadcn (generated, do not hand-edit)
+src/core/        config, api client, query cache, filters, formatters, labels, API types, FeatureDef contract
 ```
+Docs: `docs/ARCHITECTURE.md` · `docs/BLOCKS.md` · `docs/ADDING-A-FEATURE.md` · `docs/decisions/` · `docs/CHANGELOG.md` · `docs/STATE.md`
 - **Add a screen:** `npm run new:feature -- <id> "<Title>"` (creates the folder and adds one line to `features/registry.ts`).
 - **Remove a screen:** delete `src/features/<id>/` and its line in `registry.ts`. Nothing else references it.
 - `npm run check:boundaries` fails when a feature imports another feature's internals, the shell, or when `core` imports upward.
@@ -36,9 +38,8 @@ src/core/        config (only place reading process.env), api client, hooks, for
   `StatusBadge`, `ConfirmAction`. Filters live in the URL (`useUrlState`), so views are shareable and the command palette (Ctrl/Cmd K) can deep-link.
 
 ## Markup conventions (easy to inspect)
-- Tailwind is the engine, but repeated patterns have meaningful names in `src/app/console.css` (via `@apply`): `stat-grid`, `columns-2`,
-  `toolbar`, `row-list` / `list-row`, `setting-row`, `meter-track`, `chat-message--user`... Prefer these (or a new named class) over long
-  utility strings in screens; keep raw utilities for one-off tweaks.
+- Tailwind is the engine, but markup only carries meaningful class names (`panel__title`, `reviews-message__text`, `data-table__cell--numeric`).
+  Each block and feature owns a co-located CSS file written with `@apply` (ADR 0003).
 - Use the element that says what it is: `<search>` for filter bars, `<form>` + `<fieldset>` for settings, `<ul>/<li>` for lists, `<article>` for a chat reply.
 - Fonts: sans for everything. Mono only for true code-like values (IP hashes, inline code, key caps).
 - Page width is capped by `.page-content` (74rem), which is also the named container (`@container/main`) that grids respond to.

@@ -1,0 +1,11 @@
+@reference "../../app/globals.css";
+
+.health-window { @apply w-32; }
+.health-meter { @apply space-y-1.5; }
+.health-meter__head { @apply flex justify-between text-sm; }
+.health-meter__label { @apply text-muted-foreground; }
+.health-meter__value { @apply tabular-nums; }
+.health-meters { @apply space-y-4; }
+.health-latency { @apply tabular-nums; }
+.health-latency--slow { @apply font-medium text-warning; }
+.health-stack { @apply max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs; }

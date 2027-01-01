@@ -7,6 +7,7 @@ export const auditFeature: FeatureDef = {
   title: "Journal d'audit",
   description: "Qui a changé quoi, et quand : blocages, réglages, suppressions.",
   icon: ScrollText,
+  filters: ["date"],
   ...lazyScreen(() => import("./screen")),
   prefetch: ["admin/audit"],
   keywords: ["journal", "historique"],

@@ -9,9 +9,11 @@ import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
 } from "@/components/ui/sidebar";
-import { ThemeToggle } from "@/shell/theme-toggle";
+import { ThemeToggle } from "./theme-toggle";
+import "./shell.css";
 import { features } from "@/features/registry";
 import { prefetchQuery } from "@/core/query";
+import { useFilterSearch } from "@/core/filters";
 import { canSee, resetSession, useSession } from "@/core/use-session";
 
 export function AppSidebar() {
@@ -20,6 +22,9 @@ export function AppSidebar() {
   const session = useSession();
   const role = session?.user?.role;
   const visible = features.filter((f) => canSee(f.permission, session));
+  const filterSearch = useFilterSearch();
+  // Screens that honour the global filters keep the current period when you navigate to them.
+  const hrefOf = (f: (typeof features)[number]) => (f.filters?.length && filterSearch ? `/${f.id}?${filterSearch}` : `/${f.id}`);
 
   async function logout() {
     await fetch("/api/session", { method: "DELETE" });
@@ -31,11 +36,11 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-md border font-heading text-sm" aria-hidden>L</span>
-          <div className="min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
-            <div className="font-heading text-sm">Learn Academy</div>
-            <div className="text-xs text-muted-foreground">Console · {session?.target ?? "…"}</div>
+        <div className="sidebar-brand">
+          <span className="sidebar-brand__mark" aria-hidden>L</span>
+          <div className="sidebar-brand__text">
+            <div className="sidebar-brand__name">Learn Academy</div>
+            <div className="sidebar-brand__target">Console · {session?.target ?? "…"}</div>
           </div>
         </div>
       </SidebarHeader>
@@ -49,7 +54,7 @@ export function AppSidebar() {
                     tooltip={f.title}
                     isActive={pathname === `/${f.id}`}
                     onPointerEnter={() => { f.preload?.(); f.prefetch?.forEach((p) => prefetchQuery(p)); }}
-                    render={<Link href={`/${f.id}`} />}
+                    render={<Link href={hrefOf(f)} />}
                   >
                     <f.icon />
                     <span>{f.title}</span>
@@ -61,17 +66,17 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+        <div className="sidebar-user">
           <DropdownMenu>
-            <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="flex-1" />}>
-              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-xs font-medium uppercase">{session?.user?.username?.[0] ?? "?"}</span>
-              <span className="min-w-0 flex-1 text-left leading-tight">
-                <span className="block truncate text-sm">{session?.user?.username ?? "…"}</span>
-                <span className="block truncate text-xs text-muted-foreground">{role === "admin" ? "Administrateur" : role === "moderator" ? "Modérateur" : ""}</span>
+            <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="sidebar-user__trigger" />}>
+              <span className="sidebar-user__avatar">{session?.user?.username?.[0] ?? "?"}</span>
+              <span className="sidebar-user__text">
+                <span className="sidebar-user__name">{session?.user?.username ?? "…"}</span>
+                <span className="sidebar-user__role">{role === "admin" ? "Administrateur" : role === "moderator" ? "Modérateur" : ""}</span>
               </span>
-              <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden />
+              <ChevronsUpDown className="sidebar-user__chevron" aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className="w-56">
+            <DropdownMenuContent side="top" align="start" className="sidebar-user__menu">
               <DropdownMenuLabel>Connecté en tant que {session?.user?.username}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => void logout()}>

@@ -9,8 +9,8 @@ export function ThemeToggle() {
   const dark = resolvedTheme === "dark";
   return (
     <Button variant="ghost" size="icon" aria-label="Basculer entre le thème clair et le thème sombre" onClick={() => setTheme(dark ? "light" : "dark")}>
-      <Sun className="hidden size-4 dark:block" aria-hidden />
-      <Moon className="size-4 dark:hidden" aria-hidden />
+      <Sun className="theme-toggle__sun" aria-hidden />
+      <Moon className="theme-toggle__moon" aria-hidden />
     </Button>
   );
 }

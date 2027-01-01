@@ -5,9 +5,10 @@ export const usersFeature: FeatureDef = {
   id: "users",
   permission: "users",
   title: "Utilisateurs",
-  description: "Comptes vérifiés et invités, leur activité, et les actions de modération.",
+  description: "Comptes vérifiés et invités, leur activité, les blocages et la modération.",
   icon: Users,
+  filters: ["date"],
   ...lazyScreen(() => import("./screen")),
   prefetch: ["admin/users"],
-  keywords: ["comptes", "ip", "bloqués"],
+  keywords: ["comptes", "ip", "bloqués", "timeline", "activité"],
 };

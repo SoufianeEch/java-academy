@@ -7,6 +7,7 @@ export const reviewsFeature: FeatureDef = {
   title: "Avis",
   description: "Les retours des étudiants : filtrer, modérer, supprimer ou bloquer un auteur.",
   icon: MessageSquareText,
+  filters: ["date"],
   ...lazyScreen(() => import("./screen")),
   prefetch: ["admin/reviews"],
   keywords: ["notes", "modération", "avis"],

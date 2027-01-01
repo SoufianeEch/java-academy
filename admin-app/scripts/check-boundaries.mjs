@@ -2,8 +2,9 @@
 /**
  * Architecture lint (zero dependencies). Fails the build when a rule is broken.
  *
- *  R1  core/                 imports nothing from features/, shell/ or app/
- *  R2  features/<a>/         may not import app/ or shell/ (the shared kit components/console is fine)
+ *  R1  core/                 imports nothing from blocks/, features/, shell/ or app/
+ *  R2  features/<a>/         may not import app/ or shell/
+ *  R6  blocks/               may import only core/, components/ui and other blocks (never features/shell/app)
  *  R3  features/<a>/         may import another feature only through its public entry (features/<b> or features/<b>/index)
  *  R4  features/registry.ts  is exempt from R3 (it is the list of features)
  *  R5  process.env           is read only in core/config.ts
@@ -39,7 +40,8 @@ for (const file of files) {
     const where = `src/${rel} -> ${m[1]}`;
     const intoShell = tTop === "shell";
 
-    if (top === "core" && (tTop === "features" || tTop === "app" || intoShell)) problems.push(`R1 core must not import ${tTop}: ${where}`);
+    if (top === "core" && (tTop === "features" || tTop === "app" || tTop === "blocks" || intoShell)) problems.push(`R1 core must not import ${tTop}: ${where}`);
+    if (top === "blocks" && (tTop === "features" || tTop === "app" || intoShell)) problems.push(`R6 blocks must not import ${tTop}: ${where}`);
     if (top === "features") {
       if (tTop === "app" || intoShell) problems.push(`R2 features must not import the shell: ${where}`);
       const isRegistry = rel === "features/registry.ts";

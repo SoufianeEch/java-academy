@@ -21,7 +21,7 @@ const fill = (s) => s.replaceAll("__id__", id).replaceAll("__camel__", camel).re
 
 mkdirSync(dest, { recursive: true });
 const tpl = join("scripts", "templates", "feature");
-for (const file of readdirSync(tpl)) writeFileSync(join(dest, file.replace(/\.tpl$/, "")), fill(readFileSync(join(tpl, file), "utf8")));
+for (const file of readdirSync(tpl)) writeFileSync(join(dest, fill(file.replace(/\.tpl$/, ""))), fill(readFileSync(join(tpl, file), "utf8")));
 
 const registry = join("src", "features", "registry.ts");
 let src = readFileSync(registry, "utf8");

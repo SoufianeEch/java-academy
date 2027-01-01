@@ -1,0 +1,24 @@
+# Changelog — admin console
+
+## 2027-01-01 · Round 4: building blocks, telemetry, full class migration
+- Architecture documented (`docs/ARCHITECTURE.md`, ADRs 0001–0004, `docs/BLOCKS.md`, `docs/ADDING-A-FEATURE.md`).
+- `src/blocks/`: Panel, StatGrid/StatCard (tweened numbers), TimeSeries (morphing charts), RankedBars, RowList, DataTable
+  (column flags instead of utility classes), DetailSheet, Timeline, SettingList/SettingRow/Field, SearchField, Toolbar, Columns/Stack.
+- Global filter bar (period presets + custom dates, country, page, visitor type), stored in the URL, carried by sidebar links;
+  charts re-bucket by hour/day/month. Wired into overview, traffic, usage, users, reviews, security, audit.
+- New screens: **En direct** (who is online), **Trafic** (replaces Supervision), **Santé** (endpoint latency matrix p50/p95/p99,
+  process, storage, error log with stack traces), **Sécurité** (suspicious IPs, per-IP traffic, editable IP labels, IP blocking, auth events).
+- Users: per-user activity timeline (requests, logins, reviews) in the drawer. Audit: source filter (console / AI).
+- Full class migration: every screen, block, the shell and the login page use co-located semantic CSS; no utility strings in markup.
+- Boundary check gains the `blocks/` layer rule; the feature scaffolder now creates a CSS file and a Panel-based screen (add → check → remove verified end to end).
+
+## 2027-01-01 · Round 3
+- Width cap, sidebar slide restored without content reflow, semantic classes start (`console.css`), alerts form,
+  neutral chat bubbles, icon pass, no mono fonts in UI.
+
+## 2027-01-01 · Round 2
+- Container-query layout, snapping content, shared query cache + warm-up, command palette, DataTable, drawers, CSV.
+- New screens: usage, alerts, system, assistant; blocked list; appearance & catalog.
+
+## 2027-01-01 · Round 1
+- Next.js 16 + shadcn scaffold, auth proxy, overview/monitoring/users/reviews/controls/audit, feature registry.

@@ -90,7 +90,7 @@ export function CommandPalette() {
           <CommandGroup heading="Avis">
             {reviews.map((r) => (
               <CommandItem key={r.id} value={`avis ${r.message} ${r.email}`} onSelect={() => go(`/reviews?q=${encodeURIComponent(r.message.slice(0, 40))}`)}>
-                <MessageSquareText /> <span className="truncate">{r.message}</span>
+                <MessageSquareText /> <span className="palette-item__text">{r.message}</span>
               </CommandItem>
             ))}
           </CommandGroup>

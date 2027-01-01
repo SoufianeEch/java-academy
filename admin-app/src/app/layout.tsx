@@ -40,7 +40,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" suppressHydrationWarning className={`${display.variable} ${body.variable} ${code.variable} h-full`}>
-      <body className="min-h-full">
+      <body className="app-body">
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster position="bottom-right" />

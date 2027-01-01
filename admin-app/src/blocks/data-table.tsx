@@ -7,21 +7,40 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtNumber } from "@/core/format";
 import { cn } from "@/lib/utils";
+import "./data-table.css";
 
 export type Column<T> = {
   id: string;
   header: string;
   cell: (row: T) => React.ReactNode;
-  /** Makes the column sortable. Return a string or number. */
+  /** Makes the column sortable. */
   sortValue?: (row: T) => string | number;
-  align?: "right";
-  /** Tailwind classes for cells and header, e.g. "hidden @3xl/main:table-cell" to hide when the container is narrow. */
+  /** Right-aligned tabular numbers. */
+  numeric?: boolean;
+  /** Takes the remaining width; content truncates with an ellipsis. */
+  grow?: boolean;
+  nowrap?: boolean;
+  muted?: boolean;
+  /** Hide the column when the page container is narrower than this size. */
+  hideBelow?: "md" | "lg" | "xl" | "2xl";
+  /** Extra semantic class from the feature's own CSS. */
   className?: string;
 };
 
 const SIZES = { "10": "10 / page", "20": "20 / page", "50": "50 / page", "100": "100 / page" };
 
-/** Sortable, paginated table. Rows stay light: only the current page is rendered. */
+function cellClass<T>(c: Column<T>) {
+  return cn(
+    c.numeric && "data-table__cell--numeric",
+    c.grow && "data-table__cell--grow",
+    c.nowrap && "data-table__cell--nowrap",
+    c.muted && "data-table__cell--muted",
+    c.hideBelow && `data-table__cell--from-${c.hideBelow}`,
+    c.className,
+  );
+}
+
+/** Sortable, paginated table. Only the current page is rendered. */
 export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, pageSize = 20, label }: {
   rows: T[];
   columns: Column<T>[];
@@ -29,7 +48,6 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, p
   onRowClick?: (row: T) => void;
   initialSort?: { id: string; dir: "asc" | "desc" };
   pageSize?: number;
-  /** Accessible name of the table. */
   label: string;
 }) {
   const [sort, setSort] = useState(initialSort);
@@ -59,19 +77,21 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, p
     setSort((s) => (s?.id !== id ? { id, dir: "asc" } : s.dir === "asc" ? { id, dir: "desc" } : undefined));
 
   return (
-    <div className="space-y-2">
-      <div className="overflow-hidden rounded-lg border">
+    <div className="data-table">
+      <div className="data-table__frame">
         <Table aria-label={label}>
           <TableHeader>
             <TableRow>
               {columns.map((c) => {
                 const active = sort?.id === c.id;
                 return (
-                  <TableHead key={c.id} className={cn(c.align === "right" && "text-right", c.className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined}>
+                  <TableHead key={c.id} className={cellClass(c)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined}>
                     {c.sortValue ? (
-                      <button type="button" onClick={() => toggle(c.id)} className={cn("-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-muted", c.align === "right" && "flex-row-reverse")}>
+                      <button type="button" onClick={() => toggle(c.id)} className={cn("data-table__sort", c.numeric && "data-table__sort--numeric")}>
                         {c.header}
-                        {active ? (sort!.dir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />) : <ChevronsUpDown className="size-3 opacity-40" aria-hidden />}
+                        {active
+                          ? (sort!.dir === "asc" ? <ArrowUp className="data-table__sort-icon" aria-hidden /> : <ArrowDown className="data-table__sort-icon" aria-hidden />)
+                          : <ChevronsUpDown className="data-table__sort-icon data-table__sort-icon--idle" aria-hidden />}
                       </button>
                     ) : c.header}
                   </TableHead>
@@ -83,32 +103,34 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, p
             {slice.map((row) => (
               <TableRow
                 key={rowKey(row)}
-                className={cn(onRowClick && "cursor-pointer")}
+                className={cn(onRowClick && "data-table__row--clickable")}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (e) => { if (e.key === "Enter") onRowClick(row); } : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
               >
                 {columns.map((c) => (
-                  <TableCell key={c.id} className={cn(c.align === "right" && "tabular text-right", c.className)}>{c.cell(row)}</TableCell>
+                  <TableCell key={c.id} className={cellClass(c)}>
+                    {c.grow ? <span className="data-table__truncate">{c.cell(row)}</span> : c.cell(row)}
+                  </TableCell>
                 ))}
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="tabular">
+      <div className="data-table__footer">
+        <span className="data-table__range">
           {sorted.length ? `${fmtNumber(current * per + 1)}–${fmtNumber(Math.min(sorted.length, current * per + per))} sur ${fmtNumber(sorted.length)}` : "0 résultat"}
         </span>
-        <div className="flex items-center gap-1">
+        <nav className="data-table__pager" aria-label="Pagination">
           <Select value={size} onValueChange={(v) => setSize(String(v))} items={SIZES}>
-            <SelectTrigger size="sm" className="w-28" aria-label="Lignes par page"><SelectValue /></SelectTrigger>
+            <SelectTrigger size="sm" className="data-table__page-size" aria-label="Lignes par page"><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(SIZES).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
           </Select>
           <Button variant="outline" size="icon-sm" aria-label="Page précédente" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>
-          <span className="tabular px-1">{current + 1} / {pages}</span>
+          <span className="data-table__page">{current + 1} / {pages}</span>
           <Button variant="outline" size="icon-sm" aria-label="Page suivante" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}><ChevronRight /></Button>
-        </div>
+        </nav>
       </div>
     </div>
   );

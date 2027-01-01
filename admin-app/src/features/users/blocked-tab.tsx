@@ -1,10 +1,10 @@
 "use client";
 
 import { ShieldCheck } from "lucide-react";
-import { ConfirmAction } from "@/components/console/confirm-action";
-import { DataTable, type Column } from "@/components/console/data-table";
-import { EmptyState, ErrorState, LoadingBlock } from "@/components/console/states";
-import { StatusBadge } from "@/components/console/status-badge";
+import { ConfirmAction } from "@/blocks/confirm-action";
+import { DataTable, type Column } from "@/blocks/data-table";
+import { EmptyState, ErrorState, LoadingBlock } from "@/blocks/states";
+import { StatusBadge } from "@/blocks/status-badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/core/api";
 import { fmtDateTime } from "@/core/format";
@@ -27,10 +27,10 @@ export function BlockedTab() {
   };
   const columns: Column<Block>[] = [
     { id: "type", header: "Type", sortValue: (b) => b.type, cell: (b) => <StatusBadge tone={b.type === "ip" ? "warn" : "neutral"}>{b.type === "ip" ? "IP" : "E-mail"}</StatusBadge> },
-    { id: "value", header: "Valeur", sortValue: (b) => b.value, className: "max-w-0 w-full", cell: (b) => <span className="block truncate text-xs">{b.value}</span> },
-    { id: "reason", header: "Motif", className: "hidden max-w-56 truncate text-muted-foreground @3xl/main:table-cell", cell: (b) => b.reason || "–" },
-    { id: "at", header: "Depuis", sortValue: (b) => Date.parse(b.blockedAt), className: "hidden whitespace-nowrap text-muted-foreground @2xl/main:table-cell", cell: (b) => fmtDateTime(b.blockedAt) },
-    { id: "act", header: "", align: "right", cell: (b) => (
+    { id: "value", header: "Valeur", sortValue: (b) => b.value, grow: true, cell: (b) => b.type === "ip" ? <span className="code-value">{b.value}</span> : b.value },
+    { id: "reason", header: "Motif", hideBelow: "lg", muted: true, cell: (b) => b.reason || "–" },
+    { id: "at", header: "Depuis", sortValue: (b) => Date.parse(b.blockedAt), hideBelow: "md", nowrap: true, muted: true, cell: (b) => fmtDateTime(b.blockedAt) },
+    { id: "act", header: "", numeric: true, cell: (b) => (
       <ConfirmAction destructive={false} trigger={<Button variant="outline" size="sm"><ShieldCheck data-icon="inline-start" /> Débloquer</Button>} title="Débloquer ?" description={`${b.value} retrouvera l'accès.`} confirmLabel="Débloquer" onConfirm={() => unblock(b)} />
     ) },
   ];

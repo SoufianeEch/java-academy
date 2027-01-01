@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { FilterKey } from "./filters";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -24,6 +25,8 @@ export type FeatureDef = {
   preload?: () => void;
   /** API paths to warm in the cache right after login, so the screen opens instantly. */
   prefetch?: string[];
+  /** Global filter controls this screen honours (the top-bar filter shows only these). Omit = no filter bar. */
+  filters?: FilterKey[];
   /** Extra words the command palette matches on. */
   keywords?: string[];
 };

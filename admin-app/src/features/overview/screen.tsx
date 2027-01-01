@@ -1,164 +1,132 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowLeftRight, ArrowRight, CircleCheck, Clock, Eye, History, MemoryStick, MessageSquareText, Radio, Star, TriangleAlert, Users } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { StatCard } from "@/components/console/stat-card";
-import { StatusBadge, type Tone } from "@/components/console/status-badge";
-import { ErrorState, LoadingBlock } from "@/components/console/states";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Activity, ArrowLeftRight, ArrowRight, CircleCheck, Clock, Eye, Globe2, History, MessageSquareText, Radio, Star, TriangleAlert, Users } from "lucide-react";
+import { Columns, Stack } from "@/blocks/layout";
+import { Panel } from "@/blocks/panel";
+import { RankedBars, Row, RowList } from "@/blocks/row-list";
+import { StatCard, StatGrid } from "@/blocks/stat-card";
+import { ErrorState, LoadingBlock } from "@/blocks/states";
+import { StatusBadge } from "@/blocks/status-badge";
+import { TimeSeries } from "@/blocks/time-series";
+import type { AlertsResponse, Analytics, AuditResponse, Overview, ReviewsResponse } from "@/core/api-types";
+import { describeSpan, inDateSpan, useFilters, withFilters } from "@/core/filters";
 import { fmtDuration, fmtNumber, fmtPct, fmtRelative } from "@/core/format";
-import { COURSE_LABELS, PAGE_LABELS, auditAction, label } from "@/core/labels";
+import { auditAction, COURSE_LABELS, GRANULARITY_LABELS, label, PAGE_LABELS, SEVERITY_LABELS, SEVERITY_TONE } from "@/core/labels";
 import { useApi } from "@/core/use-api";
-import type { AlertsResponse, AuditResponse, ReviewsResponse } from "@/core/api-types";
-import type { Overview } from "./types";
+import "./overview.css";
 
-const RANGES = { "24h": "24 h", "7d": "7 j", "30d": "30 j", "1y": "12 mois" } as const;
-type Range = keyof typeof RANGES;
-const chartConfig = { count: { label: "Requêtes", color: "var(--chart-1)" } } satisfies ChartConfig;
-const SEVERITY: Record<string, Tone> = { critical: "bad", warning: "warn", warn: "warn", info: "info" };
-const SEVERITY_LABEL: Record<string, string> = { critical: "critique", warning: "attention", warn: "attention", info: "info" };
+const SERIES = [
+  { key: "count", label: "Requêtes", color: "var(--chart-1)" },
+  { key: "visitors", label: "Visiteurs", color: "var(--chart-2)" },
+];
 
 export default function OverviewScreen() {
+  const { filters, dates } = useFilters();
   const ov = useApi<Overview>("admin/overview", { refreshMs: 15000 });
+  const an = useApi<Analytics>(withFilters("admin/analytics", filters, dates, ["date", "country", "page", "userType"]), { refreshMs: 30000 });
   const reviews = useApi<ReviewsResponse>("admin/reviews", { refreshMs: 30000 });
   const alerts = useApi<AlertsResponse>("admin/alerts", { refreshMs: 30000 });
-  const audit = useApi<AuditResponse>("admin/audit"); // admin only: a 403 simply hides the panel
-  const [range, setRange] = useState<Range>("24h");
+  const audit = useApi<AuditResponse>("admin/audit"); // admin only: a 403 hides the panel
 
-  if (ov.loading) return <LoadingBlock rows={6} />;
+  if (ov.loading || an.loading) return <LoadingBlock rows={6} />;
   if (ov.error || !ov.data) return <ErrorState message={ov.error?.message ?? "Données indisponibles."} onRetry={ov.refresh} />;
+  if (an.error || !an.data) return <ErrorState message={an.error?.message ?? "Statistiques indisponibles."} onRetry={an.refresh} />;
 
-  const { server, live, traffic, reviews: rv, users, blocked } = ov.data;
+  const { server, live, blocked } = ov.data;
+  const { visitors, traffic, series, granularity, geo } = an.data;
   const failures = traffic.byStatus["4xx"] + traffic.byStatus["5xx"];
   const failureRate = traffic.totalRequests ? (failures / traffic.totalRequests) * 100 : 0;
-  const pages = Object.entries(traffic.byPage).sort((a, b) => b[1] - a[1]);
-  const maxPage = Math.max(1, ...pages.map(([, n]) => n));
-  const latest = (reviews.data?.reviews ?? []).slice(0, 5);
+  const peak = Math.max(0, ...series.map((p) => p.count));
+  const periodReviews = (reviews.data?.reviews ?? []).filter((r) => inDateSpan(r.created_at, dates));
+  const avg = periodReviews.length ? periodReviews.reduce((s, r) => s + r.rating, 0) / periodReviews.length : 0;
   const recentAudit = audit.error ? null : (audit.data?.entries ?? []).slice(0, 5);
   const alertList = alerts.data?.alerts ?? [];
+  const span = describeSpan(filters, dates);
 
   return (
-    <div className="stack">
-      <div className="stat-grid">
-        <StatCard icon={Radio} label="Visiteurs en direct" value={fmtNumber(live.activeUsers)} hint={`sur ${live.windowSec / 60} min`} />
-        <StatCard icon={ArrowLeftRight} label="Requêtes" value={fmtNumber(traffic.totalRequests)} hint={`${fmtPct(failureRate)} en erreur`} tone={failureRate > 5 ? "bad" : undefined} />
-        <StatCard icon={Star} label="Note moyenne" value={rv.total ? `${rv.avgRating.toFixed(1).replace(".", ",")} / 5` : "–"} hint={`${fmtNumber(rv.total)} avis`} />
-        <StatCard icon={Users} label="Utilisateurs" value={fmtNumber(users.total)} hint={`${fmtNumber(users.verified)} vérifiés`} />
-        <StatCard icon={MemoryStick} label="Mémoire" value={`${fmtNumber(server.memoryMb)} Mo`} hint="processus serveur" />
+    <Stack className="overview-screen">
+      <StatGrid label="Indicateurs de la période">
+        <StatCard icon={Eye} label="Pages vues" value={visitors.pageviews} hint={span} />
+        <StatCard icon={Users} label="Visiteurs uniques" value={visitors.uniqueVisitors} hint={span} />
+        <StatCard icon={ArrowLeftRight} label="Requêtes" value={traffic.totalRequests} hint={`${fmtPct(failureRate)} en erreur`} tone={failureRate > 5 ? "bad" : undefined} />
+        <StatCard icon={Star} label="Avis" value={periodReviews.length} hint={periodReviews.length ? `moyenne ${avg.toFixed(1).replace(".", ",")} / 5` : "aucun sur la période"} />
+        <StatCard icon={Radio} label="En ligne" value={live.activeUsers} hint={`sur ${live.windowSec / 60} min · voir`} href="/live" />
         <StatCard icon={Clock} label="Disponibilité" value={fmtDuration(server.uptimeSec)} tone={server.online ? "ok" : "bad"} hint={server.online ? "en ligne" : "hors ligne"} />
-      </div>
+      </StatGrid>
 
-      <div className="columns-main-side">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle className="card-title-row"><Activity className="title-icon" aria-hidden /> Trafic</CardTitle>
-            <CardDescription>Requêtes reçues</CardDescription>
-            <CardAction>
-              <Tabs value={range} onValueChange={(v) => setRange(v as Range)}>
-                <TabsList>{(Object.keys(RANGES) as Range[]).map((r) => <TabsTrigger key={r} value={r}>{RANGES[r]}</TabsTrigger>)}</TabsList>
-              </Tabs>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
-              <AreaChart data={traffic.series[range]} margin={{ left: 0, right: 8, top: 8 }}>
-                <defs>
-                  <linearGradient id="fillCount" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-count)" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="var(--color-count)" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
-                <YAxis tickLine={false} axisLine={false} width={36} allowDecimals={false} />
-                <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-                <Area dataKey="count" type="monotone" stroke="var(--color-count)" strokeWidth={2} fill="url(#fillCount)" isAnimationActive={false} />
-              </AreaChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
+      <Columns layout="main-side" stretch>
+        <Panel icon={Activity} title="Trafic" description={`${span} · ${GRANULARITY_LABELS[granularity]}`}>
+          <TimeSeries label="Trafic sur la période" data={series} series={SERIES} />
+          <p className="time-series__meta overview-chart__meta">
+            <span>Pic : <span className="time-series__meta-value">{fmtNumber(peak)}</span> requêtes</span>
+            <span>Total : <span className="time-series__meta-value">{fmtNumber(traffic.totalRequests)}</span></span>
+          </p>
+        </Panel>
 
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle className="card-title-row"><TriangleAlert className="title-icon" aria-hidden /> À surveiller</CardTitle>
-            <CardDescription>{alertList.length ? `${alertList.length} alerte${alertList.length > 1 ? "s" : ""} active${alertList.length > 1 ? "s" : ""}` : "Aucune alerte active"}</CardDescription>
-            <CardAction><Link href="/alerts" className="text-xs text-primary hover:underline dark:text-ring">Gérer</Link></CardAction>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {alerts.loading ? <LoadingBlock rows={2} /> : alertList.length === 0 ? (
-              <p className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="size-4 text-success" aria-hidden /> Tout fonctionne normalement.</p>
-            ) : alertList.slice(0, 4).map((a) => (
-              <div key={a.id} className="space-y-0.5 rounded-md border p-2">
-                <div className="flex items-center gap-2"><StatusBadge tone={SEVERITY[a.severity] ?? "neutral"}>{SEVERITY_LABEL[a.severity] ?? a.severity}</StatusBadge><span className="truncate font-medium">{a.title}</span></div>
-                <p className="text-xs text-muted-foreground">{a.detail}</p>
-              </div>
-            ))}
-            <div className="divide-y border-t pt-2 text-xs">
-              <Row label="Java"><StatusBadge tone={server.java.ok ? "ok" : "bad"}>{server.java.ok ? server.java.version : "indisponible"}</StatusBadge></Row>
-              <Row label="LSP"><StatusBadge tone={server.lsp.available ? "ok" : "warn"}>{server.lsp.available ? `${server.lsp.activeSessions}/${server.lsp.maxSessions}` : "indisponible"}</StatusBadge></Row>
-              <Row label="SQL"><StatusBadge tone="info">{server.sql.engine}</StatusBadge></Row>
-              <Row label="Bloqués"><span className="tabular">{fmtNumber(blocked.ips)} IP · {fmtNumber(blocked.emails)} e-mails</span></Row>
+        <Panel as="aside" icon={TriangleAlert} title="À surveiller" description={alertList.length ? `${alertList.length} alerte(s) active(s)` : "Aucune alerte active"} actions={<Link href="/alerts" className="link-more">Gérer</Link>}>
+          <div className="overview-alerts">
+            {alertList.length === 0 ? (
+              <p className="overview-ok"><CircleCheck className="overview-ok__icon" aria-hidden /> Tout fonctionne normalement.</p>
+            ) : (
+              <ul className="overview-alerts">
+                {alertList.slice(0, 3).map((a) => (
+                  <li key={a.id} className="overview-alert">
+                    <div className="overview-alert__head"><StatusBadge tone={SEVERITY_TONE[a.severity] ?? "neutral"}>{SEVERITY_LABELS[a.severity] ?? a.severity}</StatusBadge><span className="overview-alert__title">{a.title}</span></div>
+                    <p className="overview-alert__detail">{a.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="overview-system">
+              <RowList label="Santé des services">
+                <Row label="Java" muted><StatusBadge tone={server.java.ok ? "ok" : "bad"}>{server.java.ok ? server.java.version : "indisponible"}</StatusBadge></Row>
+                <Row label="LSP" muted><StatusBadge tone={server.lsp.available ? "ok" : "warn"}>{server.lsp.available ? `${server.lsp.activeSessions}/${server.lsp.maxSessions}` : "indisponible"}</StatusBadge></Row>
+                <Row label="SQL" muted><StatusBadge tone="info">{server.sql.engine}</StatusBadge></Row>
+                <Row label="Bloqués" muted strong>{fmtNumber(blocked.ips)} IP · {fmtNumber(blocked.emails)} e-mails</Row>
+              </RowList>
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </Panel>
+      </Columns>
 
-      <div className="columns-3-wide">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle className="card-title-row"><MessageSquareText className="title-icon" aria-hidden /> Derniers avis</CardTitle>
-            <CardAction><Link href="/reviews" className="link-more">Tout voir <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
-          </CardHeader>
-          <CardContent className="row-list">
-            {latest.length === 0 ? <p className="text-muted-foreground">Aucun avis pour le moment.</p> : latest.map((r) => (
-              <Link key={r.id} href={`/reviews?q=${encodeURIComponent(r.message.slice(0, 40))}`} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0 hover:text-primary">
-                <span className="tabular mt-0.5 inline-flex shrink-0 items-center gap-0.5 font-medium">{r.rating}<Star className="size-3 fill-current text-warning" aria-hidden /></span>
-                <span className="min-w-0">
-                  <span className="line-clamp-2">{r.message}</span>
-                  <span className="text-xs text-muted-foreground">{label(COURSE_LABELS, r.course)} · {fmtRelative(r.created_at)}</span>
-                </span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
+      <Columns layout="three">
+        <Panel icon={MessageSquareText} title="Avis de la période" actions={<Link href="/reviews" className="link-more">Tout voir <ArrowRight className="link-more__icon" aria-hidden /></Link>}>
+          {periodReviews.length === 0 ? <p className="row-list__empty">Aucun avis sur la période.</p> : (
+            <ul className="overview-reviews">
+              {periodReviews.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/reviews?q=${encodeURIComponent(r.message.slice(0, 40))}`} className="overview-review">
+                    <span className="overview-review__rating">{r.rating}<Star className="overview-review__star" aria-hidden /></span>
+                    <span className="overview-review__text">
+                      <span className="overview-review__message">{r.message}</span>
+                      <span className="overview-review__meta">{label(COURSE_LABELS, r.course)} · {fmtRelative(r.created_at)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
 
-        <Card size="sm">
-          <CardHeader><CardTitle className="card-title-row"><Eye className="title-icon" aria-hidden /> Pages les plus vues</CardTitle><CardDescription>Depuis le démarrage du serveur</CardDescription></CardHeader>
-          <CardContent className="space-y-2.5">
-            {pages.map(([id, n]) => (
-              <div key={id} className="space-y-1">
-                <div className="flex justify-between text-sm"><span>{PAGE_LABELS[id] ?? id}</span><span className="tabular text-muted-foreground">{fmtNumber(n)}</span></div>
-                <div className="meter-track"><div className="meter-fill" style={{ width: `${(n / maxPage) * 100}%` }} /></div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <Panel icon={Eye} title="Pages" description="Requêtes par page sur la période">
+          <RankedBars label="Pages" format={fmtNumber} items={Object.entries(traffic.byPage).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ key: id, label: PAGE_LABELS[id] ?? id, value: n }))} />
+        </Panel>
+
+        <Panel icon={Globe2} title="Pays" description="Visiteurs par pays">
+          <RankedBars label="Pays" format={fmtNumber} items={geo.countries.slice(0, 6).map((c) => ({ key: c.countryCode, label: c.country, value: c.visitors }))} />
+        </Panel>
 
         {recentAudit ? (
-          <Card size="sm" className="@3xl/main:col-span-2 @6xl/main:col-span-1">
-            <CardHeader>
-              <CardTitle className="card-title-row"><History className="title-icon" aria-hidden /> Activité d&apos;administration</CardTitle>
-              <CardAction><Link href="/audit" className="link-more">Journal <ArrowRight className="size-3" aria-hidden /></Link></CardAction>
-            </CardHeader>
-            <CardContent className="row-list">
-              {recentAudit.length === 0 ? <p className="text-muted-foreground">Aucune action récente.</p> : recentAudit.map((e) => (
-                <div key={e.id} className="list-row">
-                  <span className="min-w-0 truncate">{auditAction(e.action)} <span className="text-xs text-muted-foreground">{e.target}</span></span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{fmtRelative(e.ts)}</span>
-                </div>
+          <Panel icon={History} title="Activité d'administration" actions={<Link href="/audit" className="link-more">Journal <ArrowRight className="link-more__icon" aria-hidden /></Link>}>
+            <RowList empty="Aucune action récente." label="Dernières actions">
+              {recentAudit.map((e) => (
+                <Row key={e.id} label={<>{auditAction(e.action)} <span className="overview-activity__target">{e.target}</span></>}>{fmtRelative(e.ts)}</Row>
               ))}
-            </CardContent>
-          </Card>
+            </RowList>
+          </Panel>
         ) : null}
-      </div>
-    </div>
+      </Columns>
+    </Stack>
   );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="flex items-center justify-between py-1.5 first:pt-0 last:pb-0"><span className="text-muted-foreground">{label}</span>{children}</div>;
 }

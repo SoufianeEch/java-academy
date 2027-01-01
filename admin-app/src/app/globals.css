@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./console.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -180,4 +179,8 @@ p, [data-slot="card-description"] { text-wrap: pretty; }
   font-weight: 550;
   font-size: 0.875rem;
   letter-spacing: 0;
+}
+
+@layer base {
+  .app-body { min-height: 100%; }
 }

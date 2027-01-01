@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FeatureHost } from "@/shell/feature-host";
-import { LoadingBlock } from "@/components/console/states";
+import { LoadingBlock } from "@/blocks/states";
 import { features, getFeature } from "@/features/registry";
 
 export function generateStaticParams() {

@@ -6,7 +6,12 @@ Read `docs/STATE.md` first (where we are), then `README.md` (architecture). Keep
 - Dev: `npm run dev` (port 4455) · All checks: `npm run check` · New screen: `npm run new:feature -- <id> "<Title>"`
 
 ## Rules
-- Imports go down only: `app -> shell -> features -> core`. Enforced by `npm run check:boundaries`.
+- Imports go down only: `app -> shell -> features -> blocks -> core`. Enforced by `npm run check:boundaries`.
+- Build screens from `src/blocks/` (catalogue: `docs/BLOCKS.md`). Recipe: `docs/ADDING-A-FEATURE.md`.
+- Styling: no utility strings in markup. Each block/feature has a co-located CSS file with semantic classes written with `@apply`
+  (start it with `@reference "../../app/globals.css";`). Mono font only for hashes / code.
+- Global period/segments: declare `filters` in the FeatureDef and build API paths with `withFilters()` (core/filters.ts).
+- Keep `docs/CHANGELOG.md` and `docs/STATE.md` current in the same change.
 - A feature is `src/features/<id>/` and exposes ONLY `index.ts` (a `FeatureDef`). Register it in `features/registry.ts`.
 - Read `process.env` only in `src/core/config.ts`. The admin token never reaches client JS (httpOnly cookie + `/api/proxy`).
 - UI components: use the installed shadcn components in `src/components/ui/` (generated: never hand-edit). Need a new one?

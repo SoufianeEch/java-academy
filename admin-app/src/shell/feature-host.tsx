@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { LoadingBlock } from "@/components/console/states";
+import { LoadingBlock } from "@/blocks/states";
 import { getFeature } from "@/features/registry";
 
 /** Renders a registered feature's screen inside the shell. The title lives in the top bar. */

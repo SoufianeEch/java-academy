@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Send, Square } from "lucide-react";
 import { toast } from "sonner";
-import { ConfirmAction } from "@/components/console/confirm-action";
-import { StatusBadge } from "@/components/console/status-badge";
+import { ConfirmAction } from "@/blocks/confirm-action";
+import { StatusBadge } from "@/blocks/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,7 @@ import { act } from "@/core/notify";
 import { invalidateQueries } from "@/core/query";
 import { extractActions } from "./actions";
 import { readEvents } from "./stream";
+import "./assistant.css";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; tools: string[]; streaming?: boolean; error?: string };
 
@@ -90,12 +91,12 @@ export default function AssistantScreen() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-7rem)] min-h-96 w-full max-w-4xl flex-col gap-3">
+    <div className="assistant-screen">
       <div className="chat-log" role="log" aria-live="polite">
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-            <p className="max-w-md text-sm text-muted-foreground">Posez une question sur le trafic, les utilisateurs, la sécurité ou les erreurs. L&apos;assistant lit les données en direct ; il ne modifie rien sans votre confirmation.</p>
-            <div className="flex flex-wrap justify-center gap-2">
+          <div className="chat-welcome">
+            <p className="chat-welcome__text">Posez une question sur le trafic, les utilisateurs, la sécurité ou les erreurs. L&apos;assistant lit les données en direct ; il ne modifie rien sans votre confirmation.</p>
+            <div className="chat-welcome__suggestions">
               {SUGGESTIONS.map((s) => <Button key={s} variant="outline" size="sm" onClick={() => void send(s)}>{s}</Button>)}
             </div>
           </div>
@@ -104,11 +105,11 @@ export default function AssistantScreen() {
       </div>
 
       {showKey ? (
-        <div className="flex items-center gap-2">
-          <Input type="password" autoComplete="off" placeholder="Clé Groq personnelle (facultative, gardée le temps de la session)" aria-label="Clé Groq" value={apiKey} onChange={(e) => saveKey(e.target.value)} className="text-xs" />
+        <div className="chat-key">
+          <Input type="password" autoComplete="off" placeholder="Clé Groq personnelle (facultative, gardée le temps de la session)" aria-label="Clé Groq" value={apiKey} onChange={(e) => saveKey(e.target.value)} className="chat-key__input" />
         </div>
       ) : null}
-      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+      <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
         <Textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -116,7 +117,7 @@ export default function AssistantScreen() {
           placeholder="Votre question…"
           aria-label="Votre question"
           rows={2}
-          className="min-h-0 resize-none"
+          className="chat-composer__input"
         />
         <Button type="button" variant="ghost" size="icon" aria-label="Clé Groq personnelle" aria-pressed={showKey} onClick={() => setShowKey((v) => !v)}><KeyRound /></Button>
         {busy ? (
@@ -136,13 +137,13 @@ function Bubble({ m }: { m: Message }) {
   const { clean, actions } = extractActions(m.text);
   return (
     <article className="chat-message--assistant" aria-label="Réponse de l'assistant">
-      {m.tools.length ? <div className="flex flex-wrap gap-1">{m.tools.map((t, i) => <StatusBadge key={i} tone="info">{t}</StatusBadge>)}</div> : null}
-      {clean ? <RichText text={clean} /> : m.streaming ? <p className="text-muted-foreground">Analyse en cours…</p> : null}
-      {m.error ? <p role="alert" className="text-destructive">{m.error}</p> : null}
+      {m.tools.length ? <div className="chat-message__tools">{m.tools.map((t, i) => <StatusBadge key={i} tone="info">{t}</StatusBadge>)}</div> : null}
+      {clean ? <RichText text={clean} /> : m.streaming ? <p className="chat-message__pending">Analyse en cours…</p> : null}
+      {m.error ? <p role="alert" className="chat-message__error">{m.error}</p> : null}
       {!m.streaming && actions.length ? (
-        <div className="space-y-1.5 border-t pt-2">
-          <div className="text-xs text-muted-foreground">Actions proposées (à confirmer)</div>
-          <div className="flex flex-wrap gap-2">
+        <div className="chat-actions">
+          <div className="chat-actions__title">Actions proposées (à confirmer)</div>
+          <div className="chat-actions__list">
             {actions.map((a) => (
               <ConfirmAction
                 key={a.tag}
@@ -165,13 +166,13 @@ function Bubble({ m }: { m: Message }) {
 function RichText({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/);
   return (
-    <div className="space-y-2">
+    <div className="rich-text">
       {blocks.map((block, i) => {
         const lines = block.split("\n");
         if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
-          return <ul key={i} className="list-disc space-y-0.5 pl-5">{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ""))}</li>)}</ul>;
+          return <ul key={i} className="rich-text__list">{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ""))}</li>)}</ul>;
         }
-        return <p key={i} className="whitespace-pre-wrap">{inline(block)}</p>;
+        return <p key={i} className="rich-text__paragraph">{inline(block)}</p>;
       })}
     </div>
   );
@@ -180,7 +181,7 @@ function RichText({ text }: { text: string }) {
 function inline(s: string): React.ReactNode[] {
   return s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("`") && part.endsWith("`")) return <code key={i} className="rounded bg-muted px-1 font-mono text-xs">{part.slice(1, -1)}</code>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={i} className="rich-text__code">{part.slice(1, -1)}</code>;
     return part;
   });
 }

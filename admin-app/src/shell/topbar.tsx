@@ -1,19 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { invalidateQueries, useQueryStatus } from "@/core/query";
 import { fmtRelative } from "@/core/format";
+import { invalidateQueries, useQueryStatus } from "@/core/query";
+import { useApi } from "@/core/use-api";
 import { getFeature } from "@/features/registry";
+import { FilterBar, FilterSync } from "./filter-bar";
+import "./shell.css";
 
-/** Page title + global data status + search. Replaces the old large heading block (saves ~100px). */
+type LiveCount = { live?: { activeUsers: number } };
+
+/** Title, live visitors, data status, search; plus the filter bar on screens that declare filters. */
 export function Topbar() {
   const pathname = usePathname();
   const feature = getFeature(pathname.split("/")[1] ?? "");
   const { fetching, updatedAt } = useQueryStatus();
+  const live = useApi<LiveCount>("admin/overview", { refreshMs: 30000 });
   // Client clock, set after mount (reading Date.now() during render would be frozen by prerender).
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -23,22 +30,33 @@ export function Topbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-      <SidebarTrigger aria-label="Afficher ou masquer le menu" />
-      <h1 className="min-w-0 truncate font-heading text-base">{feature?.title ?? "Console"}</h1>
-      <div className="ml-auto flex items-center gap-1">
-        <span className="tabular hidden text-xs text-muted-foreground sm:inline" aria-live="polite">
-          {fetching ? "Actualisation…" : updatedAt && now ? `Mis à jour ${fmtRelative(new Date(updatedAt).toISOString(), now)}` : ""}
-        </span>
-        <Button variant="ghost" size="icon" aria-label="Tout actualiser" onClick={() => invalidateQueries("")}>
-          <RefreshCw className={fetching ? "animate-spin" : undefined} aria-hidden />
-        </Button>
-        <Button variant="outline" size="sm" className="gap-2 text-muted-foreground" onClick={() => window.dispatchEvent(new Event("admin:palette"))}>
-          <Search data-icon="inline-start" aria-hidden />
-          <span className="hidden sm:inline">Rechercher</span>
-          <kbd className="hidden rounded border bg-muted px-1 font-mono text-[10px] sm:inline">Ctrl K</kbd>
-        </Button>
+    <header className="topbar">
+      <div className="topbar__row">
+        <SidebarTrigger aria-label="Afficher ou masquer le menu" />
+        <h1 className="topbar__title">{feature?.title ?? "Console"}</h1>
+        <div className="topbar__tools">
+          {live.data?.live ? (
+            <Link href="/live" className="topbar__live" title="Visiteurs en ligne maintenant">
+              <span className="topbar__live-dot" aria-hidden /> {live.data.live.activeUsers} en ligne
+            </Link>
+          ) : null}
+          <span className="topbar__status" aria-live="polite">
+            {fetching ? "Actualisation…" : updatedAt && now ? `Mis à jour ${fmtRelative(new Date(updatedAt).toISOString(), now)}` : ""}
+          </span>
+          <Button variant="ghost" size="icon" aria-label="Tout actualiser" onClick={() => invalidateQueries("")}>
+            <RefreshCw className={fetching ? "animate-spin" : undefined} aria-hidden />
+          </Button>
+          <Button variant="outline" size="sm" className="topbar__search" onClick={() => window.dispatchEvent(new Event("admin:palette"))}>
+            <Search data-icon="inline-start" aria-hidden />
+            <span className="topbar__search-label">Rechercher</span>
+            <kbd className="topbar__kbd">Ctrl K</kbd>
+          </Button>
+        </div>
       </div>
+      <Suspense fallback={null}>
+        <FilterSync />
+        {feature?.filters?.length ? <FilterBar keys={feature.filters} /> : null}
+      </Suspense>
     </header>
   );
 }

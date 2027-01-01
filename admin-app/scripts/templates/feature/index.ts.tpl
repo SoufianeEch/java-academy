@@ -1,6 +1,5 @@
-import { lazy } from "react";
 import { Box } from "lucide-react";
-import type { FeatureDef } from "@/core/feature";
+import { lazyScreen, type FeatureDef } from "@/core/feature";
 
 /** The ONLY file other parts of the app may import from this feature. */
 export const __camel__Feature: FeatureDef = {
@@ -8,5 +7,8 @@ export const __camel__Feature: FeatureDef = {
   title: "__Title__",
   description: "Décrivez ici ce que l'écran permet de faire.",
   icon: Box,
-  Screen: lazy(() => import("./screen")),
+  // filters: ["date"],            // honour the global period filter (see docs/ARCHITECTURE.md)
+  // permission: "monitoring",     // hide from roles without this permission
+  ...lazyScreen(() => import("./screen")),
+  // prefetch: ["admin/…"],        // warm this data right after login
 };

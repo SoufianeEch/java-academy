@@ -52,34 +52,34 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="login-card">
       <CardHeader>
-        <CardTitle className="text-xl">Learn Academy Admin</CardTitle>
+        <CardTitle className="login-card__title">Learn Academy Admin</CardTitle>
         <CardDescription>Accès sécurisé par rôle</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form onSubmit={submit} className="login-form" noValidate>
           {targets.length > 1 ? (
-            <div className="space-y-1.5">
+            <div className="login-form__field">
               <Label htmlFor="target">Serveur cible</Label>
               <Select value={target} onValueChange={(v) => setTarget(String(v))} items={Object.fromEntries(targets.map((t) => [t.id, t.label]))}>
-                <SelectTrigger id="target" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="target" className="login-form__control"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {targets.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
           ) : null}
-          <div className="space-y-1.5">
+          <div className="login-form__field">
             <Label htmlFor="username">Identifiant</Label>
             <Input id="username" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
+          <div className="login-form__field">
             <Label htmlFor="password">Mot de passe</Label>
             <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          <Button type="submit" className="w-full" disabled={busy || !username || !password}>
+          {error ? <p role="alert" className="login-form__error">{error}</p> : null}
+          <Button type="submit" className="login-form__control" disabled={busy || !username || !password}>
             {busy ? "Connexion…" : "Se connecter"}
           </Button>
         </form>
