@@ -11,6 +11,8 @@
  * The tools (zoom out / in / fit / full screen / export) are rendered here but stay hidden until the
  * figure pack's script runs (`.figure--ready`), so a student without JS never sees dead buttons.
  */
+import { frenchTypography } from "./typography";
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
@@ -54,10 +56,10 @@ export function figureHtml({ kind, title, label, body, controls, note, id, hook 
   // One line per part, no blank lines: the Markdown pipeline keeps a single raw HTML block intact.
   return [
     `<figure class="figure figure--${escapeHtml(kind)}${hook ? ` ${escapeHtml(hook)}` : ""}" data-figure${idAttr}>`,
-    `<figcaption class="figure__head"><span class="figure__title">${label ? `<span class="caption__label">${escapeHtml(label)}</span> ` : ""}${escapeHtml(title)}</span>${tools}</figcaption>`,
+    `<figcaption class="figure__head"><span class="figure__title">${label ? `<span class="caption__label">${escapeHtml(label).replace(" ", "\u00A0")}</span> ` : ""}${escapeHtml(frenchTypography(title))}</span>${tools}</figcaption>`,
     `<div class="figure__canvas" data-figure-canvas tabindex="0">${body.replace(/\n\s*\n/g, "\n")}</div>`,
     controls ? `<div class="figure__controls">${controls.replace(/\n\s*\n/g, "\n")}</div>` : "",
-    note ? `<p class="figure__note">${escapeHtml(note)}</p>` : "",
+    note ? `<p class="figure__note">${escapeHtml(frenchTypography(note))}</p>` : "",
     `</figure>`,
   ].join("");
 }

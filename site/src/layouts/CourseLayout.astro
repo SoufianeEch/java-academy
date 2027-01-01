@@ -11,6 +11,7 @@ import "../styles/figure.css";
 import "../styles/selfcheck.css";
 import { courseIndex, courseUrl, groupByChapter, topicUrl, url, type Course, type Topic } from "../lib/courses";
 import { Button } from "@/components/ui/button";
+import { frenchTypography as fr } from "../pipeline/typography";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 interface Props {
@@ -53,7 +54,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
 
     <nav class="sidebar" id="sidebar" aria-label="Programme du cours">
       <div class="sidebar__progress">
-        <span data-progress-text>{topics.length} sujets</span>
+        <span data-progress-text>{fr(`${topics.length} sujets`)}</span>
         <div class="sidebar__bar" aria-hidden="true"><div class="sidebar__bar-fill" data-progress-fill></div></div>
       </div>
       {groups.map((g, i) => {
@@ -63,13 +64,13 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
           <>
             {showPillar && <p class="sidebar__pillar">{pillar.label}</p>}
             <details class="sidebar__chapter" open={!currentChapter || currentChapter === g.chapter.id}>
-              <summary><span class="sidebar__num">{g.chapter.number}</span>{g.chapter.title}</summary>
+              <summary><span class="sidebar__num">{g.chapter.number}</span>{fr(g.chapter.title)}</summary>
               <ul class="sidebar__topics">
                 {g.topics.map((t) => (
                   <li class="sidebar__topic" data-topic={t.data.id} data-state="todo">
                     <a href={topicUrl(course.id, t.data.id)} aria-current={t.data.id === currentTopicId ? "page" : undefined}>
                       <span class="sidebar__state" aria-hidden="true"></span>
-                      <span>{t.data.title}</span>
+                      <span>{fr(t.data.title)}</span>
                       <span class="sidebar__badge">Mis à jour</span>
                     </a>
                   </li>
@@ -124,7 +125,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
         if (state !== "todo") done++;
       });
       const text = document.querySelector("[data-progress-text]");
-      if (text) text.textContent = `${done} / ${ids.length} sujets terminés`;
+      if (text) text.textContent = `${done}\u00A0/\u00A0${ids.length}\u00A0sujets terminés`;
       document.querySelector<HTMLElement>("[data-progress-fill]")?.style.setProperty("--progress", String(ids.length ? done / ids.length : 0));
     }
     paintProgress();

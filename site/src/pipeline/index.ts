@@ -13,6 +13,7 @@ import katex from "katex";
 import { defineMdastPlugin } from "satteri";
 import { DIRECTIVES, FENCES } from "./blocks";
 import { numberingPlugin, type Num } from "./numbering";
+import { frenchTypography } from "./typography";
 
 const numOf = (node: unknown, key: string): Num | undefined => (node as { data?: { la?: Record<string, Num> } }).data?.la?.[key];
 /** Longest inline formula allowed; longer ones wrap mid-expression and belong in a display block ($$ … $$). */
@@ -216,4 +217,13 @@ const tablePlugin = defineMdastPlugin({
   },
 });
 
-export const coursePlugins = [numberingPlugin, mathPlugin, fencePlugin, directivePlugin, tablePlugin];
+/** French typography on every text node (no lone "?" or ":" at a line start, no number split from its word). */
+const typographyPlugin = defineMdastPlugin({
+  name: "la-typography",
+  text(node, ctx) {
+    const next = frenchTypography(node.value);
+    if (next !== node.value) ctx.setField(node as never, "value" as never, next as never);
+  },
+});
+
+export const coursePlugins = [numberingPlugin, typographyPlugin, mathPlugin, fencePlugin, directivePlugin, tablePlugin];

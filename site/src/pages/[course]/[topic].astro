@@ -4,6 +4,7 @@ import { render } from "astro:content";
 import CourseLayout from "../../layouts/CourseLayout.astro";
 import { allCourses, checkChangelog, frDate, topicsOf, topicUrl } from "../../lib/courses";
 import { packsFor } from "../../pipeline/blocks";
+import { frenchTypography as fr } from "../../pipeline/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,17 +43,17 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
 >
   <article data-topic-page={topic.data.id} data-rev={topic.data.rev}>
     <header class="topic-head">
-      <h1 class="topic-head__title"><span class="topic-head__num">{topicNumber}</span>{topic.data.title}</h1>
+      <h1 class="topic-head__title"><span class="topic-head__num">{topicNumber}</span>{fr(topic.data.title)}</h1>
       <p class="topic-head__meta">
-        <span>{kindLabel} {position} sur {inChapter.length}</span>
+        <span>{fr(`${kindLabel} ${position} sur ${inChapter.length}`)}</span>
         {topic.data.duration && <span>{topic.data.duration}</span>}
         <Badge variant="outline" className="topic-head__updated" data-updated-badge hidden title={lastChange ? lastChange.note : undefined}>
-          Mis à jour depuis votre lecture{lastChange && ` : ${lastChange.note}`}
+          Mis à jour depuis votre lecture{lastChange && fr(` : ${lastChange.note}`)}
         </Badge>
       </p>
       <Card size="sm" className="objectives">
         <CardHeader><CardTitle className="objectives__title">Objectifs</CardTitle></CardHeader>
-        <CardContent><ul class="objectives__list">{topic.data.objectives.map((o) => <li>{o}</li>)}</ul></CardContent>
+        <CardContent><ul class="objectives__list">{topic.data.objectives.map((o) => <li>{fr(o)}</li>)}</ul></CardContent>
       </Card>
     </header>
 
@@ -62,16 +63,16 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
 
     <footer class="topic-foot">
       <Button variant="outline" className="topic-foot__done" aria-pressed="false" data-mark-done>Marquer comme terminé</Button>
-      <p class="topic-nav__hint">Mis à jour le {frDate(topic.data.updated)}{topic.data.sources.length > 0 && ` · Sources : ${topic.data.sources.join(", ")}`}</p>
+      <p class="topic-nav__hint">{fr(`Mis à jour le ${frDate(topic.data.updated)}${topic.data.sources.length > 0 ? ` · Sources : ${topic.data.sources.join(", ")}` : ""}`)}</p>
       <nav class="topic-nav" aria-label="Sujets voisins">
         {prev && (
           <a class="topic-nav__link" href={topicUrl(course.id, prev.data.id)} rel="prev">
-            <span class="topic-nav__hint">Précédent</span><span class="topic-nav__title">{prev.data.title}</span>
+            <span class="topic-nav__hint">Précédent</span><span class="topic-nav__title">{fr(prev.data.title)}</span>
           </a>
         )}
         {next && (
           <a class="topic-nav__link topic-nav__link--next" href={topicUrl(course.id, next.data.id)} rel="next">
-            <span class="topic-nav__hint">Suivant</span><span class="topic-nav__title">{next.data.title}</span>
+            <span class="topic-nav__hint">Suivant</span><span class="topic-nav__title">{fr(next.data.title)}</span>
           </a>
         )}
       </nav>

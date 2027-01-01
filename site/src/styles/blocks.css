@@ -76,7 +76,7 @@
 .block--simplex { background: var(--bg); overflow-x: auto; }
 .block--simplex > .block__title { color: var(--text-secondary); font-weight: 500; }
 .block--simplex > .block__title .caption__label { color: var(--text); }
-.prose .simplex__table { margin-inline: auto; font-size: 14px; }
+.prose .simplex__table { font-size: 14px; }
 .simplex__table td, .simplex__table th { text-align: right; }
 .simplex__table td:first-child, .simplex__table th:first-child { text-align: left; font-weight: 600; color: var(--text); }
 .simplex__cell--enter { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

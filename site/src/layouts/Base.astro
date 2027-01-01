@@ -13,7 +13,9 @@ interface Props {
   title: string;
   description: string;
 }
-const { title, description } = Astro.props;
+import { frenchTypography } from "../pipeline/typography";
+const { title: rawTitle, description } = Astro.props;
+const title = frenchTypography(rawTitle);
 ---
 <!doctype html>
 <html lang="fr">

@@ -34,6 +34,9 @@ if (!out.startsWith(ROOT + path.sep)) {
 const run = (cmd) => execSync(cmd, { cwd: SITE, stdio: 'inherit', env: { ...process.env, SITE_BASE: base } });
 
 if (!fs.existsSync(path.join(SITE, 'node_modules'))) run('npm ci --no-audit --no-fund');
+// Astro caches rendered Markdown between builds and does not notice pipeline changes: always start clean.
+fs.rmSync(path.join(SITE, 'node_modules', '.astro'), { recursive: true, force: true });
+fs.rmSync(path.join(SITE, '.astro', 'data-store.json'), { force: true });
 run('npx astro build');
 
 fs.rmSync(out, { recursive: true, force: true });

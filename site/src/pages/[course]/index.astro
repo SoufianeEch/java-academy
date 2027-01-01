@@ -3,6 +3,7 @@
 import CourseLayout from "../../layouts/CourseLayout.astro";
 import { allCourses, frDate, groupByChapter, topicsOf, topicUrl } from "../../lib/courses";
 import { buttonVariants } from "@/components/ui/button";
+import { frenchTypography as fr } from "../../pipeline/typography";
 
 export async function getStaticPaths() {
   const paths = [];
@@ -20,8 +21,8 @@ const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo
 <CourseLayout title={`${course.data.title} · Learn Academy`} description={course.data.description} course={course} topics={topics}>
   <header class="topic-head">
     <h1 class="topic-head__title">{course.data.title}</h1>
-    <p class="topic-head__meta"><span>{course.data.level}</span><span>{course.data.chapters.length} chapitres · {topics.length} sujets</span></p>
-    <p class="course-lead">{course.data.description}</p>
+    <p class="topic-head__meta"><span>{course.data.level}</span><span>{fr(`${course.data.chapters.length} chapitres · ${topics.length} sujets`)}</span></p>
+    <p class="course-lead">{fr(course.data.description)}</p>
     {first && <a class={buttonVariants({ size: "lg" })} href={topicUrl(course.id, first.data.id)} data-resume>Commencer le cours</a>}
   </header>
 
@@ -34,8 +35,8 @@ const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo
           <li class="course-news__item" data-topic={c.topic} data-rev={c.rev}>
             <span class="course-news__kind">{kindLabel[c.kind]}</span>
             <a href={c.href}>{c.title}</a>
-            <span class="course-news__note">{c.note}</span>
-            <time class="course-news__date" datetime={c.date.toISOString()}>{frDate(c.date)}</time>
+            <span class="course-news__note">{fr(c.note)}</span>
+            <time class="course-news__date" datetime={c.date.toISOString()}>{fr(frDate(c.date))}</time>
           </li>
         ))}
       </ul>
@@ -44,7 +45,7 @@ const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo
 
   {course.data.onboarding.length > 0 && (
     <ol class="course-howto">
-      {course.data.onboarding.map((s) => <li><strong>{s.title}</strong> {s.text}</li>)}
+      {course.data.onboarding.map((s) => <li><strong>{fr(s.title)}</strong> {fr(s.text)}</li>)}
     </ol>
   )}
 
@@ -56,13 +57,13 @@ const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo
           <div class="course-plan__head">
             <span class="course-plan__num">{g.chapter.number}</span>
             <div>
-              <h3 class="course-plan__title">{g.chapter.title}</h3>
-              <p class="course-plan__desc">{g.chapter.description}</p>
+              <h3 class="course-plan__title">{fr(g.chapter.title)}</h3>
+              <p class="course-plan__desc">{fr(g.chapter.description)}</p>
             </div>
-            {g.chapter.duration && <span class="course-plan__meta">{g.chapter.duration}</span>}
+            {g.chapter.duration && <span class="course-plan__meta">{fr(g.chapter.duration)}</span>}
           </div>
           <ul class="course-plan__topics">
-            {g.topics.map((t) => <li><a href={topicUrl(course.id, t.data.id)}>{t.data.title}</a></li>)}
+            {g.topics.map((t) => <li><a href={topicUrl(course.id, t.data.id)}>{fr(t.data.title)}</a></li>)}
           </ul>
         </li>
       ))}

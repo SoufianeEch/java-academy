@@ -32,4 +32,8 @@ Astro 7 + Sätteri Markdown. Static output, served under `/cours/` (Railway) or 
   `Figure 2.3.1`, positional ids (`s2-3-1`, `eq-…`, `tab-…`, `fig-…`). Never hand-write ids or numbers.
 - Math: inline `$…$` is capped at 60 characters (the build fails above). A PL or a system goes in a display block with
   `$$` on their own lines, written as `\begin{aligned}` (objective, then `s.c.` and one constraint per line).
-- Table caption: a paragraph starting with `: ` right after the table.
+- Table caption: a paragraph starting with `: ` right after the table. Tables span the reading column.
+- French typography is automatic (`src/pipeline/typography.ts`): no-break spaces before ? ! ; : » and inside/after
+  numbers. Any text a template renders from data goes through `frenchTypography()` too.
+- After changing anything in `src/pipeline/`, clear Astro's content cache (`rm -rf node_modules/.astro .astro/data-store.json`)
+  or use `node ../scripts/build-site.js`, which does it: cached Markdown is not re-rendered otherwise.

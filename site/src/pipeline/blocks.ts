@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { diagramEngine, mathVisuals, REPO } from "./engines";
 import { figureHtml, escapeHtml } from "./figure";
+import { frenchTypography as fr } from "./typography";
 
 export type PackId = "core" | "figure" | "math" | "selfcheck";
 
@@ -115,14 +116,14 @@ export const FENCES: Record<string, FenceBlock> = {
         const src = path.trim();
         if (!/^assets\/[\w./-]+$/.test(src)) throw new Error(`\`\`\`source: "${src}" is not an assets/… path`);
         if (!existsSync(`${REPO}/${src}`)) throw new Error(`\`\`\`source: ${src} does not exist`);
-        return { src: ASSET_ROOT + src, caption: caption.join("|").trim() };
+        return { src: ASSET_ROOT + src, caption: fr(caption.join("|").trim()) };
       });
       if (!items.length) throw new Error("```source: no pages listed");
-      const title = meta.title || "Document officiel";
+      const title = fr(meta.title || "Document officiel");
       const figures = items.map((it) =>
         `<figure class="sources__page"><a href="${escapeHtml(it.src)}" target="_blank" rel="noopener"><img src="${escapeHtml(it.src)}" alt="${escapeHtml(it.caption || title)}" loading="lazy" decoding="async"></a>${it.caption ? `<figcaption>${escapeHtml(it.caption)}</figcaption>` : ""}</figure>`,
       ).join("");
-      return `<details class="sources"><summary class="sources__summary"><span class="sources__badge">PDF officiel</span>${escapeHtml(title)}<span class="sources__count">${items.length} page${items.length > 1 ? "s" : ""}</span></summary><div class="sources__grid">${figures}</div></details>`;
+      return `<details class="sources"><summary class="sources__summary"><span class="sources__badge">PDF officiel</span>${escapeHtml(title)}<span class="sources__count">${items.length}\u00A0page${items.length > 1 ? "s" : ""}</span></summary><div class="sources__grid">${figures}</div></details>`;
     },
   },
   lp2d: { kind: "fence", pack: "math", render: mathVisual("lp2d") },
