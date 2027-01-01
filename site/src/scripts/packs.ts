@@ -7,6 +7,7 @@ const LOADERS: Record<string, () => Promise<{ init(root?: ParentNode): void }>> 
   figure: () => import("../packs/figure"),
   math: () => import("../packs/math"),
   selfcheck: () => import("../packs/selfcheck"),
+  carousel: () => import("../packs/carousel"),
 };
 
 export function loadPacks(root: HTMLElement) {

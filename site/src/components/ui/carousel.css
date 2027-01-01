@@ -1,0 +1,20 @@
+@layer theme, base, components, utilities;
+@reference "../../styles/global.css";
+
+/* carousel: styles moved from the shadcn component into named classes (components layer,
+   so screen/block classes always win). The Markdown pipeline (```source) emits the same DOM. */
+@layer components {
+  .ui-carousel { @apply relative; }
+  .ui-carousel__viewport { @apply overflow-hidden; }
+  .ui-carousel__track { @apply flex; }
+  .ui-carousel__track--x { @apply -ml-4; }
+  .ui-carousel__track--y { @apply -mt-4 flex-col; }
+  .ui-carousel-item { @apply min-w-0 shrink-0 grow-0 basis-full; }
+  .ui-carousel-item--x { @apply pl-4; }
+  .ui-carousel-item--y { @apply pt-4; }
+  .ui-carousel-previous, .ui-carousel-next { @apply absolute touch-manipulation rounded-full; }
+  .ui-carousel-previous--x { @apply inset-y-0 -left-12 my-auto; }
+  .ui-carousel-next--x { @apply inset-y-0 -right-12 my-auto; }
+  .ui-carousel-previous--y { @apply -top-12 left-1/2 -translate-x-1/2 rotate-90; }
+  .ui-carousel-next--y { @apply -bottom-12 left-1/2 -translate-x-1/2 rotate-90; }
+}

@@ -24,7 +24,7 @@ interface Props {
   topics: Topic[];
   currentTopicId?: string;
   packs?: string[];
-  /** Wider column for overview pages (the course home); topics keep the reading measure. */
+  /** Overview page (the course home): wider column and no sidebar, the page itself is the plan. */
   wide?: boolean;
 }
 const { title, description, course, topics, currentTopicId, packs = [], wide = false } = Astro.props;
@@ -35,7 +35,7 @@ const currentChapter = topics.find((t) => t.data.id === currentTopicId)?.data.ch
 const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
 ---
 <Base title={title} description={description}>
-  <div class="shell" data-shell>
+  <div class="shell" data-shell data-sidebar={wide ? "off" : undefined}>
     <header class="topbar">
       <Button variant="ghost" size="icon" className="topbar__menu" aria-label="Programme du cours" aria-expanded="false" aria-controls="sidebar" data-drawer-toggle>
         <Icon name="menu-line" />

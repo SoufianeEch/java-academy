@@ -1,12 +1,13 @@
 ---
-/** Course home: where the course stands for this student, then the plan, grouped by pillar. Short on text on purpose. */
+/**
+ * Course home, "Parcours" layout: a header whose underline is the student's progress, then the chapters as one
+ * numbered path, grouped by pillar. Short on text on purpose.
+ */
 import CourseLayout from "../../layouts/CourseLayout.astro";
 import Icon from "../../components/Icon.astro";
 import TopicStatus from "../../components/TopicStatus.astro";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { allCourses, frDate, groupByChapter, topicsOf, topicUrl } from "../../lib/courses";
 import { frenchTypography as fr } from "../../pipeline/typography";
 import "../../styles/course-home.css";
@@ -22,7 +23,8 @@ const groups = groupByChapter(course, topics);
 const first = topics[0];
 const titleOf = Object.fromEntries(topics.map((t) => [t.data.id, t.data.title]));
 const changes = course.data.changelog.slice(0, 8).map((e) => ({ ...e, title: titleOf[e.topic] ?? e.topic, href: topicUrl(course.id, e.topic) }));
-const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo", fixed: "Corrigé" };
+const changeLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo", fixed: "Corrigé" };
+const kindLabel = { lesson: "Cours", td: "Exercices", exam: "Examen" };
 const minutes = (d?: string) => {
   const m = /(\d+)\s*h\s*(\d+)?/.exec(d ?? "");
   return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : 0;
@@ -30,51 +32,42 @@ const minutes = (d?: string) => {
 const totalMin = course.data.chapters.reduce((s, c) => s + minutes(c.duration), 0);
 const totalLabel = totalMin ? `${Math.floor(totalMin / 60)} h${totalMin % 60 ? ` ${String(totalMin % 60).padStart(2, "0")}` : ""}` : "";
 const pillars = course.data.pillars.length
-  ? course.data.pillars.map((p) => ({ label: p.label, groups: groups.filter((g) => p.chapters.includes(g.chapter.id)) }))
-  : [{ label: "", groups }];
-const features = [
-  { icon: "line-chart-line", label: "Figures interactives" },
-  { icon: "file-pdf-2-line", label: "Documents officiels cités" },
-  { icon: "checkbox-circle-line", label: "Auto-évaluation à chaque sujet" },
-];
+  ? course.data.pillars.map((p) => {
+      const [tag, ...rest] = p.label.split(" · ");
+      return { tag: rest.length ? tag : "", name: rest.length ? rest.join(" · ") : p.label, groups: groups.filter((g) => p.chapters.includes(g.chapter.id)) };
+    })
+  : [{ tag: "", name: "", groups }];
 ---
 <CourseLayout title={`${course.data.title} · Learn Academy`} description={course.data.description} course={course} topics={topics} wide>
-  <header class="course-hero">
-    <Badge variant="secondary" className="course-hero__level">{course.data.level}</Badge>
-    <h1 class="course-hero__title">{fr(course.data.title)}</h1>
-    <ul class="course-hero__stats">
-      <li><Icon name="book-2-line" />{fr(`${course.data.chapters.length} chapitres`)}</li>
-      <li><Icon name="file-list-3-line" />{fr(`${topics.length} sujets`)}</li>
-      {totalLabel && <li><Icon name="time-line" />{fr(totalLabel)}</li>}
-    </ul>
-    <p class="course-hero__lead">{fr(course.data.description)}</p>
-  </header>
-
-  <Card className="course-progress" data-course-progress>
-    <CardContent className="course-progress__body">
-      <div class="course-progress__text">
-        <p class="course-progress__count"><span data-done-count>0</span> sur {topics.length} sujets terminés</p>
-        <Progress value={0} className="course-progress__bar" aria-label="Progression du cours" data-progress-bar />
-      </div>
+  <header class="course-head" data-course-head style="--done: 0%">
+    <div class="course-head__text">
+      <p class="course-head__level">{fr(course.data.level)}</p>
+      <h1 class="course-head__title">{fr(course.data.title)}</h1>
+      <ul class="course-head__stats">
+        <li><Icon name="book-2-line" />{fr(`${course.data.chapters.length} chapitres`)}</li>
+        <li><Icon name="file-list-3-line" />{fr(`${topics.length} sujets`)}</li>
+        {totalLabel && <li><Icon name="time-line" />{fr(totalLabel)}</li>}
+      </ul>
+      <p class="course-head__lead">{fr("Figures interactives, documents officiels cités, auto-évaluation à chaque sujet.")}</p>
+    </div>
+    <div class="course-head__action">
+      <p class="course-head__count"><span data-done-count>0</span> sur {topics.length} sujets terminés</p>
       {first && (
         <a class={buttonVariants({ size: "lg" })} href={topicUrl(course.id, first.data.id)} data-resume>
           <span data-resume-label>Commencer le cours</span><Icon name="arrow-right-line" />
         </a>
       )}
-    </CardContent>
-  </Card>
-
-  <ul class="course-features" aria-label="Dans ce cours">
-    {features.map((f) => <li><Icon name={f.icon} />{f.label}</li>)}
-  </ul>
+    </div>
+    <div class="course-head__rule" role="progressbar" aria-label="Progression du cours" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-progress></div>
+  </header>
 
   {changes.length > 0 && (
     <section class="course-news" aria-labelledby="news-title" data-news>
-      <h2 class="course-section" id="news-title"><Icon name="sparkling-2-line" />Nouveautés</h2>
+      <h2 class="course-news__title" id="news-title"><Icon name="sparkling-2-line" />Nouveautés</h2>
       <ul class="course-news__list">
         {changes.map((c) => (
           <li class="course-news__item" data-topic={c.topic} data-rev={c.rev}>
-            <Badge variant="outline">{kindLabel[c.kind]}</Badge>
+            <Badge variant="outline">{changeLabel[c.kind]}</Badge>
             <a href={c.href}>{fr(c.title)}</a>
             <span class="course-news__note">{fr(c.note)}</span>
             <time datetime={c.date.toISOString()}>{fr(frDate(c.date))}</time>
@@ -84,43 +77,42 @@ const features = [
     </section>
   )}
 
-  <section aria-labelledby="plan-title">
-    <h2 class="course-section" id="plan-title"><Icon name="road-map-line" />Programme</h2>
+  <div class="path" aria-label="Programme">
     {pillars.map((p) => (
-      <div class="course-pillar">
-        {p.label && <p class="course-pillar__label">{fr(p.label)}</p>}
-        <div class="course-chapters">
-          {p.groups.map((g) => (
-            <Card className="chapter-card" data-chapter={g.chapter.id}>
-              <CardHeader className="chapter-card__head">
-                <span class="chapter-card__num">{g.chapter.number}</span>
-                <div class="chapter-card__titles">
-                  <h3 class="chapter-card__title">{fr(g.chapter.title)}</h3>
-                  <p class="chapter-card__meta">
-                    {g.chapter.tag && <span>{fr(g.chapter.tag)}</span>}
-                    {g.chapter.duration && <span><Icon name="time-line" />{fr(g.chapter.duration)}</span>}
-                    <span data-chapter-count>{fr(`0 / ${g.topics.length}`)}</span>
-                  </p>
-                </div>
-              </CardHeader>
-              <CardContent className="chapter-card__body">
-                <ol class="chapter-card__topics">
-                  {g.topics.map((t) => (
-                    <li>
-                      <a class="chapter-topic" href={topicUrl(course.id, t.data.id)} data-topic={t.data.id}>
-                        <TopicStatus kind={t.data.kind} />
-                        <span class="chapter-topic__title">{fr(t.data.title)}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
+      <section class="path__pillar">
+        {p.name && (
+          <h2 class="path__pillar-title">
+            {p.tag && <span class="path__pillar-tag">{fr(p.tag)}</span>}
+            {fr(p.name)}
+          </h2>
+        )}
+        {p.groups.map((g) => (
+          <section class="step" data-chapter={g.chapter.id} aria-labelledby={`step-${g.chapter.number}`}>
+            <span class="step__num" aria-hidden="true">
+              <span class="step__digit">{g.chapter.number}</span>
+              <Icon name="check-line" class="step__check" />
+            </span>
+            <h3 class="step__title" id={`step-${g.chapter.number}`}>{fr(g.chapter.title)}</h3>
+            <p class="step__meta">
+              {g.chapter.duration && <span><Icon name="time-line" />{fr(g.chapter.duration)}</span>}
+              <span data-chapter-count>{fr(`0 / ${g.topics.length}`)}</span>
+            </p>
+            <ul class="step__topics">
+              {g.topics.map((t) => (
+                <li>
+                  <a class="step__topic" href={topicUrl(course.id, t.data.id)} data-topic={t.data.id}>
+                    <TopicStatus kind={t.data.kind} />
+                    <span class="step__topic-title">{fr(t.data.title)}</span>
+                    <small class="step__kind">{kindLabel[t.data.kind]}</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </section>
     ))}
-  </section>
+  </div>
 </CourseLayout>
 
 <script>
@@ -130,28 +122,27 @@ const features = [
     const p = load(index);
     const ids = Object.keys(index.revs);
     const done = ids.filter((id) => stateOf(index, p, id) !== "todo").length;
-    document.querySelector("[data-done-count]")!.textContent = String(done);
-    const bar = document.querySelector<HTMLElement>("[data-progress-bar]");
     const pct = ids.length ? Math.round((100 * done) / ids.length) : 0;
-    bar?.setAttribute("aria-valuenow", String(pct));
-    const fill = bar?.querySelector<HTMLElement>('[data-slot="progress-indicator"]');
-    if (fill) fill.style.width = `${pct}%`;
+    document.querySelector("[data-done-count]")!.textContent = String(done);
+    document.querySelector<HTMLElement>("[data-course-head]")?.style.setProperty("--done", `${pct}%`);
+    document.querySelector("[data-progress]")?.setAttribute("aria-valuenow", String(pct));
 
-    // Topic rows: status icon; chapter cards: done / total.
-    document.querySelectorAll<HTMLElement>(".chapter-topic").forEach((a) => {
+    // Topic rows: status icon. Steps: done / total, complete, and the one to work on now.
+    document.querySelectorAll<HTMLElement>(".step__topic").forEach((a) => {
       a.dataset.state = stateOf(index, p, a.dataset.topic!);
     });
-    document.querySelectorAll<HTMLElement>(".chapter-card").forEach((card) => {
-      const rows = [...card.querySelectorAll<HTMLElement>(".chapter-topic")];
+    const nextId = ids.find((id) => stateOf(index, p, id) !== "done");
+    document.querySelectorAll<HTMLElement>(".step").forEach((step) => {
+      const rows = [...step.querySelectorAll<HTMLElement>(".step__topic")];
       const n = rows.filter((r) => r.dataset.state !== "todo").length;
-      const counter = card.querySelector("[data-chapter-count]");
+      const counter = step.querySelector("[data-chapter-count]");
       if (counter) counter.textContent = `${n} / ${rows.length}`;
-      card.dataset.complete = String(n === rows.length);
+      step.dataset.complete = String(n === rows.length);
+      if (done > 0 && rows.some((r) => r.dataset.topic === nextId)) step.dataset.current = "true";
     });
 
     // "Reprendre" once the student has started: first topic not done.
     const resume = document.querySelector<HTMLAnchorElement>("[data-resume]");
-    const nextId = ids.find((id) => stateOf(index, p, id) !== "done");
     if (resume && done > 0 && nextId) {
       resume.querySelector("[data-resume-label]")!.textContent = "Reprendre le cours";
       resume.href = resume.href.replace(/[^/]+\/$/, `${nextId}/`);

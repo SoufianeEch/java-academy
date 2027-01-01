@@ -123,7 +123,7 @@
   margin: 0 auto;
   padding: 36px 40px 96px;
 }
-.reading--wide { max-width: 1120px; }
+.reading--wide { max-width: 980px; }
 
 /* ---------- Narrow screens: sidebar becomes a drawer ---------- */
 @media (max-width: 900px) {
@@ -156,3 +156,8 @@
 
 /* Remix icons default size. */
 .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+
+/* Overview pages (course home): the page is the plan, so no sidebar and no drawer button. */
+.shell[data-sidebar="off"] { grid-template-columns: minmax(0, 1fr); }
+.shell[data-sidebar="off"] .sidebar,
+.shell[data-sidebar="off"] .topbar__menu { display: none; }

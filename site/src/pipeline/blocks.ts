@@ -16,7 +16,7 @@ import { figureHtml, escapeHtml } from "./figure";
 import { frenchTypography as fr } from "./typography";
 import { iconSvg } from "../lib/icons";
 
-export type PackId = "core" | "figure" | "math" | "selfcheck";
+export type PackId = "core" | "figure" | "math" | "selfcheck" | "carousel";
 
 /** Site root for repo assets (assets/…): the courses live under <root>cours/, the old site's assets at <root>assets/. */
 const ASSET_ROOT = (process.env.SITE_BASE || "/cours/").replace(/cours\/$/, "");
@@ -108,10 +108,13 @@ export const FENCES: Record<string, FenceBlock> = {
       return figureHtml({ kind: "diagram", title, label: meta.label, body: svg, id: meta.id });
     },
   },
-  /** Official PDF pages (snapshots under assets/). One `path | caption` per line. Admin flag: sourceSnapshots. */
+  /**
+   * Official PDF pages (snapshots under assets/). One `path | caption` per line. Admin flag: sourceSnapshots.
+   * Rendered as the shadcn Carousel (carousel pack: fade + scale between pages); without JS it is a swipeable row.
+   */
   source: {
     kind: "fence",
-    pack: "core",
+    pack: "carousel",
     feature: "sourceSnapshots",
     render(source, meta) {
       const items = source.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
@@ -123,10 +126,30 @@ export const FENCES: Record<string, FenceBlock> = {
       });
       if (!items.length) throw new Error("```source: no pages listed");
       const title = fr(meta.title || "Document officiel");
-      const figures = items.map((it) =>
-        `<figure class="sources__page"><a href="${escapeHtml(it.src)}" target="_blank" rel="noopener"><img src="${escapeHtml(it.src)}" alt="${escapeHtml(it.caption || title)}" loading="lazy" decoding="async"></a>${it.caption ? `<figcaption>${escapeHtml(it.caption)}</figcaption>` : ""}</figure>`,
+      const n = items.length;
+      // Same DOM and classes as the shadcn Carousel (components/ui/carousel.tsx); the carousel pack drives it with
+      // Embla (the engine the shadcn component wraps) plus Embla's fade plugin. Layout follows the old page's viewer.
+      const slides = items.map((it, i) =>
+        `<div class="ui-carousel-item ui-carousel-item--x sources__slide" data-slot="carousel-item" role="group" aria-roledescription="diapositive" aria-label="${i + 1}\u00A0sur\u00A0${n}" data-caption="${escapeHtml(it.caption)}">` +
+        `<a class="sources__zoom" href="${escapeHtml(it.src)}" target="_blank" rel="noopener" title="Ouvrir en taille réelle"><img src="${escapeHtml(it.src)}" alt="${escapeHtml(it.caption || title)}" loading="lazy" decoding="async"></a>` +
+        `</div>`,
       ).join("");
-      return `<details class="sources"><summary class="sources__summary"><span class="sources__badge">${iconSvg("file-pdf-2-line")}PDF officiel</span>${escapeHtml(title)}<span class="sources__count">${items.length}\u00A0page${items.length > 1 ? "s" : ""}</span></summary><div class="sources__grid">${figures}</div></details>`;
+      const btn = (dir: "previous" | "next", label: string, icon: string) =>
+        `<button type="button" class="ui-button group/button ui-button--variant-outline ui-button--size-icon-sm ui-carousel-${dir} ui-carousel-${dir}--x" data-slot="carousel-${dir}" data-carousel-${dir}>${iconSvg(icon)}<span class="visually-hidden">${label}</span></button>`;
+      const thumbs = items.slice(0, 3).map((it) => `<img src="${escapeHtml(it.src)}" alt="" loading="lazy" decoding="async">`).join("");
+      const carousel =
+        `<div class="ui-carousel sources__carousel" data-slot="carousel" data-carousel role="region" aria-roledescription="carrousel" aria-label="${escapeHtml(title)}" tabindex="0">` +
+        `<div class="ui-carousel__viewport" data-slot="carousel-content"><div class="ui-carousel__track ui-carousel__track--x">${slides}</div></div>` +
+        (n > 1 ? btn("previous", "Diapositive précédente", "arrow-left-s-line") + btn("next", "Diapositive suivante", "arrow-right-s-line") : "") +
+        `</div>`;
+      const below =
+        `<p class="sources__caption" data-carousel-caption aria-live="polite">${escapeHtml(items[0].caption)}</p>` +
+        (n > 1 ? `<p class="sources__counter" data-carousel-count>1\u00A0/\u00A0${n}</p>` : "");
+      return `<details class="sources"><summary class="sources__summary">` +
+        `<span class="sources__badge">${iconSvg("file-pdf-2-line")}PDF officiel</span>` +
+        (n > 1 ? `<span class="sources__thumbs" aria-hidden="true">${thumbs}</span>` : "") +
+        `<span class="sources__title">${escapeHtml(title)}</span><span class="sources__count">${n}\u00A0page${n > 1 ? "s" : ""}</span></summary>` +
+        `<div class="sources__body">${carousel}${below}</div></details>`;
     },
   },
   lp2d: { kind: "fence", pack: "math", render: mathVisual("lp2d") },

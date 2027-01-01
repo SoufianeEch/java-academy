@@ -38,6 +38,9 @@ Astro 7 + Sätteri Markdown. Static output, served under `/cours/` (Railway) or 
 - Light/dark: follows the device, remembered toggle (`components/ThemeToggle.astro`, `scripts/appearance.ts`), same keys
   and daylight/obsidian pair as the old pages; an admin-enforced palette wins. Element resets live in `@layer base`
   (an unlayered rule once hid the primary button label).
+- Interactive shadcn components inside Markdown (e.g. the ```source carousel): the pipeline emits the component's exact
+  DOM (`data-slot`s + `ui-*` classes from `components/ui/*.css`) and a pack drives it with the same engine (Embla for
+  Carousel). Add components with `yes n | npx shadcn add <name>` so the CLI never overwrites migrated files.
 - The public home is the course wheel (`src/pages/index.astro`), served at `/` when the site is built (`server/http.js`,
   `build-site.js --home`). Keep its duties: projects.json, admin catalogue, telemetry pings, reviews link.
 - French typography is automatic (`src/pipeline/typography.ts`): no-break spaces before ? ! ; : » and inside/after
