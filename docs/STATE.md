@@ -11,6 +11,11 @@
   review chips taller with an edge fade, accent-text contrast AA, snow fades behind dialogs, scripts deferred on course pages.
 - Tooling: `scripts/stamp-assets.js` (content-hash cache busters), `scripts/check-pages.js` (shared shell consistency).
 
+## Astro course site (site/, branch feat/modular-platform)
+- RO course fully migrated and rewritten (24 topics, grounded in resources/ro, results re-derived); served at /cours/ro/.
+  Old recherche-operationnelle.html is still live and not redirected yet: waiting for the owner's review of the whole course.
+- Plan and decisions: docs/PLATFORM-AUDIT.md. Rules: site/AGENTS.md. Next courses: UML, then BDD, then Java.
+
 ## Not done / next
 - Not ported on purpose: the old admin's local Railway CLI actions and archived-reviews merge.
 - Course pages still repeat one HTML head/tail per page (guarded by `check:pages`, not yet generated from one template).
