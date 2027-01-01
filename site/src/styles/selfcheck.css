@@ -3,7 +3,8 @@
 .selfcheck__list { margin: 0; padding-left: 1.4em; }
 .selfcheck__question + .selfcheck__question { margin-top: 18px; }
 .selfcheck__question > p:first-child { margin: 0 0 8px; font-weight: 500; color: var(--text); }
-.selfcheck__options { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.selfcheck__options,
+.prose li > .selfcheck__options { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 .selfcheck__option {
   position: relative;

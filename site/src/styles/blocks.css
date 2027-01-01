@@ -71,6 +71,13 @@
 /* PDF pages: the shadcn Carousel (ui-carousel*, components/ui/carousel.css) as a row of cards that snap to the
    centre, neighbours peeking at the edges. Arrows + counter under the row, caption below, thumbnails in the header. */
 .sources__title { min-width: 0; }
+/* Narrow: badge, thumbnails and page count on one line, the title under them. */
+@media (max-width: 640px) {
+  .sources__summary { display: grid; grid-template-columns: auto auto 1fr; gap: 8px 10px; }
+  .sources__count { grid-column: 3; grid-row: 1; justify-self: end; }
+  .sources__title { grid-column: 1 / -1; }
+  .sources__body { padding-top: 4px; }
+}
 .sources__thumbs { position: relative; flex: none; width: 44px; height: 24px; }
 .sources__thumbs img {
   position: absolute;
@@ -111,7 +118,6 @@
   background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
   -webkit-user-drag: none;
 }
 /* Without JS: the same row, scrolled natively with snap points. */
