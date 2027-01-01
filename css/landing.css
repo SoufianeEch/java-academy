@@ -401,6 +401,20 @@ html.landing body {
   .lp-aside { display: none; }
 }
 
+/* Keep the footer clear of the vertical rail and give touch targets room (WCAG 2.5.8 / 44px guidance). */
+@media (max-width: 560px) {
+  .lp { column-gap: 20px; }
+}
+
+@media (pointer: coarse) {
+  .lp-foot a,
+  .lp-foot button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-height: 420px) {
   .lp-aside,
   .lp-foot { display: none; }

@@ -656,6 +656,10 @@ html.reviews-doc body.reviews-page {
     -webkit-overflow-scrolling: touch;
     gap: 6px;
     padding-bottom: 1px;
+    /* Fade the right edge so it is clear the row scrolls. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    padding-right: 28px;
   }
   .rv-chips::-webkit-scrollbar {
     display: none;
@@ -663,7 +667,8 @@ html.reviews-doc body.reviews-page {
   .rv-chip {
     flex: 0 0 auto;
     white-space: nowrap;
-    padding: 6px 11px;
+    padding: 0 12px;
+    min-height: 36px;
     font-size: 12.5px;
   }
   .rv-textarea {
