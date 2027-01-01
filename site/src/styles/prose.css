@@ -194,3 +194,12 @@ h3 .heading__num { min-width: 4em; font-size: 0.82em; }
   .topic-nav { grid-template-columns: 1fr; }
   .topic-nav__link--next { grid-column: 1; }
 }
+
+/* Icons in the topic chrome */
+.objectives__title { display: flex; align-items: center; gap: 6px; }
+.objectives__title .icon { width: 16px; height: 16px; color: var(--accent); }
+.topic-nav__hint { display: inline-flex; align-items: center; gap: 4px; }
+.topic-nav__link--next .topic-nav__hint { justify-content: flex-end; }
+.topic-nav__hint .icon { width: 14px; height: 14px; }
+.topic-foot__done .icon { width: 16px; height: 16px; }
+.topic-foot__done[aria-pressed="true"] .icon { color: var(--green); }

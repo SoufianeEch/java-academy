@@ -1,5 +1,8 @@
 /* Reset + document defaults. Colors, fonts and radii come from css/tokens.css (repo root), so every palette
    the admin can select applies here unchanged. */
+/* Element-level defaults live in the base layer so components (shadcn, in the components layer) always win:
+   an unlayered `a { color }` made the primary button's label invisible. */
+@layer base {
 *,
 *::before,
 *::after { box-sizing: border-box; }
@@ -28,6 +31,7 @@ button { cursor: pointer; }
 a { color: var(--accent); text-underline-offset: 2px; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+}
 
 .visually-hidden {
   position: absolute !important;

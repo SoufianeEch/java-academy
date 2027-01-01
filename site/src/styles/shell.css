@@ -108,15 +108,7 @@
 .sidebar__topic a[aria-current="page"] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
 
 /* Progress state, set by the progress script (data-state on the <li>) */
-.sidebar__state {
-  flex: none;
-  width: 14px; height: 14px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 50%;
-}
-.sidebar__topic[data-state="done"] .sidebar__state { border-color: var(--green); background: var(--green); box-shadow: inset 0 0 0 2px var(--surface); }
-.sidebar__topic[data-state="updated"] .sidebar__state { border-color: var(--amber); background: var(--amber); box-shadow: inset 0 0 0 2px var(--surface); }
-.sidebar__badge {
+.sidebar__topic[data-state="done"] .sidebar__topic[data-state="updated"] .sidebar__badge {
   margin-left: auto;
   flex: none;
   font-size: 11px;
@@ -131,6 +123,7 @@
   margin: 0 auto;
   padding: 36px 40px 96px;
 }
+.reading--wide { max-width: 1120px; }
 
 /* ---------- Narrow screens: sidebar becomes a drawer ---------- */
 @media (max-width: 900px) {
@@ -149,3 +142,17 @@
   .shell[data-drawer="open"] .sidebar { transform: none; }
   .reading { padding: 24px 16px 80px; }
 }
+
+/* Topic marker (components/TopicStatus.astro): kind icon by default, status icon once known (data-state on an ancestor). */
+.topic-status { position: relative; display: inline-grid; flex: none; width: 16px; height: 16px; color: var(--text-muted); }
+.topic-status__icon { grid-area: 1 / 1; display: none; }
+.topic-status__icon .icon { width: 16px; height: 16px; }
+.topic-status__icon--todo,
+[data-state="todo"] .topic-status__icon--todo { display: inline-flex; }
+[data-state="done"] .topic-status__icon--todo,
+[data-state="updated"] .topic-status__icon--todo { display: none; }
+[data-state="done"] .topic-status__icon--done { display: inline-flex; color: var(--green); }
+[data-state="updated"] .topic-status__icon--updated { display: inline-flex; color: var(--amber); }
+
+/* Remix icons default size. */
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }

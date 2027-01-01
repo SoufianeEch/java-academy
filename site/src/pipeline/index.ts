@@ -14,6 +14,7 @@ import { defineMdastPlugin } from "satteri";
 import { DIRECTIVES, FENCES } from "./blocks";
 import { numberingPlugin, type Num } from "./numbering";
 import { frenchTypography } from "./typography";
+import { iconSvg } from "../lib/icons";
 
 const numOf = (node: unknown, key: string): Num | undefined => (node as { data?: { la?: Record<string, Num> } }).data?.la?.[key];
 /**
@@ -181,12 +182,14 @@ const directivePlugin = defineMdastPlugin({
     const titleTag = block.collapsible ? "summary" : "p";
     const titleClass = block.collapsible ? "block__summary" : "block__title";
 
+    const iconNode = block.icon ? { type: "html", value: iconSvg(block.icon, "icon block__icon") } : null;
     if (label) {
       ctx.setField(label as never, "data", { hName: titleTag, hProperties: { className: [titleClass] } });
+      if (iconNode) ctx.prependChild(label as never, iconNode as never);
     } else if (block.title) {
       const firstTable = node.name === "simplex" ? children.find((c) => c.type === "table") : undefined;
       const n = firstTable ? numOf(firstTable, "tab") : undefined;
-      ctx.prependChild(node, { type: "paragraph", data: { hName: titleTag, hProperties: { className: [titleClass] } }, children: [{ type: "text", value: n ? `Tableau ${n.label} · ${block.title}` : block.title }] } as never);
+      ctx.prependChild(node, { type: "paragraph", data: { hName: titleTag, hProperties: { className: [titleClass] } }, children: [...(iconNode ? [iconNode] : []), { type: "text", value: n ? `Tableau ${n.label} · ${block.title}` : block.title }] } as never);
     }
 
     const attrs = node.attributes ?? {};

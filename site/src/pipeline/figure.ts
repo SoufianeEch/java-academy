@@ -12,22 +12,14 @@
  * figure pack's script runs (`.figure--ready`), so a student without JS never sees dead buttons.
  */
 import { frenchTypography } from "./typography";
+import { iconSvg } from "../lib/icons";
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
-const ICON = {
-  minus: '<path d="M5 12h14"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  fit: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>',
-  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
-  download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
-};
-
-function toolButton(action: string, label: string, icon: keyof typeof ICON): string {
-  return `<button type="button" class="figure__tool" data-figure-action="${action}" aria-label="${label}" title="${label}">` +
-    `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[icon]}</svg></button>`;
+function toolButton(action: string, label: string, icon: string): string {
+  return `<button type="button" class="figure__tool" data-figure-action="${action}" aria-label="${label}" title="${label}">${iconSvg(icon)}</button>`;
 }
 
 export type FigureInput = {
@@ -47,11 +39,11 @@ export function figureHtml({ kind, title, label, body, controls, note, id, hook 
   const idAttr = id ? ` id="${escapeHtml(id)}"` : "";
   const tools =
     `<span class="figure__tools" role="group" aria-label="Outils de la figure">` +
-    toolButton("zoom-out", "Réduire", "minus") +
-    toolButton("zoom-in", "Agrandir", "plus") +
-    toolButton("fit", "Ajuster à la largeur", "fit") +
-    toolButton("fullscreen", "Plein écran", "expand") +
-    toolButton("export", "Télécharger en SVG", "download") +
+    toolButton("zoom-out", "Réduire", "zoom-out-line") +
+    toolButton("zoom-in", "Agrandir", "zoom-in-line") +
+    toolButton("fit", "Ajuster à la largeur", "collapse-diagonal-line") +
+    toolButton("fullscreen", "Plein écran", "fullscreen-line") +
+    toolButton("export", "Télécharger en SVG", "download-2-line") +
     `</span>`;
   // One line per part, no blank lines: the Markdown pipeline keeps a single raw HTML block intact.
   return [

@@ -11,6 +11,9 @@ import "../styles/figure.css";
 import "../styles/selfcheck.css";
 import { courseIndex, courseUrl, groupByChapter, topicUrl, url, type Course, type Topic } from "../lib/courses";
 import { Button } from "@/components/ui/button";
+import Icon from "../components/Icon.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import TopicStatus from "../components/TopicStatus.astro";
 import { frenchTypography as fr } from "../pipeline/typography";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
@@ -21,8 +24,10 @@ interface Props {
   topics: Topic[];
   currentTopicId?: string;
   packs?: string[];
+  /** Wider column for overview pages (the course home); topics keep the reading measure. */
+  wide?: boolean;
 }
-const { title, description, course, topics, currentTopicId, packs = [] } = Astro.props;
+const { title, description, course, topics, currentTopicId, packs = [], wide = false } = Astro.props;
 const groups = groupByChapter(course, topics);
 const pillarOf = (chapterId: string) => course.data.pillars.find((p) => p.chapters.includes(chapterId));
 const index = courseIndex(course, topics);
@@ -33,7 +38,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
   <div class="shell" data-shell>
     <header class="topbar">
       <Button variant="ghost" size="icon" className="topbar__menu" aria-label="Programme du cours" aria-expanded="false" aria-controls="sidebar" data-drawer-toggle>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        <Icon name="menu-line" />
       </Button>
       <a class="topbar__brand" href={url("")}><span class="topbar__mark" aria-hidden="true">L</span><span class="topbar__name">Learn Academy</span></a>
       <Breadcrumb className="topbar__trail">
@@ -50,6 +55,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
         </BreadcrumbList>
       </Breadcrumb>
       <span class="topbar__spacer"></span>
+      <ThemeToggle />
     </header>
 
     <nav class="sidebar" id="sidebar" aria-label="Programme du cours">
@@ -69,7 +75,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
                 {g.topics.map((t) => (
                   <li class="sidebar__topic" data-topic={t.data.id} data-state="todo">
                     <a href={topicUrl(course.id, t.data.id)} aria-current={t.data.id === currentTopicId ? "page" : undefined}>
-                      <span class="sidebar__state" aria-hidden="true"></span>
+                      <TopicStatus kind={t.data.kind} />
                       <span>{fr(t.data.title)}</span>
                       <span class="sidebar__badge">Mis à jour</span>
                     </a>
@@ -83,7 +89,7 @@ const chapterInfo = course.data.chapters.find((c) => c.id === currentChapter);
     </nav>
 
     <main class="main" id="content" data-packs={packs.join(" ")}>
-      <div class="reading">
+      <div class:list={["reading", { "reading--wide": wide }]}>
         <slot />
       </div>
     </main>

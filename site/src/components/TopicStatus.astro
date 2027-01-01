@@ -1,0 +1,20 @@
+---
+/**
+ * Topic marker used in the sidebar and on the course home: a kind icon (lesson, TD, exam) that the progress script
+ * swaps for a status icon by setting data-state on the parent link (todo | done | updated). All icons are rendered;
+ * CSS shows the right one, so there is no client-side icon code.
+ */
+import Icon from "./Icon.astro";
+
+interface Props {
+  kind: "lesson" | "td" | "exam";
+}
+const { kind } = Astro.props;
+const kindIcon = { lesson: "book-open-line", td: "pencil-ruler-2-line", exam: "award-line" }[kind];
+const kindLabel = { lesson: "Leçon", td: "TD", exam: "Examen" }[kind];
+---
+<span class="topic-status" title={kindLabel}>
+  <span class="topic-status__icon topic-status__icon--todo"><Icon name={kindIcon} /></span>
+  <span class="topic-status__icon topic-status__icon--done"><Icon name="checkbox-circle-fill" label="Terminé" /></span>
+  <span class="topic-status__icon topic-status__icon--updated"><Icon name="refresh-line" label="Mis à jour depuis votre lecture" /></span>
+</span>

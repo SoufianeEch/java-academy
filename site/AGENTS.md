@@ -33,6 +33,13 @@ Astro 7 + Sätteri Markdown. Static output, served under `/cours/` (Railway) or 
 - Math: inline `$…$` is capped at 60 characters (the build fails above). A PL or a system goes in a display block with
   `$$` on their own lines, written as `\begin{aligned}` (objective, then `s.c.` and one constraint per line).
 - Table caption: a paragraph starting with `: ` right after the table. Tables span the reading column.
+- Icons: Remix Icon only, inline SVG at build time: `<Icon name="book-2-line" />` in templates, `iconSvg()` in the
+  pipeline (block icons live in the registry, `icon:`). No icon fonts, no emoji or Unicode glyphs as icons.
+- Light/dark: follows the device, remembered toggle (`components/ThemeToggle.astro`, `scripts/appearance.ts`), same keys
+  and daylight/obsidian pair as the old pages; an admin-enforced palette wins. Element resets live in `@layer base`
+  (an unlayered rule once hid the primary button label).
+- The public home is the course wheel (`src/pages/index.astro`), served at `/` when the site is built (`server/http.js`,
+  `build-site.js --home`). Keep its duties: projects.json, admin catalogue, telemetry pings, reviews link.
 - French typography is automatic (`src/pipeline/typography.ts`): no-break spaces before ? ! ; : » and inside/after
   numbers. Any text a template renders from data goes through `frenchTypography()` too.
 - After changing anything in `src/pipeline/`, clear Astro's content cache (`rm -rf node_modules/.astro .astro/data-store.json`)

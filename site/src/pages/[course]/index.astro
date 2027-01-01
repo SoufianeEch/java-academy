@@ -1,9 +1,15 @@
 ---
-/** Course home: what the course covers, the chapter plan, and "Nouveautés" (what changed since you read it). */
+/** Course home: where the course stands for this student, then the plan, grouped by pillar. Short on text on purpose. */
 import CourseLayout from "../../layouts/CourseLayout.astro";
-import { allCourses, frDate, groupByChapter, topicsOf, topicUrl } from "../../lib/courses";
+import Icon from "../../components/Icon.astro";
+import TopicStatus from "../../components/TopicStatus.astro";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { allCourses, frDate, groupByChapter, topicsOf, topicUrl } from "../../lib/courses";
 import { frenchTypography as fr } from "../../pipeline/typography";
+import "../../styles/course-home.css";
 
 export async function getStaticPaths() {
   const paths = [];
@@ -15,128 +21,145 @@ const { course, topics } = Astro.props;
 const groups = groupByChapter(course, topics);
 const first = topics[0];
 const titleOf = Object.fromEntries(topics.map((t) => [t.data.id, t.data.title]));
-const changes = course.data.changelog.slice(0, 20).map((e) => ({ ...e, title: titleOf[e.topic] ?? e.topic, href: topicUrl(course.id, e.topic) }));
+const changes = course.data.changelog.slice(0, 8).map((e) => ({ ...e, title: titleOf[e.topic] ?? e.topic, href: topicUrl(course.id, e.topic) }));
 const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo", fixed: "Corrigé" };
+const minutes = (d?: string) => {
+  const m = /(\d+)\s*h\s*(\d+)?/.exec(d ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : 0;
+};
+const totalMin = course.data.chapters.reduce((s, c) => s + minutes(c.duration), 0);
+const totalLabel = totalMin ? `${Math.floor(totalMin / 60)} h${totalMin % 60 ? ` ${String(totalMin % 60).padStart(2, "0")}` : ""}` : "";
+const pillars = course.data.pillars.length
+  ? course.data.pillars.map((p) => ({ label: p.label, groups: groups.filter((g) => p.chapters.includes(g.chapter.id)) }))
+  : [{ label: "", groups }];
+const features = [
+  { icon: "line-chart-line", label: "Figures interactives" },
+  { icon: "file-pdf-2-line", label: "Documents officiels cités" },
+  { icon: "checkbox-circle-line", label: "Auto-évaluation à chaque sujet" },
+];
 ---
-<CourseLayout title={`${course.data.title} · Learn Academy`} description={course.data.description} course={course} topics={topics}>
-  <header class="topic-head">
-    <h1 class="topic-head__title">{course.data.title}</h1>
-    <p class="topic-head__meta"><span>{course.data.level}</span><span>{fr(`${course.data.chapters.length} chapitres · ${topics.length} sujets`)}</span></p>
-    <p class="course-lead">{fr(course.data.description)}</p>
-    {first && <a class={buttonVariants({ size: "lg" })} href={topicUrl(course.id, first.data.id)} data-resume>Commencer le cours</a>}
+<CourseLayout title={`${course.data.title} · Learn Academy`} description={course.data.description} course={course} topics={topics} wide>
+  <header class="course-hero">
+    <Badge variant="secondary" className="course-hero__level">{course.data.level}</Badge>
+    <h1 class="course-hero__title">{fr(course.data.title)}</h1>
+    <ul class="course-hero__stats">
+      <li><Icon name="book-2-line" />{fr(`${course.data.chapters.length} chapitres`)}</li>
+      <li><Icon name="file-list-3-line" />{fr(`${topics.length} sujets`)}</li>
+      {totalLabel && <li><Icon name="time-line" />{fr(totalLabel)}</li>}
+    </ul>
+    <p class="course-hero__lead">{fr(course.data.description)}</p>
   </header>
+
+  <Card className="course-progress" data-course-progress>
+    <CardContent className="course-progress__body">
+      <div class="course-progress__text">
+        <p class="course-progress__count"><span data-done-count>0</span> sur {topics.length} sujets terminés</p>
+        <Progress value={0} className="course-progress__bar" aria-label="Progression du cours" data-progress-bar />
+      </div>
+      {first && (
+        <a class={buttonVariants({ size: "lg" })} href={topicUrl(course.id, first.data.id)} data-resume>
+          <span data-resume-label>Commencer le cours</span><Icon name="arrow-right-line" />
+        </a>
+      )}
+    </CardContent>
+  </Card>
+
+  <ul class="course-features" aria-label="Dans ce cours">
+    {features.map((f) => <li><Icon name={f.icon} />{f.label}</li>)}
+  </ul>
 
   {changes.length > 0 && (
     <section class="course-news" aria-labelledby="news-title" data-news>
-      <h2 class="course-section-title" id="news-title">Nouveautés</h2>
-      <p class="course-news__hint" data-news-hint>Les changements qui concernent des sujets que vous avez déjà terminés apparaissent en premier.</p>
+      <h2 class="course-section" id="news-title"><Icon name="sparkling-2-line" />Nouveautés</h2>
       <ul class="course-news__list">
         {changes.map((c) => (
           <li class="course-news__item" data-topic={c.topic} data-rev={c.rev}>
-            <span class="course-news__kind">{kindLabel[c.kind]}</span>
-            <a href={c.href}>{c.title}</a>
+            <Badge variant="outline">{kindLabel[c.kind]}</Badge>
+            <a href={c.href}>{fr(c.title)}</a>
             <span class="course-news__note">{fr(c.note)}</span>
-            <time class="course-news__date" datetime={c.date.toISOString()}>{fr(frDate(c.date))}</time>
+            <time datetime={c.date.toISOString()}>{fr(frDate(c.date))}</time>
           </li>
         ))}
       </ul>
     </section>
   )}
 
-  {course.data.onboarding.length > 0 && (
-    <ol class="course-howto">
-      {course.data.onboarding.map((s) => <li><strong>{fr(s.title)}</strong> {fr(s.text)}</li>)}
-    </ol>
-  )}
-
   <section aria-labelledby="plan-title">
-    <h2 class="course-section-title" id="plan-title">Programme</h2>
-    <ol class="course-plan">
-      {groups.map((g) => (
-        <li class="course-plan__chapter">
-          <div class="course-plan__head">
-            <span class="course-plan__num">{g.chapter.number}</span>
-            <div>
-              <h3 class="course-plan__title">{fr(g.chapter.title)}</h3>
-              <p class="course-plan__desc">{fr(g.chapter.description)}</p>
-            </div>
-            {g.chapter.duration && <span class="course-plan__meta">{fr(g.chapter.duration)}</span>}
-          </div>
-          <ul class="course-plan__topics">
-            {g.topics.map((t) => <li><a href={topicUrl(course.id, t.data.id)}>{fr(t.data.title)}</a></li>)}
-          </ul>
-        </li>
-      ))}
-    </ol>
+    <h2 class="course-section" id="plan-title"><Icon name="road-map-line" />Programme</h2>
+    {pillars.map((p) => (
+      <div class="course-pillar">
+        {p.label && <p class="course-pillar__label">{fr(p.label)}</p>}
+        <div class="course-chapters">
+          {p.groups.map((g) => (
+            <Card className="chapter-card" data-chapter={g.chapter.id}>
+              <CardHeader className="chapter-card__head">
+                <span class="chapter-card__num">{g.chapter.number}</span>
+                <div class="chapter-card__titles">
+                  <h3 class="chapter-card__title">{fr(g.chapter.title)}</h3>
+                  <p class="chapter-card__meta">
+                    {g.chapter.tag && <span>{fr(g.chapter.tag)}</span>}
+                    {g.chapter.duration && <span><Icon name="time-line" />{fr(g.chapter.duration)}</span>}
+                    <span data-chapter-count>{fr(`0 / ${g.topics.length}`)}</span>
+                  </p>
+                </div>
+              </CardHeader>
+              <CardContent className="chapter-card__body">
+                <ol class="chapter-card__topics">
+                  {g.topics.map((t) => (
+                    <li>
+                      <a class="chapter-topic" href={topicUrl(course.id, t.data.id)} data-topic={t.data.id}>
+                        <TopicStatus kind={t.data.kind} />
+                        <span class="chapter-topic__title">{fr(t.data.title)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    ))}
   </section>
 </CourseLayout>
-
-<style>
-  .course-lead { margin: 0 0 18px; max-width: 64ch; font-size: 16px; line-height: 1.6; color: var(--text-secondary); }
-  .course-section-title { margin: 40px 0 12px; font-family: var(--font-display); font-size: 21px; font-weight: 500; }
-
-  .course-news { margin-top: 32px; }
-  .course-news__hint { margin: -4px 0 12px; font-size: 13px; color: var(--text-muted); }
-  .course-news__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .course-news__item {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 2px 12px;
-    align-items: baseline;
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-  }
-  .course-news__item[data-mine="1"] { border-color: var(--amber); background: var(--amber-soft); }
-  .course-news__kind { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-  .course-news__item a { font-weight: 500; color: var(--text); }
-  .course-news__note { grid-column: 2 / -1; font-size: 13.5px; color: var(--text-secondary); }
-  .course-news__date { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
-
-  .course-howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; counter-reset: step; }
-  .course-howto li { counter-increment: step; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); font-size: 14px; color: var(--text-secondary); }
-  .course-howto li::before { content: counter(step); display: block; margin-bottom: 6px; font-family: var(--font-display); font-size: 18px; color: var(--accent); }
-  .course-howto strong { display: block; color: var(--text); }
-
-  .course-plan { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .course-plan__chapter { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
-  .course-plan__head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; }
-  .course-plan__num { font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .course-plan__title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
-  .course-plan__desc { margin: 0; font-size: 14px; color: var(--text-secondary); }
-  .course-plan__meta { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
-  .course-plan__topics { margin: 12px 0 0 36px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
-  .course-plan__topics a { color: var(--text-secondary); }
-  .course-plan__topics a:hover { color: var(--accent); }
-  @media (max-width: 600px) {
-    .course-plan__head { grid-template-columns: auto 1fr; }
-    .course-plan__meta { grid-column: 2; }
-    .course-plan__topics { margin-left: 0; }
-    .course-news__item { grid-template-columns: 1fr; }
-    .course-news__note { grid-column: 1; }
-  }
-</style>
 
 <script>
   import { load, readIndex, stateOf } from "../../scripts/progress";
   const index = readIndex();
   if (index) {
     const p = load(index);
-    // Changes to topics the student already finished (and not re-read since) go first and are highlighted.
-    const list = document.querySelector(".course-news__list");
-    const items = [...document.querySelectorAll<HTMLElement>(".course-news__item")];
-    const mine = items.filter((li) => {
-      const done = p[li.dataset.topic!];
-      return done && done.rev < Number(li.dataset.rev) && stateOf(index, p, li.dataset.topic!) === "updated";
-    });
-    mine.forEach((li) => { li.dataset.mine = "1"; list?.prepend(li); });
-    // "Reprendre" instead of "Commencer" once the student has progress.
-    const resume = document.querySelector<HTMLAnchorElement>("[data-resume]");
     const ids = Object.keys(index.revs);
+    const done = ids.filter((id) => stateOf(index, p, id) !== "todo").length;
+    document.querySelector("[data-done-count]")!.textContent = String(done);
+    const bar = document.querySelector<HTMLElement>("[data-progress-bar]");
+    const pct = ids.length ? Math.round((100 * done) / ids.length) : 0;
+    bar?.setAttribute("aria-valuenow", String(pct));
+    const fill = bar?.querySelector<HTMLElement>('[data-slot="progress-indicator"]');
+    if (fill) fill.style.width = `${pct}%`;
+
+    // Topic rows: status icon; chapter cards: done / total.
+    document.querySelectorAll<HTMLElement>(".chapter-topic").forEach((a) => {
+      a.dataset.state = stateOf(index, p, a.dataset.topic!);
+    });
+    document.querySelectorAll<HTMLElement>(".chapter-card").forEach((card) => {
+      const rows = [...card.querySelectorAll<HTMLElement>(".chapter-topic")];
+      const n = rows.filter((r) => r.dataset.state !== "todo").length;
+      const counter = card.querySelector("[data-chapter-count]");
+      if (counter) counter.textContent = `${n} / ${rows.length}`;
+      card.dataset.complete = String(n === rows.length);
+    });
+
+    // "Reprendre" once the student has started: first topic not done.
+    const resume = document.querySelector<HTMLAnchorElement>("[data-resume]");
     const nextId = ids.find((id) => stateOf(index, p, id) !== "done");
-    if (resume && Object.keys(p).length && nextId) {
-      resume.textContent = "Reprendre le cours";
+    if (resume && done > 0 && nextId) {
+      resume.querySelector("[data-resume-label]")!.textContent = "Reprendre le cours";
       resume.href = resume.href.replace(/[^/]+\/$/, `${nextId}/`);
     }
+    // Changes to topics already finished come first.
+    const list = document.querySelector(".course-news__list");
+    document.querySelectorAll<HTMLElement>(".course-news__item").forEach((li) => {
+      if (stateOf(index, p, li.dataset.topic!) === "updated") { li.dataset.mine = "1"; list?.prepend(li); }
+    });
   }
 </script>

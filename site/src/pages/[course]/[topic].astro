@@ -8,6 +8,7 @@ import { frenchTypography as fr } from "../../pipeline/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Icon from "../../components/Icon.astro";
 
 export async function getStaticPaths() {
   const paths = [];
@@ -52,7 +53,7 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
         </Badge>
       </p>
       <Card size="sm" className="objectives">
-        <CardHeader><CardTitle className="objectives__title">Objectifs</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="objectives__title"><Icon name="focus-3-line" />Objectifs</CardTitle></CardHeader>
         <CardContent><ul class="objectives__list">{topic.data.objectives.map((o) => <li>{fr(o)}</li>)}</ul></CardContent>
       </Card>
     </header>
@@ -62,17 +63,17 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
     </div>
 
     <footer class="topic-foot">
-      <Button variant="outline" className="topic-foot__done" aria-pressed="false" data-mark-done>Marquer comme terminé</Button>
+      <Button variant="outline" className="topic-foot__done" aria-pressed="false" data-mark-done><Icon name="checkbox-circle-line" /><span data-done-label>Marquer comme terminé</span></Button>
       <p class="topic-nav__hint">{fr(`Mis à jour le ${frDate(topic.data.updated)}${topic.data.sources.length > 0 ? ` · Sources : ${topic.data.sources.join(", ")}` : ""}`)}</p>
       <nav class="topic-nav" aria-label="Sujets voisins">
         {prev && (
           <a class="topic-nav__link" href={topicUrl(course.id, prev.data.id)} rel="prev">
-            <span class="topic-nav__hint">Précédent</span><span class="topic-nav__title">{fr(prev.data.title)}</span>
+            <span class="topic-nav__hint"><Icon name="arrow-left-line" />Précédent</span><span class="topic-nav__title">{fr(prev.data.title)}</span>
           </a>
         )}
         {next && (
           <a class="topic-nav__link topic-nav__link--next" href={topicUrl(course.id, next.data.id)} rel="next">
-            <span class="topic-nav__hint">Suivant</span><span class="topic-nav__title">{fr(next.data.title)}</span>
+            <span class="topic-nav__hint">Suivant<Icon name="arrow-right-line" /></span><span class="topic-nav__title">{fr(next.data.title)}</span>
           </a>
         )}
       </nav>
@@ -93,7 +94,7 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
     if (!index) return;
     const state = stateOf(index, load(index), topicId);
     button.setAttribute("aria-pressed", String(state === "done"));
-    button.textContent = state === "done" ? "Terminé ✓" : state === "updated" ? "Marquer comme relu" : "Marquer comme terminé";
+    button.querySelector("[data-done-label]")!.textContent = state === "done" ? "Terminé" : state === "updated" ? "Marquer comme relu" : "Marquer comme terminé";
     badge.hidden = state !== "updated";
   }
   button.addEventListener("click", () => {
