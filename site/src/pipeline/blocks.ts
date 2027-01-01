@@ -110,7 +110,7 @@ export const FENCES: Record<string, FenceBlock> = {
   },
   /**
    * Official PDF pages (snapshots under assets/). One `path | caption` per line. Admin flag: sourceSnapshots.
-   * Rendered as the shadcn Carousel (carousel pack: fade + scale between pages); without JS it is a swipeable row.
+   * Rendered as the shadcn Carousel, a snap-scrolling row of cards (carousel pack); without JS the row scrolls natively.
    */
   source: {
     kind: "fence",
@@ -128,9 +128,9 @@ export const FENCES: Record<string, FenceBlock> = {
       const title = fr(meta.title || "Document officiel");
       const n = items.length;
       // Same DOM and classes as the shadcn Carousel (components/ui/carousel.tsx); the carousel pack drives it with
-      // Embla (the engine the shadcn component wraps) plus Embla's fade plugin. Layout follows the old page's viewer.
+      // Embla (the engine the shadcn component wraps) card row (neighbours peek, snap to the centre).
       const slides = items.map((it, i) =>
-        `<div class="ui-carousel-item ui-carousel-item--x sources__slide" data-slot="carousel-item" role="group" aria-roledescription="diapositive" aria-label="${i + 1}\u00A0sur\u00A0${n}" data-caption="${escapeHtml(it.caption)}">` +
+        `<div class="ui-carousel-item ui-carousel-item--x ui-carousel-item--card sources__slide" data-slot="carousel-item" role="group" aria-roledescription="diapositive" aria-label="${i + 1}\u00A0sur\u00A0${n}" data-caption="${escapeHtml(it.caption)}">` +
         `<a class="sources__zoom" href="${escapeHtml(it.src)}" target="_blank" rel="noopener" title="Ouvrir en taille réelle"><img src="${escapeHtml(it.src)}" alt="${escapeHtml(it.caption || title)}" loading="lazy" decoding="async"></a>` +
         `</div>`,
       ).join("");

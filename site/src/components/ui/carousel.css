@@ -12,6 +12,9 @@
   .ui-carousel-item { @apply min-w-0 shrink-0 grow-0 basis-full; }
   .ui-carousel-item--x { @apply pl-4; }
   .ui-carousel-item--y { @apply pt-4; }
+  /* Local variant: card row, the neighbours peek at the edges. */
+  .ui-carousel-item--card { flex-basis: 80%; }
+  @media (max-width: 640px) { .ui-carousel-item--card { flex-basis: 88%; } }
   .ui-carousel-previous, .ui-carousel-next { @apply absolute touch-manipulation rounded-full; }
   .ui-carousel-previous--x { @apply inset-y-0 -left-12 my-auto; }
   .ui-carousel-next--x { @apply inset-y-0 -right-12 my-auto; }

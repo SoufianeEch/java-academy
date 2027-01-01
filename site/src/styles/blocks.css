@@ -68,9 +68,8 @@
 .sources__badge { padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 11.5px; color: var(--text-secondary); }
 .sources__count { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 
-/* PDF pages: the shadcn Carousel (ui-carousel*, components/ui/carousel.css) in the old page's layout: a 560px stage
-   with the arrows either side, the caption under it, three stacked thumbnails in the header. Embla's fade plugin
-   cross-fades the pages; the selected page also scales up from 0.94. */
+/* PDF pages: the shadcn Carousel (ui-carousel*, components/ui/carousel.css) as a row of cards that snap to the
+   centre, neighbours peeking at the edges. Arrows + counter under the row, caption below, thumbnails in the header. */
 .sources__title { min-width: 0; }
 .sources__thumbs { position: relative; flex: none; width: 44px; height: 24px; }
 .sources__thumbs img {
@@ -88,12 +87,21 @@
 .sources__thumbs img:nth-child(2) { left: 6px; top: 2px; z-index: 2; }
 .sources__thumbs img:nth-child(3) { left: 12px; top: 3px; z-index: 1; }
 
-.sources__body { display: grid; justify-items: center; gap: 10px; padding: 8px 14px 16px; }
-.sources[open] .sources__body { animation: sources-reveal 180ms var(--ease-out); }
-@keyframes sources-reveal { from { opacity: 0; transform: translateY(-4px); } }
-.sources__carousel { width: min(100%, 560px); outline: none; border-radius: var(--radius-md); }
-.sources__carousel:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.sources__zoom { display: block; border-radius: var(--radius-md); cursor: zoom-in; }
+.sources__body {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "stage stage stage" "prev count next" "caption caption caption";
+  align-items: center;
+  gap: 10px 8px;
+  padding: 8px 0 16px;
+  overflow: hidden;
+}
+.sources__carousel { display: contents; }
+.sources__carousel .ui-carousel__viewport { grid-area: stage; width: 100%; padding-block: 4px 8px; outline: none; }
+.sources__carousel[data-ready] .ui-carousel__viewport { cursor: grab; }
+.sources__carousel[data-ready] .ui-carousel__viewport:active { cursor: grabbing; }
+.sources__slide { user-select: none; }
+.sources__zoom { display: block; border-radius: var(--radius-md); }
 .sources__slide img {
   display: block;
   width: 100%;
@@ -103,42 +111,27 @@
   background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
+  -webkit-user-drag: none;
 }
-.sources__carousel[data-ready] .sources__slide img { transform: scale(0.94); transition: transform 550ms var(--ease-out); }
-.sources__carousel[data-ready] .sources__slide[data-selected] img { transform: none; }
-/* Without JS: a swipeable row instead of a frozen first page. */
+/* Without JS: the same row, scrolled natively with snap points. */
 .sources__carousel:not([data-ready]) .ui-carousel__viewport { overflow-x: auto; scroll-snap-type: x mandatory; }
 .sources__carousel:not([data-ready]) .sources__slide { scroll-snap-align: center; }
-.sources__carousel .ui-carousel-previous,
-.sources__carousel .ui-carousel-next { background: var(--bg); }
-.sources__carousel .ui-carousel-previous:disabled,
-.sources__carousel .ui-carousel-next:disabled { opacity: 0.4; }
+.sources__carousel .ui-carousel-previous { grid-area: prev; position: static; margin: 0 0 0 14px; background: var(--bg); }
+.sources__carousel .ui-carousel-next { grid-area: next; position: static; margin: 0 14px 0 0; background: var(--bg); }
+.sources__carousel :is(.ui-carousel-previous, .ui-carousel-next):disabled { opacity: 0.4; }
 .sources__carousel :is(.ui-carousel-previous, .ui-carousel-next) .icon { width: 16px; height: 16px; }
+.sources__counter { grid-area: count; margin: 0; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
 .sources__caption {
-  width: min(100%, 560px);
+  grid-area: caption;
   min-height: calc(2 * 1.45em);
   margin: 0;
+  padding-inline: 14px;
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-secondary);
   text-align: center;
   text-wrap: balance;
-}
-.sources__counter { display: none; margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
-
-/* Narrow: arrows drop under the page, around the counter (the old mobile layout). */
-@media (max-width: 680px) {
-  .sources__body { grid-template-columns: 44px 1fr 44px; grid-template-areas: "stage stage stage" "prev count next" "caption caption caption"; align-items: center; }
-  .sources__carousel { display: contents; }
-  .sources__carousel .ui-carousel__viewport { grid-area: stage; width: 100%; }
-  .sources__carousel .ui-carousel-previous { grid-area: prev; position: static; margin: 0; }
-  .sources__carousel .ui-carousel-next { grid-area: next; position: static; margin: 0; justify-self: end; }
-  .sources__counter { display: block; grid-area: count; text-align: center; }
-  .sources__caption { grid-area: caption; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sources__carousel[data-ready] .sources__slide img { transition: none; transform: none; }
-  .sources[open] .sources__body { animation: none; }
 }
 
 /* Simplex tableau (:::simplex). Markers from the content become cell classes at build time. */
