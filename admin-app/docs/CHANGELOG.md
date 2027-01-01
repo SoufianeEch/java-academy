@@ -1,5 +1,8 @@
 # Changelog — admin console
 
+## 2027-01-01 · Round 4.1
+- Sidebar: brand mark aligned with the icon column when collapsed; labels clip instead of wrapping while the panel slides.
+
 ## 2027-01-01 · Round 4: building blocks, telemetry, full class migration
 - Architecture documented (`docs/ARCHITECTURE.md`, ADRs 0001–0004, `docs/BLOCKS.md`, `docs/ADDING-A-FEATURE.md`).
 - `src/blocks/`: Panel, StatGrid/StatCard (tweened numbers), TimeSeries (morphing charts), RankedBars, RowList, DataTable

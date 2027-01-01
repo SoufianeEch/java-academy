@@ -27,15 +27,16 @@
 .filter-bar__span { @apply ml-auto hidden text-xs text-muted-foreground @md:inline; }
 
 /* ---- sidebar ---- */
-.sidebar-brand { @apply flex items-center gap-2 px-2 py-1.5; }
-.sidebar-brand__mark { @apply grid size-7 shrink-0 place-items-center rounded-md border font-heading text-sm; }
-.sidebar-brand__text { @apply min-w-0 leading-tight group-data-[collapsible=icon]:hidden; }
+/* px-0 + size-8 mark: the mark sits on the same 32px column as the menu icons when collapsed. */
+.sidebar-brand { @apply flex items-center gap-2 py-1.5; }
+.sidebar-brand__mark { @apply grid size-8 shrink-0 place-items-center rounded-md border font-heading text-sm; }
+.sidebar-brand__text { @apply min-w-0 overflow-hidden whitespace-nowrap leading-tight group-data-[collapsible=icon]:hidden; }
 .sidebar-brand__name { @apply font-heading text-sm; }
 .sidebar-brand__target { @apply text-xs text-muted-foreground; }
 .sidebar-user { @apply flex items-center gap-1 group-data-[collapsible=icon]:flex-col; }
 .sidebar-user__trigger { @apply flex-1; }
 .sidebar-user__avatar { @apply grid size-7 shrink-0 place-items-center rounded-md bg-muted text-xs font-medium uppercase; }
-.sidebar-user__text { @apply min-w-0 flex-1 text-left leading-tight; }
+.sidebar-user__text { @apply min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left leading-tight; }
 .sidebar-user__name { @apply block truncate text-sm; }
 .sidebar-user__role { @apply block truncate text-xs text-muted-foreground; }
 .sidebar-user__chevron { @apply size-4 text-muted-foreground; }
@@ -47,3 +48,6 @@
 /* ---- theme toggle ---- */
 .theme-toggle__sun { @apply hidden size-4 dark:block; }
 .theme-toggle__moon { @apply size-4 dark:hidden; }
+
+/* While the panel slides, labels must clip, never wrap onto two lines. */
+[data-slot="sidebar"] [data-sidebar="menu-button"] > span:last-child { white-space: nowrap; }
