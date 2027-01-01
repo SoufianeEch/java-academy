@@ -8,9 +8,27 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { existsSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+/**
+ * Repository root (the folder holding js/core/diagram.js and features/manifest.json). Found by walking up, because
+ * this module runs both unbundled (Markdown pipeline) and bundled into Astro's prerender chunk, where its own path
+ * is somewhere else.
+ */
+function findRepo(): string {
+  for (const start of [path.dirname(fileURLToPath(import.meta.url)), process.cwd()]) {
+    let dir = start;
+    for (let i = 0; i < 8; i++) {
+      if (existsSync(path.join(dir, "js/core/diagram.js")) && existsSync(path.join(dir, "features/manifest.json"))) return dir;
+      const up = path.dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+  }
+  throw new Error("Cannot find the repository root (js/core/diagram.js + features/manifest.json) from site/");
+}
+export const REPO = findRepo();
 
 type DiagramEngine = { render(source: string): string; parse(source: string): unknown };
 type MathVisuals = { render(spec: unknown, fallbackTitle?: string): string };
