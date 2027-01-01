@@ -41,7 +41,7 @@ export type FenceBlock = {
   render(source: string, meta: FenceMeta): string | null;
 };
 
-export type FenceMeta = { title?: string; id?: string };
+export type FenceMeta = { title?: string; id?: string; label?: string };
 
 /* ----------------------------------------------------------------------------------------------------------
    Directive blocks. The vocabulary is the one the courses already use (piège, astuce, analogie…), plus the
@@ -88,7 +88,7 @@ function mathVisual(kind: string): FenceBlock["render"] {
     spec.type = kind;
     const parts = (mathVisuals() as unknown as { renderParts(s: unknown, t?: string): null | Record<string, string> }).renderParts(spec, meta.title);
     if (!parts) throw new Error(`\`\`\`${kind}: the math engine could not render this spec`);
-    return figureHtml({ kind: `math-${kind}`, title: meta.title || parts.title, body: parts.svg, controls: parts.controls, note: parts.note, id: meta.id, hook: "ro-visual-block" });
+    return figureHtml({ kind: `math-${kind}`, title: meta.title || parts.title, label: meta.label, body: parts.svg, controls: parts.controls, note: parts.note, id: meta.id, hook: "ro-visual-block" });
   };
 }
 
@@ -101,7 +101,7 @@ export const FENCES: Record<string, FenceBlock> = {
       if (!svg) throw new Error("```diagram: the diagram engine returned nothing (check the DSL)");
       const title = meta.title || /^\s*title:\s*(.+)$/m.exec(source)?.[1]?.trim();
       if (!title) throw new Error("```diagram: every diagram needs a title (title: … in the DSL or title=\"…\" on the fence)");
-      return figureHtml({ kind: "diagram", title, body: svg, id: meta.id });
+      return figureHtml({ kind: "diagram", title, label: meta.label, body: svg, id: meta.id });
     },
   },
   /** Official PDF pages (snapshots under assets/). One `path | caption` per line. Admin flag: sourceSnapshots. */

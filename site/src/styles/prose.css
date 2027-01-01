@@ -1,46 +1,46 @@
 /* Topic header + lesson prose. One body size and one color for paragraphs and lists (the old pages used
    14px grey paragraphs next to 15px dark list items). */
-.topic-head { margin-bottom: 28px; }
-.topic-head__eyebrow {
+.topic-head { display: grid; gap: 12px; margin-bottom: 32px; }
+/* Numbered, underlined topic title, as on the original course page (2.3 Forme standard…). */
+.topic-head__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 6px;
+}
+.topic-head__num {
+  margin-right: 12px;
+  font-family: var(--font-sans);
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.2em;
+  text-decoration: none;
+  display: inline-block;
+}
+.topic-head__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  margin: 0 0 10px;
-  font-size: 12.5px;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.topic-head__title {
-  margin: 0 0 14px;
-  font-family: var(--font-display);
-  font-size: clamp(24px, 3vw, 30px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.topic-head__updated {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--amber-soft);
-  color: var(--amber);
-  font-size: 12px;
-}
 .topic-head__updated[hidden] { display: none; }
 
-.objectives {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.objectives__title { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
-.objectives__list { margin: 0; padding-left: 20px; font-size: 14.5px; color: var(--text-prose); }
+.objectives { margin-top: 4px; }
+.objectives__title { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.objectives__list { margin: 0; padding-left: 20px; list-style: disc; font-size: 14.5px; line-height: 1.55; color: var(--text-prose); }
 .objectives__list li + li { margin-top: 2px; }
 
 .prose {
@@ -51,25 +51,41 @@
 .prose > * + * { margin-top: 1em; }
 .prose p, .prose ul, .prose ol { margin-bottom: 0; }
 .prose :is(ul, ol) { padding-left: 1.4em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li > ul { list-style: circle; }
 .prose li + li { margin-top: 0.3em; }
 .prose li > :is(ul, ol) { margin-top: 0.3em; }
 .prose strong { color: var(--text); font-weight: 600; }
 
 .prose h2 {
-  margin: 2.2em 0 0.6em;
+  margin: 2.4em 0 0.7em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--text);
 }
 .prose h3 {
-  margin: 1.8em 0 0.4em;
+  margin: 1.8em 0 0.5em;
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
 }
+/* Section number: a quiet column before the title (2.3.1). */
+.heading__num {
+  display: inline-block;
+  min-width: 3.2em;
+  margin-right: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.72em;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+h3 .heading__num { min-width: 4em; font-size: 0.82em; }
 .prose h2 + *, .prose h3 + * { margin-top: 0; }
 
 .prose code {
@@ -98,23 +114,42 @@
   color: var(--text-secondary);
 }
 
-/* Tables (Simplex tableaux, comparisons): scroll horizontally on small screens instead of overflowing. */
+/* Tables: booktabs rules (strong top and bottom, hairline under the header), sized to their content and numbered
+   like a paper ("Tableau 2.3.1"). Wide tables scroll inside their figure instead of overflowing the page. */
+.table-figure { margin: 1.6em 0; }
+.table-figure__caption, .block__title .caption__label { font-size: 13px; }
+.table-figure__caption { margin-bottom: 8px; color: var(--text-secondary); }
+.caption__label { font-weight: 600; color: var(--text); margin-right: 4px; }
+.table-figure__scroll { overflow-x: auto; max-width: 100%; }
 .prose table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
+  width: auto;
+  min-width: min(100%, 360px);
   border-collapse: collapse;
+  border-top: 1.5px solid var(--text);
+  border-bottom: 1.5px solid var(--text);
   font-size: 14px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
-.prose th, .prose td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-.prose th { font-weight: 600; color: var(--text); border-bottom-color: var(--border-strong); white-space: nowrap; }
-.prose tr:last-child td { border-bottom: 0; }
+.prose th, .prose td { padding: 7px 14px; text-align: left; vertical-align: top; }
+.prose th:first-child, .prose td:first-child { padding-left: 4px; }
+.prose thead th { border-bottom: 1px solid var(--border-strong); font-weight: 600; color: var(--text); white-space: nowrap; }
+.prose tbody tr + tr td { border-top: 1px solid var(--border); }
 
-/* Math: build-time KaTeX. Long display formulas scroll instead of overflowing. */
-.math-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
-.math-display .katex-display { margin: 0.6em 0; }
-.prose .katex { font-size: 1.05em; }
+/* Display equations: centred, numbered flush right like a paper; long ones scroll inside their row. */
+.equation {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  margin: 1.1em 0;
+}
+.equation__body { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.equation__body .katex-display { margin: 0; }
+.equation__num { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prose .katex { font-size: 1.04em; }
+/* An inline formula never breaks across lines (the build caps them at 60 characters, longer ones are display blocks). */
+.prose :not(.katex-display) > .katex { white-space: nowrap; }
 
 /* ---------- End of topic: mark done + prev/next ---------- */
 .topic-foot {
@@ -126,6 +161,7 @@
 }
 .topic-foot__done { justify-self: start; }
 .topic-foot__done[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+.topic-foot__done { justify-self: start; }
 .topic-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .topic-nav__link {
   display: grid;

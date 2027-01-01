@@ -59,7 +59,9 @@ r -> d : Interprétation
 
 :::definition[Fonction et inégalité linéaires]
 Une fonction $f(x_1, \dots, x_n)$ est **linéaire** si et seulement si elle s’écrit
-$$f(x_1, \dots, x_n) = c_1 x_1 + c_2 x_2 + \dots + c_n x_n \quad\text{avec } c_1, \dots, c_n \text{ des constantes.}$$
+$$
+f(x_1, \dots, x_n) = c_1 x_1 + c_2 x_2 + \dots + c_n x_n \quad\text{avec } c_1, \dots, c_n \text{ des constantes.}
+$$
 Pour toute fonction linéaire $f$ et toute constante $b$, les inégalités $f(x_1, \dots, x_n) \le b$ et $f(x_1, \dots, x_n) \ge b$ sont des **inégalités linéaires**.
 :::
 

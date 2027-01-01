@@ -5,6 +5,9 @@ import { satteri } from "@astrojs/markdown-satteri";
 import { fileURLToPath } from "node:url";
 import { coursePlugins } from "./src/pipeline/index.ts";
 
+import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
+
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 // Where the built courses live. Railway serves them at /cours/ (server.js); GitHub Pages (project site) sets
@@ -19,7 +22,7 @@ export default defineConfig({
   // below can forward it. Built pages are directories (/cours/ro/topic/index.html) and all links end with "/".
   build: { format: "directory" },
   devToolbar: { enabled: false },
-  integrations: [mdx()],
+  integrations: [mdx(), react()],
   markdown: {
     processor: satteri({
       features: { math: true, directive: true, gfm: true },
@@ -33,5 +36,7 @@ export default defineConfig({
       // The Node server also serves the repo's static assets (PDF snapshots under /assets).
       proxy: { "/api": { target: apiTarget, changeOrigin: true }, "/assets": { target: apiTarget, changeOrigin: true } },
     },
+
+    plugins: [tailwindcss()],
   },
 });

@@ -93,11 +93,24 @@ Une contrainte $\ge$ se traite en **retranchant** l’excédent ($-e_i$), pas en
 :::
 
 :::exercice[Mettre sous forme standard]
-$$\min\ Z = x_1 + x_2 \quad\text{s.c.}\quad 2x_1 + 4x_2 \ge 4,\quad x_1 + 7x_2 \ge 7,\quad x_1, x_2 \ge 0 \qquad \text{(TD 2, B.2)}$$
+$$
+\begin{aligned}
+&\min\ Z = x_1 + x_2 \\
+\text{s.c.}\quad & 2x_1 + 4x_2 \ge 4 \\
+& x_1 + 7x_2 \ge 7 \\
+& x_1, x_2 \ge 0 \qquad \text{(TD 2, B.2)}
+\end{aligned}
+$$
 
 ::::solution
 Les deux contraintes sont des $\ge$ à second membre positif : on retranche un excédent à chacune.
-$$2x_1 + 4x_2 - e_1 = 4, \qquad x_1 + 7x_2 - e_2 = 7, \qquad x_1, x_2, e_1, e_2 \ge 0.$$
+$$
+\begin{aligned}
+& 2x_1 + 4x_2 - e_1 = 4 \\
+& x_1 + 7x_2 - e_2 = 7 \\
+& x_1, x_2, e_1, e_2 \ge 0
+\end{aligned}
+$$
 Pour travailler en maximisation : $\max Z' = -x_1 - x_2$. Pour le Simplexe, le corrigé ajoute ensuite les artificielles $V_1$, $V_2$ : $2x_1 + 4x_2 - e_1 + V_1 = 4$ et $x_1 + 7x_2 - e_2 + V_2 = 7$.
 ::::
 :::

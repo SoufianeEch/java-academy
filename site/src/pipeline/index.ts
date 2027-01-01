@@ -12,6 +12,11 @@
 import katex from "katex";
 import { defineMdastPlugin } from "satteri";
 import { DIRECTIVES, FENCES } from "./blocks";
+import { numberingPlugin, type Num } from "./numbering";
+
+const numOf = (node: unknown, key: string): Num | undefined => (node as { data?: { la?: Record<string, Num> } }).data?.la?.[key];
+/** Longest inline formula allowed; longer ones wrap mid-expression and belong in a display block ($$ … $$). */
+const INLINE_MATH_MAX = 60;
 
 type Ctx = Parameters<NonNullable<Parameters<typeof defineMdastPlugin>[0]["math"]>>[1];
 type AnyNode = { type: string; children?: AnyNode[]; value?: string; checked?: boolean | null; data?: Record<string, unknown> } & Record<string, unknown>;
@@ -47,11 +52,18 @@ const mathPlugin = defineMdastPlugin({
   name: "la-math",
   inlineMath(node, ctx) {
     used(ctx, "math");
+    if (node.value.length > INLINE_MATH_MAX) {
+      throw new Error(`${where(ctx)}: inline formula too long (${node.value.length} chars): "${node.value.slice(0, 50)}…". Put it in a display block ($$ … $$) or split it.`);
+    }
     ctx.replaceNode(node, { raw: tex(node.value, false, ctx), mdxExpressions: false });
   },
   math(node, ctx) {
     used(ctx, "math");
-    ctx.replaceNode(node, { raw: `<div class="math-display">${tex(node.value, true, ctx)}</div>`, mdxExpressions: false });
+    const n = numOf(node, "eq");
+    const html = n
+      ? `<div class="equation" id="${n.id}"><div class="equation__body">${tex(node.value, true, ctx)}</div><span class="equation__num">(${n.label})</span></div>`
+      : `<div class="equation"><div class="equation__body">${tex(node.value, true, ctx)}</div></div>`;
+    ctx.replaceNode(node, { raw: html, mdxExpressions: false });
   },
 });
 
@@ -64,7 +76,8 @@ const fencePlugin = defineMdastPlugin({
     const meta = parseMeta(node.meta);
     let html: string | null;
     try {
-      html = block.render(node.value, { title: meta.title, id: meta.id });
+      const n = numOf(node, "fig");
+      html = block.render(node.value, { title: meta.title, id: meta.id ?? n?.id, label: n ? `Figure ${n.label}` : undefined });
     } catch (err) {
       throw new Error(`${where(ctx)}: ${(err as Error).message}`);
     }
@@ -113,9 +126,12 @@ function shapeSelfCheck(container: AnyNode, ctx: Ctx) {
 const SIMPLEX_MARKERS = new Set(["enter", "leave", "pivot", "min", "rhs", "ratio", "obj", "ok"]);
 
 /** :::simplex tables: `[pivot]$2$` → the cell gets class simplex__cell--pivot and the marker is removed. */
-function shapeSimplex(container: AnyNode, ctx: Ctx) {
+function shapeSimplex(container: AnyNode, ctx: Ctx, label?: AnyNode) {
   const tables = (container.children ?? []).filter((c) => c.type === "table");
   if (!tables.length) throw new Error(`${where(ctx)}: :::simplex needs a table`);
+  const n = numOf(tables[0], "tab");
+  if (n && label) ctx.prependChild(label as never, { raw: `<span class="caption__label">Tableau ${n.label}</span> `, mdxExpressions: false } as never);
+  if (n) ctx.setAttribute(container as never, "id", n.id);
   for (const table of tables) {
     ctx.setField(table as never, "data", { hName: "table", hProperties: { className: ["simplex__table"] } });
     table.children?.forEach((row, ri) => {
@@ -151,7 +167,9 @@ const directivePlugin = defineMdastPlugin({
     if (label) {
       ctx.setField(label as never, "data", { hName: titleTag, hProperties: { className: [titleClass] } });
     } else if (block.title) {
-      ctx.prependChild(node, { type: "paragraph", data: { hName: titleTag, hProperties: { className: [titleClass] } }, children: [{ type: "text", value: block.title }] } as never);
+      const firstTable = node.name === "simplex" ? children.find((c) => c.type === "table") : undefined;
+      const n = firstTable ? numOf(firstTable, "tab") : undefined;
+      ctx.prependChild(node, { type: "paragraph", data: { hName: titleTag, hProperties: { className: [titleClass] } }, children: [{ type: "text", value: n ? `Tableau ${n.label} · ${block.title}` : block.title }] } as never);
     }
 
     const attrs = node.attributes ?? {};
@@ -162,8 +180,33 @@ const directivePlugin = defineMdastPlugin({
     ctx.setField(node, "data", { hName: block.element, hProperties: props });
 
     if (node.name === "autoeval") shapeSelfCheck(node as unknown as AnyNode, ctx);
-    if (node.name === "simplex") shapeSimplex(node as unknown as AnyNode, ctx);
+    if (node.name === "simplex") shapeSimplex(node as unknown as AnyNode, ctx, label);
   },
 });
 
-export const coursePlugins = [mathPlugin, fencePlugin, directivePlugin];
+/** Plain tables become numbered figures: <figure class="table-figure"> with "Tableau 2.3.1" and an optional caption,
+ *  written as a paragraph starting with ": " right after the table (Pandoc style). Simplex tables are handled above. */
+const tablePlugin = defineMdastPlugin({
+  name: "la-tables",
+  table(node, ctx) {
+    const n = numOf(node, "tab");
+    if (!n) return;
+    const parent = ctx.parent(node) as unknown as AnyNode | undefined;
+    if (parent?.type === "containerDirective" && (parent as { name?: string }).name === "simplex") return;
+    const siblings = (parent?.children ?? []) as AnyNode[];
+    const next = siblings[siblings.indexOf(node as unknown as AnyNode) + 1];
+    let caption = "";
+    if (next?.type === "paragraph") {
+      const text = ctx.textContent(next as never);
+      if (text.startsWith(": ")) {
+        caption = text.slice(2).trim();
+        ctx.removeNode(next as never);
+      }
+    }
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+    const open = `<figure class="table-figure" id="${n.id}"><figcaption class="table-figure__caption"><span class="caption__label">Tableau ${n.label}</span>${caption ? ` ${esc(caption)}` : ""}</figcaption><div class="table-figure__scroll">`;
+    ctx.replaceNode(node, [{ raw: open, mdxExpressions: false }, node as never, { raw: "</div></figure>", mdxExpressions: false }] as never);
+  },
+});
+
+export const coursePlugins = [numberingPlugin, mathPlugin, fencePlugin, directivePlugin, tablePlugin];

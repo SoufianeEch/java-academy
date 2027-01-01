@@ -66,7 +66,14 @@ $e_2$ devrait entrer (coefficient $4 > 0$), mais sa colonne ne contient que des 
 
 Le cours ajoute à l’exemple de l’usine une troisième contrainte, **redondante** : $x_1 \le 4{,}5$.
 
-$$\max Z = 3x_1 + 2x_2 \quad\text{s.c.}\quad 2x_1 + x_2 \le 9,\quad x_1 + 2x_2 \le 9,\quad x_1 \le 4{,}5$$
+$$
+\begin{aligned}
+&\max Z = 3x_1 + 2x_2 \\
+\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
+& x_1 + 2x_2 \le 9 \\
+& x_1 \le 4{,}5
+\end{aligned}
+$$
 
 Au premier tableau, $x_1$ entre, et les rapports des lignes $e_1$ et $e_3$ sont **égaux** ($9/2$). On choisit arbitrairement $e_3$ : au tableau suivant, $e_1$ reste en base **avec la valeur 0**. À l’itération d’après, le Simplexe change de base **sans changer de point** : il reste en $(4{,}5;\ 0)$ avec $Z = 27/2$, puis atteint l’optimum $(3, 3)$, $Z^* = 15$.
 

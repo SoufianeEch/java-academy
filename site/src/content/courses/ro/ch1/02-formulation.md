@@ -63,7 +63,9 @@ L’énoncé donne séparément le **prix de vente** et les **coûts** par unit�
 | Prix de vente | $10$ | $8$ | |
 
 On calcule d’abord le **profit unitaire net** : $10 - (2 + 5) = 3$ pour $P_1$ et $8 - (2 + 4) = 2$ pour $P_2$. Autrement dit
-$$Z = (10x_1 + 8x_2) - (2x_1 + 2x_2) - (5x_1 + 4x_2) = 3x_1 + 2x_2.$$
+$$
+Z = (10x_1 + 8x_2) - (2x_1 + 2x_2) - (5x_1 + 4x_2) = 3x_1 + 2x_2
+$$
 
 $$
 \begin{aligned}
@@ -81,7 +83,9 @@ Toute valeur de $(x_1, x_2)$ qui satisfait les quatre contraintes est une **solu
 
 Un PL peut avoir des égalités, des inégalités dans l’autre sens, ou chercher un minimum. Minimiser $z$ revient à maximiser $-z$ : les **mêmes** solutions sont optimales.
 
-$$\min\ z = 3x_1 - 8x_2 \quad\Longleftrightarrow\quad \max\ y = -z = -3x_1 + 8x_2$$
+$$
+\min\ z = 3x_1 - 8x_2 \quad\Longleftrightarrow\quad \max\ y = -z = -3x_1 + 8x_2
+$$
 
 (avec les mêmes contraintes, ici $x_1 + 4x_2 \le 10$ et $x_1, x_2 \ge 0$).
 
@@ -104,11 +108,23 @@ Deux erreurs coûtent des points à chaque examen :
 
 :::exercice[Reformuler en maximisation]
 Écrivez le problème suivant sous forme de maximisation :
-$$\min\ z = 2x_1 + 5x_2 \quad \text{s.c.}\quad x_1 + x_2 \ge 4,\quad x_1, x_2 \ge 0.$$
+$$
+\begin{aligned}
+&\min\ z = 2x_1 + 5x_2 \\
+\text{s.c.}\quad & x_1 + x_2 \ge 4 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
 
 ::::solution
 On maximise l’opposé de l’objectif, les contraintes ne changent pas :
-$$\max\ y = -z = -2x_1 - 5x_2 \quad \text{s.c.}\quad x_1 + x_2 \ge 4,\quad x_1, x_2 \ge 0.$$
+$$
+\begin{aligned}
+&\max\ y = -z = -2x_1 - 5x_2 \\
+\text{s.c.}\quad & x_1 + x_2 \ge 4 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
 La valeur optimale de $z$ est l’opposé de celle de $y$.
 ::::
 :::

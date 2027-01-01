@@ -2,6 +2,7 @@
 /** Course home: what the course covers, the chapter plan, and "Nouveautés" (what changed since you read it). */
 import CourseLayout from "../../layouts/CourseLayout.astro";
 import { allCourses, frDate, groupByChapter, topicsOf, topicUrl } from "../../lib/courses";
+import { buttonVariants } from "@/components/ui/button";
 
 export async function getStaticPaths() {
   const paths = [];
@@ -18,10 +19,10 @@ const kindLabel = { added: "Ajouté", revised: "Révisé", demo: "Nouvelle démo
 ---
 <CourseLayout title={`${course.data.title} · Learn Academy`} description={course.data.description} course={course} topics={topics}>
   <header class="topic-head">
-    <p class="topic-head__eyebrow"><span>{course.data.level}</span><span>{course.data.chapters.length} chapitres · {topics.length} sujets</span></p>
     <h1 class="topic-head__title">{course.data.title}</h1>
+    <p class="topic-head__meta"><span>{course.data.level}</span><span>{course.data.chapters.length} chapitres · {topics.length} sujets</span></p>
     <p class="course-lead">{course.data.description}</p>
-    {first && <a class="btn btn--primary" href={topicUrl(course.id, first.data.id)} data-resume>Commencer le cours</a>}
+    {first && <a class={buttonVariants({ size: "lg" })} href={topicUrl(course.id, first.data.id)} data-resume>Commencer le cours</a>}
   </header>
 
   {changes.length > 0 && (

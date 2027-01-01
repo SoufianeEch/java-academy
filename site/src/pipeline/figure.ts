@@ -35,11 +35,13 @@ export type FigureInput = {
   controls?: string;
   note?: string;
   id?: string;
+  /** "Figure 2.3.1", shown before the title. */
+  label?: string;
   /** Extra hook class an engine's own client code looks for (e.g. ro-visual-block for the lp2d slider). */
   hook?: string;
 };
 
-export function figureHtml({ kind, title, body, controls, note, id, hook }: FigureInput): string {
+export function figureHtml({ kind, title, label, body, controls, note, id, hook }: FigureInput): string {
   const idAttr = id ? ` id="${escapeHtml(id)}"` : "";
   const tools =
     `<span class="figure__tools" role="group" aria-label="Outils de la figure">` +
@@ -52,7 +54,7 @@ export function figureHtml({ kind, title, body, controls, note, id, hook }: Figu
   // One line per part, no blank lines: the Markdown pipeline keeps a single raw HTML block intact.
   return [
     `<figure class="figure figure--${escapeHtml(kind)}${hook ? ` ${escapeHtml(hook)}` : ""}" data-figure${idAttr}>`,
-    `<figcaption class="figure__head"><span class="figure__title">${escapeHtml(title)}</span>${tools}</figcaption>`,
+    `<figcaption class="figure__head"><span class="figure__title">${label ? `<span class="caption__label">${escapeHtml(label)}</span> ` : ""}${escapeHtml(title)}</span>${tools}</figcaption>`,
     `<div class="figure__canvas" data-figure-canvas tabindex="0">${body.replace(/\n\s*\n/g, "\n")}</div>`,
     controls ? `<div class="figure__controls">${controls.replace(/\n\s*\n/g, "\n")}</div>` : "",
     note ? `<p class="figure__note">${escapeHtml(note)}</p>` : "",

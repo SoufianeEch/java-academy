@@ -4,51 +4,40 @@
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: var(--bg);
   font-size: 15px;
 }
 .block > :first-child { margin-top: 0; }
 .block > * + * { margin-top: 0.75em; }
+/* Block titles are small labels, as on the original page ("L’essentiel"); real section headings stay the only
+   large titles. */
 .block__title {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--text);
+  line-height: 1.4;
+  color: var(--accent);
 }
 
-/* Callout tones: a colored title and a thin accent edge, the surface stays neutral. */
-.block--callout-red { border-left: 3px solid var(--red); }
+/* Callouts: full hairline border + a soft tint of their tone (no one-sided bar). */
+.block--callout-red { border-color: color-mix(in srgb, var(--red) 30%, transparent); background: var(--red-soft); }
 .block--callout-red > .block__title { color: var(--red); }
-.block--callout-green { border-left: 3px solid var(--green); }
+.block--callout-green { border-color: color-mix(in srgb, var(--green) 30%, transparent); background: var(--green-soft); }
 .block--callout-green > .block__title { color: var(--green); }
-.block--callout-accent { border-left: 3px solid var(--accent); }
+.block--callout-accent { border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: var(--accent-soft); }
 .block--callout-accent > .block__title { color: var(--accent); }
-.block--callout-amber { border-left: 3px solid var(--amber); }
+.block--callout-amber { border-color: color-mix(in srgb, var(--amber) 30%, transparent); background: var(--amber-soft); }
 .block--callout-amber > .block__title { color: var(--amber); }
-.block--callout-neutral { border-left: 3px solid var(--border-strong); }
+.block--callout-neutral { background: var(--surface); }
+.block--callout-neutral > .block__title { color: var(--text-secondary); }
 
-/* Topic template sections */
-.block--essentiel {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-}
-.block--essentiel > .block__title,
-.block--exemple > .block__title,
-.block--exercice > .block__title,
-.block--autoeval > .block__title,
-.block--enonce > .block__title {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 500;
-  margin-bottom: 10px;
-}
-.block--intuition { border-left: 3px solid var(--accent); background: var(--accent-soft); }
-.block--intuition > .block__title { color: var(--accent); }
+/* Topic template: L’essentiel reads as part of the text, the others as quiet framed sections. */
+.block--essentiel { padding: 0; border: 0; background: none; font-size: inherit; }
+.block--intuition { background: var(--surface); }
 .block--exemple { background: var(--bg); }
 .block--exercice { background: var(--bg); border-style: dashed; }
-.block--enonce { background: var(--bg); }
+.block--enonce { background: var(--surface); }
+.block--autoeval { background: var(--bg); }
 
 /* Collapsible solution / correction */
 .block--solution { padding: 0; background: var(--bg); }
@@ -86,8 +75,9 @@
 .sources__page figcaption { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
 
 /* Simplex tableau (:::simplex). Markers from the content become cell classes at build time. */
-.block--simplex { background: var(--bg); }
-.block--simplex > .block__title { font-size: 13.5px; }
+.block--simplex { background: var(--bg); overflow-x: auto; }
+.block--simplex > .block__title { color: var(--text-secondary); font-weight: 500; }
+.block--simplex > .block__title .caption__label { color: var(--text); }
 .prose .simplex__table { margin: 0; font-size: 14px; }
 .simplex__table td, .simplex__table th { text-align: right; }
 .simplex__table td:first-child, .simplex__table th:first-child { text-align: left; font-weight: 600; color: var(--text); }

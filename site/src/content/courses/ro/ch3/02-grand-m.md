@@ -32,11 +32,24 @@ La pénalité $-MV$ rend toute solution avec $V > 0$ catastrophique pour l’obj
 
 ## Exemple du cours, pas à pas
 
-$$\max Z = 3x_1 + 2x_2 \quad\text{s.c.}\quad 2x_1 + x_2 \le 9,\quad x_1 + 2x_2 \ge 9,\quad x_1, x_2 \ge 0$$
+$$
+\begin{aligned}
+&\max Z = 3x_1 + 2x_2 \\
+\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
+& x_1 + 2x_2 \ge 9 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
 
 Forme standard avec variable artificielle :
 
-$$\max Z = 3x_1 + 2x_2 - MV \quad\text{s.c.}\quad 2x_1 + x_2 + e_1 = 9,\quad x_1 + 2x_2 - e_2 + V = 9$$
+$$
+\begin{aligned}
+&\max Z = 3x_1 + 2x_2 - MV \\
+\text{s.c.}\quad & 2x_1 + x_2 + e_1 = 9 \\
+& x_1 + 2x_2 - e_2 + V = 9
+\end{aligned}
+$$
 
 :::simplex[Forme canonique : L₋Z ← L₋Z + M·L_V]
 | Base | $x_1$ | [enter]$x_2$ | $e_1$ | $e_2$ | $V$ | [rhs]$C$ | [ratio]$\theta_i$ |
@@ -84,7 +97,9 @@ L’étape qui fait perdre le plus de points : **oublier la mise sous forme cano
 
 :::exam[Minimisation et Grand M]
 Pour un $\min Z$, transformez d’abord en $\max Z' = -Z$, puis ajoutez $-MV_i$ à $Z'$ :
-$$\min Z = 2x_1 + 3x_2 \;\Longrightarrow\; \max Z' = -2x_1 - 3x_2 - MV_1 - MV_2.$$
+$$
+\min Z = 2x_1 + 3x_2 \;\Longrightarrow\; \max Z' = -2x_1 - 3x_2 - MV_1 - MV_2
+$$
 Les règles du tableau restent exactement les mêmes. À la fin, $Z^* = -Z'^*$.
 :::
 
@@ -94,7 +109,14 @@ Une variable libre $x_k$ se remplace par $x_k = x_k^+ - x_k^-$ avec $x_k^+, x_k^
 
 :::exercice[Préparer un tableau au Grand M]
 Écrivez la forme standard pénalisée et la ligne $-Z$ canonique de
-$$\max Z = x_1 + x_2 \quad\text{s.c.}\quad x_1 + x_2 \ge 2,\quad x_1 \le 4,\quad x_1, x_2 \ge 0.$$
+$$
+\begin{aligned}
+&\max Z = x_1 + x_2 \\
+\text{s.c.}\quad & x_1 + x_2 \ge 2 \\
+& x_1 \le 4 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
 
 ::::solution
 Forme standard : $x_1 + x_2 - e_1 + V = 2$ et $x_1 + e_2 = 4$, avec $\max Z = x_1 + x_2 - MV$.

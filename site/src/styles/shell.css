@@ -38,7 +38,11 @@
   font-family: var(--font-display);
   font-size: 15px;
 }
-.topbar__course { color: var(--text-secondary); font-family: var(--font-sans); font-size: 13px; }
+.topbar__trail { min-width: 0; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--border); font-size: 13px; }
+.topbar__trail [data-slot="breadcrumb-list"] { flex-wrap: nowrap; }
+.topbar__chapter { min-width: 0; }
+.topbar__chapter [data-slot="breadcrumb-page"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+@media (max-width: 700px) { .topbar__name, .topbar__chapter, .topbar__trail [data-slot="breadcrumb-separator"] { display: none; } }
 .topbar__spacer { flex: 1; }
 .topbar__menu { display: none; }
 

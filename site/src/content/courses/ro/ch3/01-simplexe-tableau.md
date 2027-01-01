@@ -25,7 +25,14 @@ Le **Simplexe** part d’une solution de base réalisable (en général l’orig
 
 ## Déroulé complet sur l’exemple du cours
 
-$$\max Z = 3x_1 + 2x_2 \quad\text{s.c.}\quad 2x_1 + x_2 + e_1 = 9,\quad x_1 + 2x_2 + e_2 = 9,\quad x_1, x_2, e_1, e_2 \ge 0$$
+$$
+\begin{aligned}
+&\max Z = 3x_1 + 2x_2 \\
+\text{s.c.}\quad & 2x_1 + x_2 + e_1 = 9 \\
+& x_1 + 2x_2 + e_2 = 9 \\
+& x_1, x_2, e_1, e_2 \ge 0
+\end{aligned}
+$$
 
 :::simplex[Itération 0 · SBR initiale (0, 0, 9, 9), Z = 0]
 | Base | [enter]$x_1$ | $x_2$ | $e_1$ | $e_2$ | [rhs]$C$ | [ratio]$\theta_i$ |
@@ -71,7 +78,15 @@ Deux erreurs classiques :
 :::
 
 :::exercice[Simplexe à trois variables (TD 3, exercice 1)]
-$$\max Z = 2x_1 - x_2 + 2x_3 \quad\text{s.c.}\quad 2x_1 + x_2 \le 10,\quad x_1 + 2x_2 - 2x_3 \le 20,\quad x_2 + 2x_3 \le 5,\quad x_j \ge 0$$
+$$
+\begin{aligned}
+&\max Z = 2x_1 - x_2 + 2x_3 \\
+\text{s.c.}\quad & 2x_1 + x_2 \le 10 \\
+& x_1 + 2x_2 - 2x_3 \le 20 \\
+& x_2 + 2x_3 \le 5 \\
+& x_j \ge 0
+\end{aligned}
+$$
 
 Faites les itérations jusqu’au tableau optimal. ($x_1$ et $x_3$ ont le même coefficient au départ : prenez $x_1$.)
 

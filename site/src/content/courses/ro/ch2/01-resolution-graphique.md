@@ -82,7 +82,14 @@ Le sens du déplacement dépend du signe des coefficients, pas seulement de « m
 
 :::exercice[À vous de tracer]
 Résolvez graphiquement
-$$\max\ Z = 3x_1 + 2x_2 \quad \text{s.c.}\quad 2x_1 + x_2 \le 9,\quad x_1 + 2x_2 \ge 9,\quad x_1, x_2 \ge 0.$$
+$$
+\begin{aligned}
+&\max\ Z = 3x_1 + 2x_2 \\
+\text{s.c.}\quad & 2x_1 + x_2 \le 9 \\
+& x_1 + 2x_2 \ge 9 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
 C’est l’exemple du cours où la seconde contrainte change de sens.
 
 ::::solution

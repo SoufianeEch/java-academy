@@ -3,6 +3,7 @@
  * Document shell shared by every page: meta, design tokens (css/tokens.css at the repo root, the same file the
  * old pages and the admin palette use) and the zero-flash appearance boot.
  */
+import "../styles/global.css"; // Tailwind + shadcn (cascade layers: the unlayered styles below always win)
 import "../../../css/tokens.css";
 import "../../../css/figures.css";
 import "katex/dist/katex.min.css";

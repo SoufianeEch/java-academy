@@ -24,3 +24,12 @@ Astro 7 + Sätteri Markdown. Static output, served under `/cours/` (Railway) or 
 - The diagram and math engines are the repo's `js/core/diagram.js` and `js/courses/ro/ro-visuals.js`, run at build time.
   Fix engine bugs there, once, for both sites.
 - Students are addressed with « vous ».
+- UI components: shadcn (`base-nova`, official CLI only: `npx shadcn@latest add <name>`), rendered at build time by
+  React (no `client:` directive unless a component truly needs interaction). After adding one, move its utility strings
+  to its co-located `ui-*` CSS and run `node scripts/check-classes.mjs`: no raw Tailwind in the markup. shadcn colour and
+  radius slots map to `../css/tokens.css` in `src/styles/global.css`; never add a shadcn `:root` palette.
+- Numbering is automatic (`src/pipeline/numbering.ts`): topic 2.3 → sections 2.3.1, equations (2.3.1), `Tableau 2.3.1`,
+  `Figure 2.3.1`, positional ids (`s2-3-1`, `eq-…`, `tab-…`, `fig-…`). Never hand-write ids or numbers.
+- Math: inline `$…$` is capped at 60 characters (the build fails above). A PL or a system goes in a display block with
+  `$$` on their own lines, written as `\begin{aligned}` (objective, then `s.c.` and one constraint per line).
+- Table caption: a paragraph starting with `: ` right after the table.
