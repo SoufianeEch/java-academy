@@ -183,4 +183,6 @@ p, [data-slot="card-description"] { text-wrap: pretty; }
 
 @layer base {
   .app-body { min-height: 100%; }
+  /* Readable by screen readers, invisible on screen. */
+  .visually-hidden { @apply sr-only; }
 }

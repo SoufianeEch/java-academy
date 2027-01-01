@@ -14,7 +14,8 @@ Read `docs/STATE.md` first (where we are), then `README.md` (architecture). Keep
 - Keep `docs/CHANGELOG.md` and `docs/STATE.md` current in the same change.
 - A feature is `src/features/<id>/` and exposes ONLY `index.ts` (a `FeatureDef`). Register it in `features/registry.ts`.
 - Read `process.env` only in `src/core/config.ts`. The admin token never reaches client JS (httpOnly cookie + `/api/proxy`).
-- UI components: use the installed shadcn components in `src/components/ui/` (generated: never hand-edit). Need a new one?
+- UI components: use the installed shadcn components in `src/components/ui/`. They are OWNED and migrated to named classes (ADR 0003 amendment):
+  a newly added shadcn component must have its utility strings moved to its co-located CSS before it is committed (`npm run check:classes` enforces it). Need a new one?
   run `npx shadcn@latest add <name>` and read the generated file. Do NOT write shadcn components from memory:
   this is the `base-nova` (Base UI) style, so triggers use `render={...}`, Select takes `items`, Switch uses `onCheckedChange`.
 - Types for API responses come from a REAL response (copy from the running API), never from memory.

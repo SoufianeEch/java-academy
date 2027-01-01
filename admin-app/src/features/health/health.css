@@ -6,17 +6,18 @@
 .health-stack { @apply max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs; }
 
 /* ---- server at a glance ---- */
-.server-tiles { @apply grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2; }
-.server-tile { @apply flex items-start gap-2.5 rounded-lg border p-3; }
+.server-tiles { @apply grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-1.5; }
+.server-tile { @apply flex items-center gap-2 rounded-md border px-2.5 py-1.5; }
 .server-tile--ok { @apply border-success/30 bg-success-soft/40; }
 .server-tile--bad { @apply border-destructive/30 bg-danger-soft/40; }
 .server-tile--warn { @apply border-warning/30 bg-warning-soft/40; }
-.server-tile__icon { @apply mt-0.5 size-4 shrink-0 text-muted-foreground; }
-.server-tile__name { @apply text-xs text-muted-foreground; }
-.server-tile__value { @apply text-sm font-medium; }
+.server-tile__icon { @apply size-3.5 shrink-0 text-muted-foreground; }
+.server-tile__name { @apply text-[11px] leading-tight text-muted-foreground; }
+.server-tile__text { @apply min-w-0; }
+.server-tile__value { @apply truncate text-xs font-medium; }
 .server-section { @apply space-y-2; }
 .server-section__title { @apply flex items-center justify-between text-xs font-medium text-muted-foreground; }
-.server-memory { @apply flex h-3 overflow-hidden rounded-full bg-muted; }
+.server-memory { @apply flex h-2 overflow-hidden rounded-full bg-muted; }
 .server-memory__part { @apply h-full transition-[width] duration-500 ease-out motion-reduce:transition-none; }
 .server-memory__part--app { @apply bg-primary; }
 .server-memory__part--other { @apply bg-muted-foreground/40; }
@@ -26,10 +27,14 @@
 .server-legend__swatch--app { @apply bg-primary; }
 .server-legend__swatch--other { @apply bg-muted-foreground/40; }
 .server-legend__swatch--free { @apply bg-muted; }
-.server-load { @apply grid grid-cols-3 gap-3; }
+.server-load { @apply grid grid-cols-3 gap-2; }
 .server-load__item { @apply space-y-1; }
 .server-load__label { @apply flex justify-between text-xs text-muted-foreground; }
 .server-load__value { @apply tabular-nums text-foreground; }
-.server-overview { @apply space-y-4; }
+.server-overview { @apply space-y-3; }
+/* memory and CPU side by side when there is room */
+.server-metrics { @apply grid gap-3 @3xl/main:grid-cols-2; }
+.server-storage { @apply truncate text-xs text-muted-foreground; }
+.server-storage__value { @apply tabular-nums text-foreground; }
 .server-section__label { @apply inline-flex items-center gap-1.5; }
 .server-section__icon { @apply size-3.5; }

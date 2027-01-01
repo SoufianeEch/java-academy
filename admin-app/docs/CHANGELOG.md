@@ -1,5 +1,12 @@
 # Changelog — admin console
 
+## 2027-01-01 · Round 4.3
+- shadcn primitives migrated: no raw Tailwind left anywhere in the DOM (verified on the live page). Named classes from `data-slot`,
+  co-located CSS, explicit layer order (fixes a reset-wins bug caught by the pixel diff).
+- `npm run check:classes` added to `npm run check`.
+- Pixel-diff verification over 14 screens: identical except live data and the intended Santé change.
+- Santé: compact server block (slim tiles, memory + CPU side by side, one-line storage).
+
 ## 2027-01-01 · Round 4.2
 - Security no longer crashes on older API deploys (missing ipTags/ipLabels/suspiciousIps); every screen now renders inside a ScreenBoundary.
 - Health: "Le serveur en un coup d'œil" (component status tiles, memory split, CPU load vs cores, storage).

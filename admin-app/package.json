@@ -9,9 +9,10 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:boundaries",
+    "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:classes",
     "new:feature": "node scripts/new-feature.mjs",
-    "serve": "next build && next start -p 4455"
+    "serve": "next build && next start -p 4455",
+    "check:classes": "node scripts/check-classes.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

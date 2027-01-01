@@ -6,7 +6,7 @@ import "./setting-row.css";
 export function SettingList({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
     <fieldset className="setting-list">
-      <legend className="sr-only">{legend}</legend>
+      <legend className="visually-hidden">{legend}</legend>
       {children}
     </fieldset>
   );

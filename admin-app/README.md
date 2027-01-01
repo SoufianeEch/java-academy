@@ -9,7 +9,7 @@ cp .env.example .env.local      # choose which API(s) the console can target
 npm install
 npm run serve                   # production build: the fast way to use it every day (http://localhost:4455)
 npm run dev                     # development (slower: compiles on demand)
-npm run check                   # typecheck + lint + architecture boundaries
+npm run check                   # typecheck + lint + architecture boundaries + class-name check
 npm run new:feature -- invoices "Factures"
 ```
 
@@ -19,7 +19,7 @@ src/app/         routes only (thin): /login, /[feature], /api/session, /api/prox
 src/shell/       the frame: sidebar, top bar, global filter bar, palette, warm-up (reads the registry)
 src/features/    one folder per screen (index.ts + screen.tsx + <id>.css + types.ts); registry.ts lists them
 src/blocks/      building blocks: Panel, StatCard, TimeSeries, DataTable, DetailSheet, Timeline… (docs/BLOCKS.md)
-src/components/  ui/ = shadcn (generated, do not hand-edit)
+src/components/  ui/ = shadcn primitives, owned and migrated to named classes (ui-card, ui-button--size-sm…)
 src/core/        config, api client, query cache, filters, formatters, labels, API types, FeatureDef contract
 ```
 Docs: `docs/ARCHITECTURE.md` · `docs/BLOCKS.md` · `docs/ADDING-A-FEATURE.md` · `docs/decisions/` · `docs/CHANGELOG.md` · `docs/STATE.md`
@@ -38,7 +38,7 @@ Docs: `docs/ARCHITECTURE.md` · `docs/BLOCKS.md` · `docs/ADDING-A-FEATURE.md` �
   `StatusBadge`, `ConfirmAction`. Filters live in the URL (`useUrlState`), so views are shareable and the command palette (Ctrl/Cmd K) can deep-link.
 
 ## Markup conventions (easy to inspect)
-- Tailwind is the engine, but markup only carries meaningful class names (`panel__title`, `reviews-message__text`, `data-table__cell--numeric`).
+- Tailwind is the engine, but markup only carries meaningful class names (enforced by `npm run check:classes`) (`panel__title`, `reviews-message__text`, `data-table__cell--numeric`).
   Each block and feature owns a co-located CSS file written with `@apply` (ADR 0003).
 - Use the element that says what it is: `<search>` for filter bars, `<form>` + `<fieldset>` for settings, `<ul>/<li>` for lists, `<article>` for a chat reply.
 - Fonts: sans for everything. Mono only for true code-like values (IP hashes, inline code, key caps).

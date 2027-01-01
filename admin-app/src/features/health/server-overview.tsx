@@ -2,7 +2,6 @@
 
 import { Cpu, Database, Gauge, Power, Server, Sparkles } from "lucide-react";
 import { Panel } from "@/blocks/panel";
-import { RankedBars } from "@/blocks/row-list";
 import { Progress } from "@/components/ui/progress";
 import { fmtDuration, fmtNumber } from "@/core/format";
 import { cn } from "@/lib/utils";
@@ -39,14 +38,15 @@ export function ServerOverview({ report }: { report: ServerReport }) {
           {tiles.map((t) => (
             <li key={t.name} className={cn("server-tile", `server-tile--${t.tone}`)}>
               <t.icon className="server-tile__icon" aria-hidden />
-              <div><div className="server-tile__name">{t.name}</div><div className="server-tile__value">{t.value}</div></div>
+              <div className="server-tile__text"><div className="server-tile__name">{t.name}</div><div className="server-tile__value">{t.value}</div></div>
             </li>
           ))}
         </ul>
 
+        <div className="server-metrics">
         {host ? (
           <section className="server-section" aria-label="Mémoire de la machine">
-            <h3 className="server-section__title"><span>Mémoire de la machine</span><span>{host.usedMemPct} % utilisée</span></h3>
+            <h3 className="server-section__title"><span>Mémoire</span><span>{host.usedMemPct} % utilisée</span></h3>
             <div className="server-memory" role="img" aria-label={`Learn Academy ${fmtNumber(appMb)} Mo, autres programmes ${fmtNumber(usedMb - appMb)} Mo, libre ${fmtNumber(totalMb - usedMb)} Mo`}>
               <div className="server-memory__part server-memory__part--app" style={{ width: `${pct(appMb)}%` }} />
               <div className="server-memory__part server-memory__part--other" style={{ width: `${pct(usedMb - appMb)}%` }} />
@@ -61,7 +61,7 @@ export function ServerOverview({ report }: { report: ServerReport }) {
 
         {loads.length ? (
           <section className="server-section" aria-label="Charge processeur">
-            <h3 className="server-section__title"><span className="server-section__label"><Gauge className="server-section__icon" aria-hidden /> Charge processeur</span><span>100 % = tous les cœurs occupés</span></h3>
+            <h3 className="server-section__title"><span className="server-section__label"><Gauge className="server-section__icon" aria-hidden /> Charge processeur</span><span>% des {cores} cœurs</span></h3>
             <div className="server-load">
               {["1 min", "5 min", "15 min"].map((label, i) => {
                 const v = Math.min(100, Math.round(((loads[i] ?? 0) / cores) * 100));
@@ -76,12 +76,15 @@ export function ServerOverview({ report }: { report: ServerReport }) {
           </section>
         ) : null}
 
+        </div>
+
         {report.storageKb ? (
-          <section className="server-section" aria-label="Stockage">
-            <h3 className="server-section__title"><span>Fichiers de données</span></h3>
-            <RankedBars label="Stockage" format={(kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} Mo` : `${kb.toFixed(1)} Ko`)}
-              items={Object.entries(report.storageKb).sort((a, b) => b[1] - a[1]).map(([k, kb]) => ({ key: k, label: k, value: kb }))} />
-          </section>
+          <p className="server-storage" aria-label="Fichiers de données">
+            Données :{" "}
+            {Object.entries(report.storageKb).sort((x, y) => y[1] - x[1]).map(([k, kb], i) => (
+              <span key={k}>{i ? " · " : ""}{k} <span className="server-storage__value">{kb >= 1024 ? `${(kb / 1024).toFixed(1)} Mo` : `${kb.toFixed(1)} Ko`}</span></span>
+            ))}
+          </p>
         ) : null}
       </div>
     </Panel>

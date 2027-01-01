@@ -3,6 +3,7 @@
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import "./sonner.css"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -13,19 +14,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon className="ui-sonner__circle-check" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <InfoIcon className="ui-sonner__info" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon className="ui-sonner__triangle-alert" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <OctagonXIcon className="ui-sonner__octagon-x" />
         ),
         loading: (
-          <Loader2Icon className="size-4 animate-spin" />
+          <Loader2Icon className="ui-sonner__loader2" />
         ),
       }}
       style={

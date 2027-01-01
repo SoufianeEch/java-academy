@@ -48,7 +48,7 @@ function IpLabelDialog({ ipHash, current }: { ipHash: string; current: string })
             <DialogTitle>Étiqueter une adresse IP</DialogTitle>
             <DialogDescription>Un nom lisible pour <span className="security-ip__hash">{ipHash}</span> (visible dans toute la console).</DialogDescription>
           </DialogHeader>
-          <Label htmlFor="ip-label-input" className="sr-only">Étiquette</Label>
+          <Label htmlFor="ip-label-input" className="visually-hidden">Étiquette</Label>
           <Input id="ip-label-input" autoFocus maxLength={40} placeholder="ex. Université" value={value} onChange={(e) => setValue(e.target.value)} />
           <div className="label-dialog__presets">
             {PRESETS.map((p) => <Button key={p} type="button" variant="outline" size="xs" onClick={() => setValue(p)}>{p}</Button>)}
