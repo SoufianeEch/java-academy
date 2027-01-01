@@ -16,7 +16,8 @@ zero-dependency Node server (`server.js`, `server/`) + a local admin console. Ho
 ## Rules
 - Never edit `?v=` cache-busters by hand: run `npm run stamp` after changing a CSS file.
 - A script added to one course page belongs on all of them (same order): `npm run check:pages` enforces it.
-- `admin/` is GITIGNORED and local-only (old dashboard). Do not commit it. The maintained admin is `admin-app/` (tracked).
+- The admin is `admin-app/`. The old `admin/` dashboard is retired (archived outside the repo on 2027-01-01, see `docs/STATE.md`);
+  `admin/` stays in .gitignore so a restored copy can never be committed.
 - `.env`, `export-reviews.sh`, `.data/` hold real secrets/data and are gitignored. Never print, copy or commit their contents.
 - Never test admin features against production. Run a sandbox copy of the API (see `admin-app/docs/STATE.md`).
 - `vendor/`, `resources/`, `dist/` are not hand-edited (dist is generated).

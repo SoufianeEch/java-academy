@@ -1,6 +1,6 @@
 # Learn Academy — Admin console (Next.js + shadcn/ui)
 
-Local-only console that replaces the old `admin/` dashboard (which stays untouched and gitignored as a fallback).
+Local-only console that replaces the old `admin/` dashboard (retired 2027-01-01, archived outside the repo).
 It talks to the Academy API through a server-side proxy: the admin token lives in an **httpOnly cookie** and never
 reaches browser JavaScript.
 
