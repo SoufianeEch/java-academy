@@ -84,3 +84,20 @@
 .sources__page { margin: 0; }
 .sources__page img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: #fff; }
 .sources__page figcaption { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+/* Simplex tableau (:::simplex). Markers from the content become cell classes at build time. */
+.block--simplex { background: var(--bg); }
+.block--simplex > .block__title { font-size: 13.5px; }
+.prose .simplex__table { margin: 0; font-size: 14px; }
+.simplex__table td, .simplex__table th { text-align: right; }
+.simplex__table td:first-child, .simplex__table th:first-child { text-align: left; font-weight: 600; color: var(--text); }
+.simplex__cell--enter { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.simplex__row--leave > td { background: var(--amber-soft); }
+.simplex__cell--leave { color: var(--amber); }
+.simplex__cell--pivot { background: var(--accent-solid) !important; color: #fff; font-weight: 700; border-radius: var(--radius-sm); }
+.simplex__cell--pivot .katex { color: #fff; }
+.simplex__cell--min { font-weight: 700; color: var(--text); text-decoration: underline; text-decoration-color: var(--amber); text-underline-offset: 3px; }
+.simplex__cell--rhs { border-left: 1px solid var(--border-strong); }
+.simplex__cell--ratio { color: var(--text-secondary); }
+.simplex__row--obj > td { border-top: 1.5px solid var(--border-strong); background: var(--surface); }
+.simplex__cell--ok { color: var(--green); font-weight: 700; }

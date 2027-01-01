@@ -66,6 +66,9 @@ export const DIRECTIVES: Record<string, DirectiveBlock> = {
   exam: { kind: "directive", element: "aside", title: "À l’examen", variant: "callout-amber", pack: "core" },
   refs: { kind: "directive", element: "aside", title: "Pour aller plus loin", variant: "callout-neutral", pack: "core" },
 
+  // Math pack: a Simplex tableau. Cells may start with a marker: [enter] [leave] [pivot] [min] [rhs] [ratio] [obj] [ok]
+  simplex: { kind: "directive", element: "section", title: "Tableau du Simplexe", variant: "simplex", pack: "core" },
+
   // TD / exam material
   enonce: { kind: "directive", element: "section", title: "Énoncé", variant: "enonce", pack: "core" },
   correction: { kind: "directive", element: "details", title: "Correction", variant: "solution", pack: "core", collapsible: true },

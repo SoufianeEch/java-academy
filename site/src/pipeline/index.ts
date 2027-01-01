@@ -110,6 +110,30 @@ function shapeSelfCheck(container: AnyNode, ctx: Ctx) {
   });
 }
 
+const SIMPLEX_MARKERS = new Set(["enter", "leave", "pivot", "min", "rhs", "ratio", "obj", "ok"]);
+
+/** :::simplex tables: `[pivot]$2$` → the cell gets class simplex__cell--pivot and the marker is removed. */
+function shapeSimplex(container: AnyNode, ctx: Ctx) {
+  const tables = (container.children ?? []).filter((c) => c.type === "table");
+  if (!tables.length) throw new Error(`${where(ctx)}: :::simplex needs a table`);
+  for (const table of tables) {
+    ctx.setField(table as never, "data", { hName: "table", hProperties: { className: ["simplex__table"] } });
+    table.children?.forEach((row, ri) => {
+      const rowMarks: string[] = [];
+      row.children?.forEach((cell) => {
+        const first = cell.children?.[0];
+        const m = first?.type === "text" ? /^\[([a-z]+)\]\s*/.exec(first.value ?? "") : null;
+        if (!m) return;
+        if (!SIMPLEX_MARKERS.has(m[1])) throw new Error(`${where(ctx)}: unknown Simplex marker [${m[1]}] (row ${ri + 1})`);
+        ctx.setField(first as never, "value" as never, (first!.value ?? "").slice(m[0].length) as never);
+        ctx.setField(cell as never, "data", { hProperties: { className: [`simplex__cell--${m[1]}`] } });
+        if (m[1] === "leave" || m[1] === "obj") rowMarks.push(m[1]);
+      });
+      if (rowMarks.length) ctx.setField(row as never, "data", { hProperties: { className: rowMarks.map((k) => `simplex__row--${k}`) } });
+    });
+  }
+}
+
 const directivePlugin = defineMdastPlugin({
   name: "la-directives",
   containerDirective(node, ctx) {
@@ -138,6 +162,7 @@ const directivePlugin = defineMdastPlugin({
     ctx.setField(node, "data", { hName: block.element, hProperties: props });
 
     if (node.name === "autoeval") shapeSelfCheck(node as unknown as AnyNode, ctx);
+    if (node.name === "simplex") shapeSimplex(node as unknown as AnyNode, ctx);
   },
 });
 
