@@ -46,7 +46,7 @@ const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id &
       <h1 class="topic-head__title"><span class="topic-head__num">{topicNumber}</span>{fr(topic.data.title)}</h1>
       <p class="topic-head__meta">
         <span>{fr(`${kindLabel} ${position} sur ${inChapter.length}`)}</span>
-        {topic.data.duration && <span>{topic.data.duration}</span>}
+        {topic.data.duration && <span>{fr(topic.data.duration)}</span>}
         <Badge variant="outline" className="topic-head__updated" data-updated-badge hidden title={lastChange ? lastChange.note : undefined}>
           Mis à jour depuis votre lecture{lastChange && fr(` : ${lastChange.note}`)}
         </Badge>
