@@ -1,0 +1,42 @@
+---
+/**
+ * Document shell shared by every page: meta, design tokens (css/tokens.css at the repo root, the same file the
+ * old pages and the admin palette use) and the zero-flash appearance boot.
+ */
+import "../../../css/tokens.css";
+import "../../../css/figures.css";
+import "katex/dist/katex.min.css";
+import "../styles/base.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="application-name" content="Learn Academy" />
+    <link rel="icon" href={`${import.meta.env.BASE_URL}favicon.svg`} type="image/svg+xml" />
+    <!-- Same keys and rules as the old pages' <head> boot (js/core/env.js keeps them in sync with the admin). -->
+    <script is:inline>
+      try {
+        var pref = JSON.parse(localStorage.getItem("academy:appearance:v1") || localStorage.getItem("academy:theme:v1") || "null");
+        if (pref && pref.palette) {
+          document.documentElement.dataset.palette = pref.palette;
+          if (pref.theme) document.documentElement.dataset.theme = pref.theme;
+        }
+        if (pref && pref.monoFont) document.documentElement.dataset.mono = pref.monoFont;
+      } catch (_e) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Aller au contenu</a>
+    <slot />
+  </body>
+</html>

@@ -1,0 +1,119 @@
+---
+/**
+ * Course shell: top bar, chapter sidebar (with progress states), reading column.
+ * The course index (topic → rev) is embedded for the progress script; `packs` says which client packs to load.
+ */
+import Base from "./Base.astro";
+import "../styles/shell.css";
+import "../styles/prose.css";
+import "../styles/blocks.css";
+import "../styles/figure.css";
+import "../styles/selfcheck.css";
+import { courseIndex, courseUrl, groupByChapter, topicUrl, url, type Course, type Topic } from "../lib/courses";
+
+interface Props {
+  title: string;
+  description: string;
+  course: Course;
+  topics: Topic[];
+  currentTopicId?: string;
+  packs?: string[];
+}
+const { title, description, course, topics, currentTopicId, packs = [] } = Astro.props;
+const groups = groupByChapter(course, topics);
+const pillarOf = (chapterId: string) => course.data.pillars.find((p) => p.chapters.includes(chapterId));
+const index = courseIndex(course, topics);
+const currentChapter = topics.find((t) => t.data.id === currentTopicId)?.data.chapter;
+---
+<Base title={title} description={description}>
+  <div class="shell" data-shell>
+    <header class="topbar">
+      <button class="btn btn--ghost topbar__menu" type="button" aria-label="Programme du cours" aria-expanded="false" aria-controls="sidebar" data-drawer-toggle>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+      <a class="topbar__brand" href={url("")}><span class="topbar__mark" aria-hidden="true">L</span>Learn Academy</a>
+      <a class="topbar__course" href={courseUrl(course.id)}>{course.data.shortTitle}</a>
+      <span class="topbar__spacer"></span>
+    </header>
+
+    <nav class="sidebar" id="sidebar" aria-label="Programme du cours">
+      <div class="sidebar__progress">
+        <span data-progress-text>{topics.length} sujets</span>
+        <div class="sidebar__bar" aria-hidden="true"><div class="sidebar__bar-fill" data-progress-fill></div></div>
+      </div>
+      {groups.map((g, i) => {
+        const pillar = pillarOf(g.chapter.id);
+        const showPillar = pillar && (i === 0 || pillarOf(groups[i - 1].chapter.id)?.id !== pillar.id);
+        return (
+          <>
+            {showPillar && <p class="sidebar__pillar">{pillar.label}</p>}
+            <details class="sidebar__chapter" open={!currentChapter || currentChapter === g.chapter.id}>
+              <summary><span class="sidebar__num">{g.chapter.number}</span>{g.chapter.title}</summary>
+              <ul class="sidebar__topics">
+                {g.topics.map((t) => (
+                  <li class="sidebar__topic" data-topic={t.data.id} data-state="todo">
+                    <a href={topicUrl(course.id, t.data.id)} aria-current={t.data.id === currentTopicId ? "page" : undefined}>
+                      <span class="sidebar__state" aria-hidden="true"></span>
+                      <span>{t.data.title}</span>
+                      <span class="sidebar__badge">Mis à jour</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
+        );
+      })}
+    </nav>
+
+    <main class="main" id="content" data-packs={packs.join(" ")}>
+      <div class="reading">
+        <slot />
+      </div>
+    </main>
+  </div>
+  <script type="application/json" id="course-index" set:html={JSON.stringify(index)} />
+  <script>
+    import { loadPacks } from "../scripts/packs";
+    import { applyFlags } from "../scripts/flags";
+    import { applyAppearance } from "../scripts/appearance";
+    import { load, readIndex, stateOf } from "../scripts/progress";
+
+    const shell = document.querySelector<HTMLElement>("[data-shell]")!;
+    const main = document.getElementById("content")!;
+    loadPacks(main);
+    void applyFlags();
+    void applyAppearance();
+
+    // Drawer (narrow screens)
+    const toggle = document.querySelector<HTMLButtonElement>("[data-drawer-toggle]");
+    toggle?.addEventListener("click", () => {
+      const open = shell.dataset.drawer !== "open";
+      shell.dataset.drawer = open ? "open" : "";
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && shell.dataset.drawer === "open") toggle?.click();
+    });
+
+    // Sidebar progress states
+    function paintProgress() {
+      const index = readIndex();
+      if (!index) return;
+      const p = load(index);
+      const ids = Object.keys(index.revs);
+      let done = 0;
+      document.querySelectorAll<HTMLElement>(".sidebar__topic").forEach((li) => {
+        const state = stateOf(index, p, li.dataset.topic!);
+        li.dataset.state = state;
+        if (state !== "todo") done++;
+      });
+      const text = document.querySelector("[data-progress-text]");
+      if (text) text.textContent = `${done} / ${ids.length} sujets terminés`;
+      document.querySelector<HTMLElement>("[data-progress-fill]")?.style.setProperty("--progress", String(ids.length ? done / ids.length : 0));
+    }
+    paintProgress();
+    window.addEventListener("learn:progress", paintProgress);
+    window.addEventListener("storage", (e) => { if (e.key?.startsWith("learn:")) paintProgress(); });
+  </script>
+</Base>

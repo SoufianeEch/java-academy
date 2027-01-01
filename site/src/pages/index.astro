@@ -1,0 +1,36 @@
+---
+/** Migrated courses. The public landing page stays the old index.html until every course has moved. */
+import Base from "../layouts/Base.astro";
+import { allCourses, courseUrl, topicsOf } from "../lib/courses";
+
+const courses = await Promise.all((await allCourses()).map(async (c) => ({ c, count: (await topicsOf(c)).length })));
+---
+<Base title="Cours · Learn Academy" description="Les cours Learn Academy.">
+  <main class="courses" id="content">
+    <h1 class="courses__title">Cours</h1>
+    <ul class="courses__list">
+      {courses.map(({ c, count }) => (
+        <li>
+          <a class="courses__card" href={courseUrl(c.id)}>
+            <span class="courses__level">{c.data.level}</span>
+            <span class="courses__name">{c.data.title}</span>
+            <span class="courses__desc">{c.data.description}</span>
+            <span class="courses__meta">{c.data.chapters.length} chapitres · {count} sujets</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .courses { max-width: 960px; margin: 0 auto; padding: 48px 16px; }
+  .courses__title { margin: 0 0 24px; font-family: var(--font-display); font-size: 32px; font-weight: 600; }
+  .courses__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .courses__card { display: grid; gap: 6px; height: 100%; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
+  .courses__card:hover { border-color: var(--border-strong); background: var(--surface); }
+  .courses__level { font-size: 12px; color: var(--text-muted); }
+  .courses__name { font-family: var(--font-display); font-size: 20px; }
+  .courses__desc { font-size: 14px; color: var(--text-secondary); }
+  .courses__meta { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
+</style>

@@ -1,0 +1,44 @@
+/* Self-check (:::autoeval). Without JavaScript the questions read as a plain list and the explanations stay
+   hidden; the selfcheck pack turns options into buttons and reveals the explanation after a choice. */
+.selfcheck__list { margin: 0; padding-left: 1.4em; }
+.selfcheck__question + .selfcheck__question { margin-top: 18px; }
+.selfcheck__question > p:first-child { margin: 0 0 8px; font-weight: 500; color: var(--text); }
+.selfcheck__options { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.selfcheck__option {
+  position: relative;
+  padding: 8px 12px 8px 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.selfcheck__option::before {
+  content: "";
+  position: absolute;
+  left: 12px; top: 50%;
+  width: 14px; height: 14px;
+  margin-top: -7px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+.selfcheck--ready .selfcheck__option { cursor: pointer; }
+.selfcheck--ready .selfcheck__option:hover { border-color: var(--border-strong); }
+.selfcheck__option[data-picked="1"] { border-color: var(--accent); }
+.selfcheck__option[data-result="right"] { border-color: var(--green); background: var(--green-soft); }
+.selfcheck__option[data-result="right"]::before { border-color: var(--green); background: var(--green); box-shadow: inset 0 0 0 2px var(--bg); }
+.selfcheck__option[data-result="wrong"] { border-color: var(--red); background: var(--red-soft); }
+.selfcheck__option[data-result="wrong"]::before { border-color: var(--red); }
+.selfcheck__option[aria-disabled="true"] { cursor: default; }
+
+.selfcheck__why {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--border-strong);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.selfcheck__why > * { margin: 0; }
+.selfcheck__score { margin: 14px 0 0; font-size: 13.5px; color: var(--text-secondary); }
+.selfcheck__score[hidden] { display: none; }

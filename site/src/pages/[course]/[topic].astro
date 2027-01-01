@@ -1,0 +1,101 @@
+---
+/** A topic page. One static page per topic file, for every course. */
+import { render } from "astro:content";
+import CourseLayout from "../../layouts/CourseLayout.astro";
+import { allCourses, checkChangelog, frDate, topicsOf, topicUrl } from "../../lib/courses";
+import { packsFor } from "../../pipeline/blocks";
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const course of await allCourses()) {
+    const topics = await topicsOf(course);
+    checkChangelog(course, topics);
+    for (const [i, topic] of topics.entries()) {
+      paths.push({ params: { course: course.id, topic: topic.data.id }, props: { course, topics, topic, prev: topics[i - 1], next: topics[i + 1] } });
+    }
+  }
+  return paths;
+}
+
+const { course, topics, topic, prev, next } = Astro.props;
+const { Content, remarkPluginFrontmatter } = await render(topic);
+const blocks: string[] = remarkPluginFrontmatter.blocks ?? [];
+const packs = packsFor(blocks);
+const chapter = course.data.chapters.find((c) => c.id === topic.data.chapter)!;
+const inChapter = topics.filter((t) => t.data.chapter === chapter.id);
+const position = inChapter.findIndex((t) => t.data.id === topic.data.id) + 1;
+const kindLabel = { lesson: "Leçon", td: "TD", exam: "Examen" }[topic.data.kind];
+const lastChange = course.data.changelog.find((e) => e.topic === topic.data.id && e.rev === topic.data.rev);
+---
+<CourseLayout
+  title={`${topic.data.title} · ${course.data.title} · Learn Academy`}
+  description={topic.data.objectives.join(" ")}
+  course={course}
+  topics={topics}
+  currentTopicId={topic.data.id}
+  packs={packs}
+>
+  <article data-topic-page={topic.data.id} data-rev={topic.data.rev}>
+    <header class="topic-head">
+      <p class="topic-head__eyebrow">
+        <span>Chapitre {chapter.number} · {chapter.title}</span>
+        <span>{kindLabel} {position}/{inChapter.length}</span>
+        {topic.data.duration && <span>{topic.data.duration}</span>}
+        <span class="topic-head__updated" data-updated-badge hidden title={lastChange ? lastChange.note : undefined}>
+          Mis à jour depuis votre lecture{lastChange && ` : ${lastChange.note}`}
+        </span>
+      </p>
+      <h1 class="topic-head__title">{topic.data.title}</h1>
+      <section class="objectives" aria-labelledby="objectives-title">
+        <p class="objectives__title" id="objectives-title">Objectifs</p>
+        <ul class="objectives__list">{topic.data.objectives.map((o) => <li>{o}</li>)}</ul>
+      </section>
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <footer class="topic-foot">
+      <button class="btn topic-foot__done" type="button" aria-pressed="false" data-mark-done>Marquer comme terminé</button>
+      <p class="topic-nav__hint">Mis à jour le {frDate(topic.data.updated)}{topic.data.sources.length > 0 && ` · Sources : ${topic.data.sources.join(", ")}`}</p>
+      <nav class="topic-nav" aria-label="Sujets voisins">
+        {prev && (
+          <a class="topic-nav__link" href={topicUrl(course.id, prev.data.id)} rel="prev">
+            <span class="topic-nav__hint">Précédent</span><span class="topic-nav__title">{prev.data.title}</span>
+          </a>
+        )}
+        {next && (
+          <a class="topic-nav__link topic-nav__link--next" href={topicUrl(course.id, next.data.id)} rel="next">
+            <span class="topic-nav__hint">Suivant</span><span class="topic-nav__title">{next.data.title}</span>
+          </a>
+        )}
+      </nav>
+    </footer>
+  </article>
+</CourseLayout>
+
+<script>
+  import { load, markDone, readIndex, stateOf } from "../../scripts/progress";
+
+  const article = document.querySelector<HTMLElement>("[data-topic-page]")!;
+  const topicId = article.dataset.topicPage!;
+  const button = document.querySelector<HTMLButtonElement>("[data-mark-done]")!;
+  const badge = document.querySelector<HTMLElement>("[data-updated-badge]")!;
+  const index = readIndex();
+
+  function paint() {
+    if (!index) return;
+    const state = stateOf(index, load(index), topicId);
+    button.setAttribute("aria-pressed", String(state === "done"));
+    button.textContent = state === "done" ? "Terminé ✓" : state === "updated" ? "Marquer comme relu" : "Marquer comme terminé";
+    badge.hidden = state !== "updated";
+  }
+  button.addEventListener("click", () => {
+    if (!index) return;
+    const state = stateOf(index, load(index), topicId);
+    markDone(index, topicId, state !== "done");
+    paint();
+  });
+  paint();
+</script>

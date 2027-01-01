@@ -1,0 +1,144 @@
+/**
+ * The course Markdown pipeline (Sätteri mdast plugins). It applies the block registry (./blocks.ts):
+ *
+ *  - math:        $…$ / $$…$$ → KaTeX HTML at build time (no KaTeX JavaScript reaches the student)
+ *  - fences:      ```diagram / ```lp2d / … → a figure in the shared frame
+ *  - directives:  :::piege[Titre] … ::: → a semantic container; unknown names fail the build
+ *  - self-check:  GFM task lists inside :::autoeval → an interactive quiz
+ *
+ * It also records which blocks a topic uses in `frontmatter.blocks`, so the page loads only the packs it needs.
+ * Unknown blocks and invalid widget data throw: content mistakes surface at build time, never as a blank figure.
+ */
+import katex from "katex";
+import { defineMdastPlugin } from "satteri";
+import { DIRECTIVES, FENCES } from "./blocks";
+
+type Ctx = Parameters<NonNullable<Parameters<typeof defineMdastPlugin>[0]["math"]>>[1];
+type AnyNode = { type: string; children?: AnyNode[]; value?: string; checked?: boolean | null; data?: Record<string, unknown> } & Record<string, unknown>;
+
+function used(ctx: Ctx, name: string) {
+  const astro = ((ctx.data as Record<string, any>).astro ??= {});
+  const fm = (astro.frontmatter ??= {});
+  const list: string[] = (fm.blocks ??= []);
+  if (!list.includes(name)) list.push(name);
+}
+
+function where(ctx: Ctx): string {
+  return ctx.fileURL ? ctx.fileURL.pathname.split("/content/")[1] ?? ctx.fileURL.pathname : "markdown";
+}
+
+function tex(value: string, displayMode: boolean, ctx: Ctx): string {
+  try {
+    return katex.renderToString(value, { displayMode, throwOnError: true, strict: "ignore", output: "htmlAndMathml" });
+  } catch (err) {
+    throw new Error(`${where(ctx)}: invalid LaTeX "${value.slice(0, 80)}" (${(err as Error).message})`);
+  }
+}
+
+/** Parses fence meta like `title="Résolution graphique" id=fig-1`. */
+function parseMeta(meta: string | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!meta) return out;
+  for (const m of meta.matchAll(/(\w+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g)) out[m[1]] = m[2] ?? m[3] ?? m[4] ?? "";
+  return out;
+}
+
+const mathPlugin = defineMdastPlugin({
+  name: "la-math",
+  inlineMath(node, ctx) {
+    used(ctx, "math");
+    ctx.replaceNode(node, { raw: tex(node.value, false, ctx), mdxExpressions: false });
+  },
+  math(node, ctx) {
+    used(ctx, "math");
+    ctx.replaceNode(node, { raw: `<div class="math-display">${tex(node.value, true, ctx)}</div>`, mdxExpressions: false });
+  },
+});
+
+const fencePlugin = defineMdastPlugin({
+  name: "la-fences",
+  code(node, ctx) {
+    const lang = (node.lang ?? "").toLowerCase();
+    const block = FENCES[lang];
+    if (!block) return; // ordinary code block: left to syntax highlighting
+    const meta = parseMeta(node.meta);
+    let html: string | null;
+    try {
+      html = block.render(node.value, { title: meta.title, id: meta.id });
+    } catch (err) {
+      throw new Error(`${where(ctx)}: ${(err as Error).message}`);
+    }
+    if (!html) return;
+    used(ctx, lang);
+    const featureAttr = block.feature ? ` data-feature="${block.feature}"` : "";
+    ctx.replaceNode(node, { raw: featureAttr ? html.replace(/^<(\w+) /, `<$1${featureAttr} `) : html, mdxExpressions: false });
+  },
+});
+
+function className(...names: string[]) {
+  return [...new Set(names.filter(Boolean))];
+}
+
+/** Turns `:::autoeval` task lists into quiz markup. Authoring:
+ *
+ *   1. Question ?
+ *      - [ ] wrong answer
+ *      - [x] right answer
+ *
+ *      > Why (shown after answering)
+ */
+function shapeSelfCheck(container: AnyNode, ctx: Ctx) {
+  const list = container.children?.find((c) => c.type === "list");
+  if (!list) throw new Error(`${where(ctx)}: :::autoeval needs a numbered list of questions`);
+  ctx.setField(list as never, "data", { hName: "ol", hProperties: { className: ["selfcheck__list"] } });
+  list.children?.forEach((question, qi) => {
+    ctx.setField(question as never, "data", { hName: "li", hProperties: { className: ["selfcheck__question"], dataQuestion: String(qi + 1) } });
+    const options = question.children?.find((c) => c.type === "list");
+    const opts = options?.children ?? [];
+    if (!options || opts.length < 2 || !opts.some((o) => o.checked === true)) {
+      throw new Error(`${where(ctx)}: self-check question ${qi + 1} needs at least 2 options with one marked [x]`);
+    }
+    ctx.setField(options as never, "data", { hName: "ul", hProperties: { className: ["selfcheck__options"] } });
+    for (const opt of opts) {
+      const correct = opt.checked === true;
+      // Drop the task-list checkbox (it would show the answer); keep the choice as data for the script.
+      ctx.setField(opt as never, "checked" as never, null as never);
+      ctx.setField(opt as never, "data", { hName: "li", hProperties: { className: ["selfcheck__option"], dataCorrect: correct ? "1" : "0" } });
+    }
+    const why = question.children?.find((c) => c.type === "blockquote");
+    if (why) ctx.setField(why as never, "data", { hName: "div", hProperties: { className: ["selfcheck__why"], hidden: true } });
+  });
+}
+
+const directivePlugin = defineMdastPlugin({
+  name: "la-directives",
+  containerDirective(node, ctx) {
+    const block = DIRECTIVES[node.name];
+    if (!block) {
+      const known = Object.keys(DIRECTIVES).join(", ");
+      throw new Error(`${where(ctx)}: unknown block ":::${node.name}". Known blocks: ${known}. Add new ones to site/src/pipeline/blocks.ts`);
+    }
+    used(ctx, node.name);
+    const children = node.children as unknown as AnyNode[];
+    const label = children.find((c) => c.type === "paragraph" && (c.data as Record<string, unknown> | undefined)?.directiveLabel);
+    const titleTag = block.collapsible ? "summary" : "p";
+    const titleClass = block.collapsible ? "block__summary" : "block__title";
+
+    if (label) {
+      ctx.setField(label as never, "data", { hName: titleTag, hProperties: { className: [titleClass] } });
+    } else if (block.title) {
+      ctx.prependChild(node, { type: "paragraph", data: { hName: titleTag, hProperties: { className: [titleClass] } }, children: [{ type: "text", value: block.title }] } as never);
+    }
+
+    const attrs = node.attributes ?? {};
+    const props: Record<string, unknown> = { className: className("block", `block--${block.variant}`, `block--${node.name}`) };
+    if (attrs.id) props.id = attrs.id;
+    if (block.feature) props.dataFeature = block.feature;
+    if (block.element === "aside") props.role = "note";
+    ctx.setField(node, "data", { hName: block.element, hProperties: props });
+
+    if (node.name === "autoeval") shapeSelfCheck(node as unknown as AnyNode, ctx);
+  },
+});
+
+export const coursePlugins = [mathPlugin, fencePlugin, directivePlugin];

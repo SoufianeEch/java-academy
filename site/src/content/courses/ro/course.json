@@ -1,0 +1,118 @@
+{
+  "title": "Recherche Opérationnelle",
+  "shortTitle": "RO · SMI-S5",
+  "description": "Programmation linéaire, résolution graphique, Simplexe et Grand M, dualité, PLNE par Branch & Bound, plus courts chemins et arbres couvrants, avec les TD et l’examen 2026 corrigés.",
+  "level": "SMI-S5 · FS Tétouan",
+  "packs": [
+    "math",
+    "diagram"
+  ],
+  "pillars": [
+    {
+      "id": "pl-simplexe",
+      "label": "Pilier 1 · PL, Graphique & Simplexe",
+      "chapters": [
+        "ch1",
+        "ch2",
+        "ch3"
+      ]
+    },
+    {
+      "id": "dualite-plne",
+      "label": "Pilier 2 · Dualité & Nombres Entiers",
+      "chapters": [
+        "ch4",
+        "ch5"
+      ]
+    },
+    {
+      "id": "graphes-exam",
+      "label": "Pilier 3 · Graphes, Arbres & Examen",
+      "chapters": [
+        "ch6",
+        "ch7"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch1",
+      "number": 1,
+      "title": "Introduction à la RO & Modélisation Linéaire",
+      "description": "Comprendre la démarche scientifique de la Recherche Opérationnelle, identifier les variables de décision, construire une fonction objectif et traduire des contraintes métier en Programme Linéaire (PL).",
+      "duration": "2 h 00",
+      "tag": "Modélisation PL"
+    },
+    {
+      "id": "ch2",
+      "number": 2,
+      "title": "Résolution Graphique & Forme Standard",
+      "description": "Résoudre un Programme Linéaire à deux variables dans le plan, reconnaître les 4 configurations géométriques, mettre un PL sous forme standard et relier points extrêmes et Solutions de Base Réalisables (SBR).",
+      "duration": "2 h 30",
+      "tag": "Géométrie & SBR"
+    },
+    {
+      "id": "ch3",
+      "number": 3,
+      "title": "Algorithme du Simplexe & Cas Particuliers",
+      "description": "Maîtriser la méthode du tableau du Simplexe, les deux critères de Dantzig, le pivotage de Gauss-Jordan, les variables non signées, la méthode du Grand M et la lecture des 5 cas de solutions dans le tableau.",
+      "duration": "3 h 00",
+      "tag": "Simplexe & Grand M"
+    },
+    {
+      "id": "ch4",
+      "number": 4,
+      "title": "Dualité & Théorème des Écarts Complémentaires",
+      "description": "Construire le programme dual d’un PL (forme canonique et cas général), comprendre la dualité faible et forte, interpréter les variables duales comme des prix marginaux et appliquer le théorème des écarts complémentaires.",
+      "duration": "2 h 30",
+      "tag": "Dualité PL"
+    },
+    {
+      "id": "ch5",
+      "number": 5,
+      "title": "Programmation Linéaire en Nombres Entiers (PLNE)",
+      "description": "Modéliser les problèmes discrets (Sac à dos 0–1), comprendre la relaxation linéaire et ses bornes, voir pourquoi l’arrondissement échoue et maîtriser l’algorithme de Branch & Bound (Séparation et Évaluation).",
+      "duration": "2 h 00",
+      "tag": "PLNE & Branch & Bound"
+    },
+    {
+      "id": "ch6",
+      "number": 6,
+      "title": "Théorie des Graphes & Plus Courts Chemins",
+      "description": "Maîtriser le vocabulaire fondamental des graphes, les représentations en machine (matrice vs liste d’adjacence), l’opération de relâchement et les deux algorithmes de plus court chemin : Dijkstra et Bellman-Ford.",
+      "duration": "3 h 00",
+      "tag": "Graphes · Dijkstra · Bellman-Ford"
+    },
+    {
+      "id": "ch7",
+      "number": 7,
+      "title": "Arbres Couvrants Minimum (Kruskal) & Annales",
+      "description": "Maîtriser les propriétés des arbres, la propriété de la coupe justifiant la méthode gloutonne, l’algorithme de Kruskal pas à pas, le TD2 Graphes et le corrigé complet de l’Examen Session Normale 2025–2026.",
+      "duration": "2 h 30",
+      "tag": "ACM · Kruskal · Examen 2026"
+    }
+  ],
+  "ai": {
+    "subject": "recherche-operationnelle",
+    "context": "Module : Recherche Opérationnelle (SMI-S5, FS Tétouan) · Cours mathématique sans labo de code."
+  },
+  "onboarding": [
+    {
+      "title": "Comprendre par les visuels",
+      "text": "Déplacez la droite iso-profit sur les graphes 2D et suivez les pivots du Simplexe en couleur."
+    },
+    {
+      "title": "Vérifier avec les documents officiels",
+      "text": "Chaque leçon cite les diapositives et TD officiels dont elle est tirée."
+    },
+    {
+      "title": "S’entraîner",
+      "text": "Chaque sujet se termine par une auto-évaluation ; les 6 TD et l’examen 2026 sont corrigés pas à pas."
+    }
+  ],
+  "legacy": {
+    "page": "recherche-operationnelle.html",
+    "storageKey": "ro-academy:state:v1"
+  },
+  "changelog": []
+}

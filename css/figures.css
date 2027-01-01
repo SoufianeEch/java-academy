@@ -40,7 +40,8 @@
 
 .diagram-svg .dg-sub {
   fill: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   font-weight: 400;
 }
@@ -56,13 +57,15 @@
 
 .diagram-svg .dg-item {
   fill: var(--text-prose);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
 
 .diagram-svg .dg-note {
   fill: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11.5px;
 }
 
@@ -75,7 +78,8 @@
 
 .diagram-svg .dg-badge-text {
   fill: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 600;
 }
@@ -279,7 +283,8 @@
 
 .diagram-svg .dg-pill-text {
   fill: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 500;
 }
@@ -399,7 +404,8 @@
 }
 
 .ro-svg-tick {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   fill: var(--text-muted);
 }
@@ -412,13 +418,15 @@
 }
 
 .ro-svg-con-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
 }
 
 .ro-svg-vertex {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 500;
   fill: var(--text);
@@ -450,14 +458,16 @@
 }
 
 .ro-svg-node-badge {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
   fill: var(--text-secondary);
 }
 
 .ro-svg-weight {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 700;
 }
@@ -469,20 +479,23 @@
 }
 
 .ro-svg-bnb-sol {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   fill: var(--text);
 }
 
 .ro-svg-bnb-z {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
   fill: var(--text-secondary);
 }
 
 .ro-svg-bnb-edge {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
 }
@@ -501,7 +514,8 @@
 
 .ro-lp-ctrl-label {
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   min-width: 140px;
 }
 

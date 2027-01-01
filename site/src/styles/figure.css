@@ -1,0 +1,56 @@
+/* The shared figure frame (site/src/pipeline/figure.ts). Diagrams and math visuals look the same.
+   SVG internals are styled by css/figures.css (repo root), shared with the old pages. */
+.figure {
+  margin: 1.6em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  overflow: hidden;
+}
+.figure__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.figure__title { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.figure__tools { display: none; gap: 2px; }
+.figure--ready .figure__tools { display: inline-flex; }
+.figure__tool {
+  display: grid;
+  place-items: center;
+  width: 32px; height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+}
+.figure__tool:hover { background: var(--surface-hover); color: var(--text); }
+@media (pointer: coarse) { .figure__tool { width: 44px; height: 44px; } }
+
+.figure__canvas {
+  position: relative;
+  overflow: auto;
+  padding: 16px;
+  /* A fade on the right edge tells the student the figure scrolls (the old pages clipped silently). */
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.figure__canvas[data-scroll-end], .figure__canvas:not([data-overflowing]) { mask-image: none; }
+.figure__canvas > svg { display: block; margin: 0 auto; transform-origin: top left; }
+
+.figure__controls { padding: 10px 14px; border-top: 1px solid var(--border); background: var(--surface); }
+.figure__controls .ro-lp-controls { border: 0; padding: 0; background: none; }
+.figure__note {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Full screen (native Fullscreen API on the figure) */
+.figure:fullscreen { display: flex; flex-direction: column; border-radius: 0; }
+.figure:fullscreen .figure__canvas { flex: 1; display: grid; place-items: center; }

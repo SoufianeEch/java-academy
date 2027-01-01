@@ -1,0 +1,141 @@
+/**
+ * THE BLOCK REGISTRY: every content block the course Markdown understands, in one place.
+ *
+ *   :::name[Optional title]     → a directive block (prose container: callout, exercise, self-check…)
+ *   ```name  (fenced code)      → a fence widget (data-driven figure: diagram, lp2d plot, graph…)
+ *
+ * Adding a block = one entry here (plus its pack's CSS/JS if it needs any). Nothing else in the site
+ * changes: the Markdown pipeline, the page and the pack loader all read this table.
+ *
+ * `pack` groups blocks by domain so a page only loads the client code it uses. `feature` links a block to
+ * a feature-flag id from features/manifest.json so the admin console can switch it off.
+ */
+import { existsSync } from "node:fs";
+import { diagramEngine, mathVisuals, REPO } from "./engines";
+import { figureHtml, escapeHtml } from "./figure";
+
+export type PackId = "core" | "figure" | "math" | "selfcheck";
+
+/** Site root for repo assets (assets/…): the courses live under <root>cours/, the old site's assets at <root>assets/. */
+const ASSET_ROOT = (process.env.SITE_BASE || "/cours/").replace(/cours\/$/, "");
+
+export type DirectiveBlock = {
+  kind: "directive";
+  /** HTML element for the container. */
+  element: "aside" | "section" | "div" | "details";
+  /** Default title when the author gives none. `null` = no title bar. */
+  title: string | null;
+  /** Visual family: a callout tone shared by several blocks, or a dedicated layout. */
+  variant: string;
+  pack: PackId;
+  feature?: string;
+  /** Rendered collapsed (exercise solutions, corrections). */
+  collapsible?: boolean;
+};
+
+export type FenceBlock = {
+  kind: "fence";
+  pack: PackId;
+  feature?: string;
+  /** Returns the figure HTML, or null to fall back to a plain code block. */
+  render(source: string, meta: FenceMeta): string | null;
+};
+
+export type FenceMeta = { title?: string; id?: string };
+
+/* ----------------------------------------------------------------------------------------------------------
+   Directive blocks. The vocabulary is the one the courses already use (piège, astuce, analogie…), plus the
+   topic-template blocks (essentiel, intuition, exemple, exercice, solution, autoeval).
+   ---------------------------------------------------------------------------------------------------------- */
+export const DIRECTIVES: Record<string, DirectiveBlock> = {
+  // Topic template
+  essentiel: { kind: "directive", element: "section", title: "L’essentiel", variant: "essentiel", pack: "core" },
+  intuition: { kind: "directive", element: "aside", title: "Intuition", variant: "intuition", pack: "core" },
+  exemple: { kind: "directive", element: "section", title: "Exemple guidé", variant: "exemple", pack: "core" },
+  exercice: { kind: "directive", element: "section", title: "À vous de jouer", variant: "exercice", pack: "core" },
+  solution: { kind: "directive", element: "details", title: "Voir la solution", variant: "solution", pack: "core", collapsible: true },
+  autoeval: { kind: "directive", element: "section", title: "Auto-évaluation", variant: "autoeval", pack: "selfcheck" },
+
+  // Callouts (existing vocabulary)
+  piege: { kind: "directive", element: "aside", title: "Piège classique", variant: "callout-red", pack: "core" },
+  astuce: { kind: "directive", element: "aside", title: "Astuce", variant: "callout-green", pack: "core" },
+  analogie: { kind: "directive", element: "aside", title: "En mots simples", variant: "callout-accent", pack: "core" },
+  definition: { kind: "directive", element: "aside", title: "Définition", variant: "callout-accent", pack: "core" },
+  theoreme: { kind: "directive", element: "aside", title: "Théorème", variant: "callout-accent", pack: "core" },
+  memo: { kind: "directive", element: "aside", title: "À retenir", variant: "callout-neutral", pack: "core" },
+  exam: { kind: "directive", element: "aside", title: "À l’examen", variant: "callout-amber", pack: "core" },
+  refs: { kind: "directive", element: "aside", title: "Pour aller plus loin", variant: "callout-neutral", pack: "core" },
+
+  // TD / exam material
+  enonce: { kind: "directive", element: "section", title: "Énoncé", variant: "enonce", pack: "core" },
+  correction: { kind: "directive", element: "details", title: "Correction", variant: "solution", pack: "core", collapsible: true },
+};
+
+/* ----------------------------------------------------------------------------------------------------------
+   Fence widgets. Rendered at build time: the student receives SVG, not a renderer.
+   ---------------------------------------------------------------------------------------------------------- */
+function mathVisual(kind: string): FenceBlock["render"] {
+  return (source, meta) => {
+    let spec: Record<string, unknown>;
+    try {
+      spec = JSON.parse(source);
+    } catch (err) {
+      throw new Error(`\`\`\`${kind}: invalid JSON (${(err as Error).message})`);
+    }
+    spec.type = kind;
+    const parts = (mathVisuals() as unknown as { renderParts(s: unknown, t?: string): null | Record<string, string> }).renderParts(spec, meta.title);
+    if (!parts) throw new Error(`\`\`\`${kind}: the math engine could not render this spec`);
+    return figureHtml({ kind: `math-${kind}`, title: meta.title || parts.title, body: parts.svg, controls: parts.controls, note: parts.note, id: meta.id, hook: "ro-visual-block" });
+  };
+}
+
+export const FENCES: Record<string, FenceBlock> = {
+  diagram: {
+    kind: "fence",
+    pack: "figure",
+    render(source, meta) {
+      const svg = diagramEngine().render(source);
+      if (!svg) throw new Error("```diagram: the diagram engine returned nothing (check the DSL)");
+      const title = meta.title || /^\s*title:\s*(.+)$/m.exec(source)?.[1]?.trim();
+      if (!title) throw new Error("```diagram: every diagram needs a title (title: … in the DSL or title=\"…\" on the fence)");
+      return figureHtml({ kind: "diagram", title, body: svg, id: meta.id });
+    },
+  },
+  /** Official PDF pages (snapshots under assets/). One `path | caption` per line. Admin flag: sourceSnapshots. */
+  source: {
+    kind: "fence",
+    pack: "core",
+    feature: "sourceSnapshots",
+    render(source, meta) {
+      const items = source.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+        const [path, ...caption] = line.replace(/^[-*]\s*/, "").split("|");
+        const src = path.trim();
+        if (!/^assets\/[\w./-]+$/.test(src)) throw new Error(`\`\`\`source: "${src}" is not an assets/… path`);
+        if (!existsSync(`${REPO}/${src}`)) throw new Error(`\`\`\`source: ${src} does not exist`);
+        return { src: ASSET_ROOT + src, caption: caption.join("|").trim() };
+      });
+      if (!items.length) throw new Error("```source: no pages listed");
+      const title = meta.title || "Document officiel";
+      const figures = items.map((it) =>
+        `<figure class="sources__page"><a href="${escapeHtml(it.src)}" target="_blank" rel="noopener"><img src="${escapeHtml(it.src)}" alt="${escapeHtml(it.caption || title)}" loading="lazy" decoding="async"></a>${it.caption ? `<figcaption>${escapeHtml(it.caption)}</figcaption>` : ""}</figure>`,
+      ).join("");
+      return `<details class="sources"><summary class="sources__summary"><span class="sources__badge">PDF officiel</span>${escapeHtml(title)}<span class="sources__count">${items.length} page${items.length > 1 ? "s" : ""}</span></summary><div class="sources__grid">${figures}</div></details>`;
+    },
+  },
+  lp2d: { kind: "fence", pack: "math", render: mathVisual("lp2d") },
+  graph: { kind: "fence", pack: "math", render: mathVisual("graph") },
+  bnb: { kind: "fence", pack: "math", render: mathVisual("bnb") },
+};
+
+/** Packs whose client script must be loaded for a given list of used blocks. */
+export function packsFor(blocks: Iterable<string>): PackId[] {
+  const out = new Set<PackId>();
+  for (const name of blocks) {
+    const block = DIRECTIVES[name] ?? FENCES[name];
+    if (block) out.add(block.pack);
+    if (FENCES[name] && FENCES[name].pack !== "core") out.add("figure"); // figure widgets sit in the shared frame
+  }
+  return [...out];
+}
+
+export { escapeHtml };
