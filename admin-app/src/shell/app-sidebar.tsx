@@ -11,19 +11,19 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/shell/theme-toggle";
 import { features } from "@/features/registry";
-import { useSession } from "@/core/use-session";
+import { prefetchQuery } from "@/core/query";
+import { canSee, resetSession, useSession } from "@/core/use-session";
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const session = useSession();
   const role = session?.user?.role;
-  const permissions = session?.user?.permissions;
-  // While the session loads, show everything; the API enforces permissions anyway.
-  const visible = features.filter((f) => !f.permission || !permissions || permissions.includes(f.permission));
+  const visible = features.filter((f) => canSee(f.permission, session));
 
   async function logout() {
     await fetch("/api/session", { method: "DELETE" });
+    resetSession();
     toast.success("Déconnecté");
     router.replace("/login");
   }
@@ -45,7 +45,12 @@ export function AppSidebar() {
             <SidebarMenu>
               {visible.map((f) => (
                 <SidebarMenuItem key={f.id}>
-                  <SidebarMenuButton tooltip={f.title} isActive={pathname === `/${f.id}`} render={<Link href={`/${f.id}`} />}>
+                  <SidebarMenuButton
+                    tooltip={f.title}
+                    isActive={pathname === `/${f.id}`}
+                    onPointerEnter={() => { f.preload?.(); f.prefetch?.forEach((p) => prefetchQuery(p)); }}
+                    render={<Link href={`/${f.id}`} />}
+                  >
                     <f.icon />
                     <span>{f.title}</span>
                   </SidebarMenuButton>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { resetSession } from "@/core/use-session";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Target = { id: string; label: string };
@@ -42,6 +43,7 @@ export function LoginForm() {
     const data = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : { error: "Console injoignable." };
     if (res?.ok) {
       const next = params.get("next");
+      resetSession();
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
     } else {
       setError(data.error ?? "Connexion refusée.");

@@ -1,6 +1,5 @@
-import { lazy } from "react";
 import { Activity } from "lucide-react";
-import type { FeatureDef } from "@/core/feature";
+import { lazyScreen, type FeatureDef } from "@/core/feature";
 
 export const monitoringFeature: FeatureDef = {
   id: "monitoring",
@@ -8,5 +7,7 @@ export const monitoringFeature: FeatureDef = {
   title: "Supervision",
   description: "Trafic et visiteurs, état du serveur et événements de sécurité.",
   icon: Activity,
-  Screen: lazy(() => import("./screen")),
+  ...lazyScreen(() => import("./screen")),
+  prefetch: ["admin/analytics", "admin/traffic", "admin/server-report", "admin/security"],
+  keywords: ["trafic", "serveur", "sécurité"],
 };

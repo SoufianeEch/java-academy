@@ -7,7 +7,8 @@ reaches browser JavaScript.
 ```bash
 cp .env.example .env.local      # choose which API(s) the console can target
 npm install
-npm run dev                     # http://localhost:4455
+npm run serve                   # production build: the fast way to use it every day (http://localhost:4455)
+npm run dev                     # development (slower: compiles on demand)
 npm run check                   # typecheck + lint + architecture boundaries
 npm run new:feature -- invoices "Factures"
 ```
@@ -25,6 +26,14 @@ src/core/        config (only place reading process.env), api client, hooks, for
 - `npm run check:boundaries` fails when a feature imports another feature's internals, the shell, or when `core` imports upward.
 - **Components:** only add shadcn components with the official CLI (`npx shadcn@latest add <name>`); never write one from memory.
   This project uses the `base-nova` style (Base UI): triggers take a `render` prop, not `asChild`.
+
+## Ux foundations
+- **Layout by container, not viewport:** the content area is an `@container`; grids use `@4xl/main:` style variants or `auto-fit`, so
+  columns follow the space they actually get. The sidebar snaps (no animated width), so text never re-wraps mid-animation.
+- **Instant navigation:** `core/query.ts` is a shared stale-while-revalidate cache. After login the shell warms every visible screen's data
+  (`FeatureDef.prefetch`) and code (`preload`); revisiting a screen paints immediately and revalidates in the background.
+- **Kit:** `components/console/` has `DataTable` (sort, pagination, per-container column hiding), `DetailSheet` (row drawer), `StatCard`,
+  `StatusBadge`, `ConfirmAction`. Filters live in the URL (`useUrlState`), so views are shareable and the command palette (Ctrl/Cmd K) can deep-link.
 
 ## Security notes
 - Targets come from `ADMIN_TARGETS` (server env, validated allow-list). No production URL is committed.

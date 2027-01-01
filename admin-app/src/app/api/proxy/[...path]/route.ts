@@ -29,6 +29,8 @@ async function forward(req: NextRequest, ctx: RouteContext<"/api/proxy/[...path]
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   const contentType = req.headers.get("content-type");
   if (contentType) headers["content-type"] = contentType;
+  const source = req.headers.get("x-admin-source");
+  if (source === "ai" || source === "ui") headers["X-Admin-Source"] = source;
   const accept = req.headers.get("accept");
   if (accept) headers.accept = accept;
 

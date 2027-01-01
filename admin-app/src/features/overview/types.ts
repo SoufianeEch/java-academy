@@ -1,4 +1,4 @@
-/** Shape of GET /api/admin/overview (verified against the running API). */
+/** Shapes verified against the running API: /admin/overview, /admin/alerts, /admin/audit, /admin/reviews. */
 export type SeriesPoint = { key: string; label: string; count: number };
 
 export type Overview = {
@@ -12,7 +12,7 @@ export type Overview = {
     lsp: { available: boolean; activeSessions: number; maxSessions: number };
     sql: { engine: string };
   };
-  live: { windowSec: number; activeUsers: number; activeUsersTotal: number; byPage: Record<string, number> };
+  live: { windowSec: number; activeUsers: number; activeUsersTotal: number; byPage: Record<string, number>; byCountry: { country: string; count?: number }[] };
   traffic: {
     totalRequests: number;
     byPage: Record<string, number>;

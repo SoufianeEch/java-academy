@@ -26,3 +26,12 @@ export const PAGE_LABELS: Record<string, string> = {
 };
 
 export const label = (map: Record<string, string>, key: string | undefined) => (key ? map[key] ?? key : "–");
+
+export const AUDIT_ACTIONS: Record<string, string> = {
+  block_email: "E-mail bloqué", unblock_email: "E-mail débloqué", block_ip: "IP bloquée", unblock_ip: "IP débloquée",
+  toggle_flag: "Option modifiée", toggle_service: "Service modifié", delete_review: "Avis supprimé",
+  power_on: "Plateforme remise en ligne", power_off: "Plateforme mise hors ligne", update_limits: "Limites modifiées",
+  update_platform: "Plateforme modifiée", update_alerts_config: "Alertes modifiées", test_webhook: "Webhook testé",
+  export_backup: "Sauvegarde exportée", restart_server: "Serveur redémarré", disconnect_user: "Utilisateur déconnecté",
+};
+export const auditAction = (a: string) => AUDIT_ACTIONS[a] ?? AUDIT_ACTIONS[a.replace(/^maintenance_/, "")] ?? a.replaceAll("_", " ");

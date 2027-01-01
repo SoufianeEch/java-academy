@@ -1,6 +1,5 @@
-import { lazy } from "react";
 import { MessageSquareText } from "lucide-react";
-import type { FeatureDef } from "@/core/feature";
+import { lazyScreen, type FeatureDef } from "@/core/feature";
 
 export const reviewsFeature: FeatureDef = {
   id: "reviews",
@@ -8,5 +7,7 @@ export const reviewsFeature: FeatureDef = {
   title: "Avis",
   description: "Les retours des étudiants : filtrer, modérer, supprimer ou bloquer un auteur.",
   icon: MessageSquareText,
-  Screen: lazy(() => import("./screen")),
+  ...lazyScreen(() => import("./screen")),
+  prefetch: ["admin/reviews"],
+  keywords: ["notes", "modération", "avis"],
 };

@@ -1,6 +1,5 @@
-import { lazy } from "react";
 import { SlidersHorizontal } from "lucide-react";
-import type { FeatureDef } from "@/core/feature";
+import { lazyScreen, type FeatureDef } from "@/core/feature";
 
 export const controlsFeature: FeatureDef = {
   id: "controls",
@@ -8,5 +7,7 @@ export const controlsFeature: FeatureDef = {
   title: "Contrôles",
   description: "Alimentation, services, options côté client, limites de débit et bannière d'annonce.",
   icon: SlidersHorizontal,
-  Screen: lazy(() => import("./screen")),
+  ...lazyScreen(() => import("./screen")),
+  prefetch: ["admin/config", "admin/server-report"],
+  keywords: ["services", "flags", "bannière", "limites"],
 };

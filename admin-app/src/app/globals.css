@@ -161,3 +161,23 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
+
+/* ---- Layout stability ------------------------------------------------------
+   The sidebar used to animate the content's width over 200ms, which re-wrapped every
+   line of text on every frame. It now snaps: one reflow, no jitter. */
+[data-slot="sidebar-gap"],
+[data-slot="sidebar-container"] {
+  transition: none !important;
+}
+
+/* Calmer wrapping: balanced headings, no orphan words in paragraphs. */
+h1, h2, h3, [data-slot="card-title"] { text-wrap: balance; }
+p, [data-slot="card-description"] { text-wrap: pretty; }
+
+/* Operate surface: UI labels use the body face; the display face is for the page title only. */
+[data-slot="card-title"], [data-slot="dialog-title"], [data-slot="alert-dialog-title"] {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-weight: 550;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}

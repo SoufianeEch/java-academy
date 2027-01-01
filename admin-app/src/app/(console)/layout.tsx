@@ -1,16 +1,20 @@
 import { AppSidebar } from "@/shell/app-sidebar";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { CommandPalette } from "@/shell/command-palette";
+import { Topbar } from "@/shell/topbar";
+import { Warmup } from "@/shell/warmup";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-12 items-center gap-2 border-b px-4">
-          <SidebarTrigger aria-label="Afficher ou masquer le menu" />
-        </header>
-        <div className="mx-auto w-full max-w-[1400px] p-4 sm:p-6">{children}</div>
+      <SidebarInset className="min-w-0">
+        <Topbar />
+        {/* @container: children lay out by the space they actually get, not by the viewport. */}
+        <main className="@container/main min-w-0 flex-1 p-3 sm:p-4">{children}</main>
       </SidebarInset>
+      <CommandPalette />
+      <Warmup />
     </SidebarProvider>
   );
 }

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Power } from "lucide-react";
 import { ConfirmAction } from "@/components/console/confirm-action";
 import { ErrorState, LoadingBlock } from "@/components/console/states";
-import { StatusBadge } from "@/components/console/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,7 +15,8 @@ import { fmtNumber } from "@/core/format";
 import { PAGE_LABELS } from "@/core/labels";
 import { act } from "@/core/notify";
 import { useApi } from "@/core/use-api";
-import type { Banner, Config, Limits, Report } from "./types";
+import { StatusBadge } from "@/components/console/status-badge";
+import type { Appearance, Banner, CatalogEntry, Config, Limits, Report } from "./types";
 
 export default function ControlsScreen() {
   const cfg = useApi<Config>("admin/config");
@@ -26,15 +26,17 @@ export default function ControlsScreen() {
   if (rep.error || !rep.data) return <ErrorState message={rep.error?.message ?? "Rapport indisponible."} onRetry={rep.refresh} />;
   const reload = () => { void cfg.refresh(); void rep.refresh(); };
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
-      <div className="space-y-4">
+    <div className="grid items-start gap-3 @4xl/main:grid-cols-2">
+      <div className="space-y-3">
         <PowerCard report={rep.data} onChanged={reload} />
         <FlagsCard config={cfg.data} onChanged={reload} />
+        <CatalogCard catalog={cfg.data.catalog} onChanged={reload} />
       </div>
-      <div className="space-y-4">
+      <div className="space-y-3">
         <ServicesCard report={rep.data} onChanged={reload} />
         <LimitsCard key={JSON.stringify(cfg.data.limits)} limits={cfg.data.limits} todayCalls={cfg.data.todayServerAiCalls} onChanged={reload} />
         <BannerCard key={JSON.stringify(cfg.data.platform.banner)} banner={cfg.data.platform.banner} onChanged={reload} />
+        <AppearanceCard key={JSON.stringify(cfg.data.platform.appearance)} appearance={cfg.data.platform.appearance} onChanged={reload} />
       </div>
     </div>
   );
@@ -46,7 +48,7 @@ function PowerCard({ report, onChanged }: { report: Report; onChanged: () => voi
     if (await act(() => api.post("admin/power", { online: !online }), online ? "Plateforme mise hors ligne" : "Plateforme remise en ligne")) onChanged();
   };
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>Alimentation</CardTitle>
         <CardDescription>{online ? "La plateforme répond aux utilisateurs." : report.power.message}</CardDescription>
@@ -71,7 +73,7 @@ function ServicesCard({ report, onChanged }: { report: Report; onChanged: () => 
     if (await act(() => api.post("admin/services", { service: id, enabled }), `${name} ${enabled ? "activé" : "désactivé"}`)) onChanged();
   };
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader><CardTitle>Services</CardTitle><CardDescription>Désactiver un service renvoie une erreur propre côté utilisateur.</CardDescription></CardHeader>
       <CardContent className="divide-y">
         {report.services.map((s) => (
@@ -93,7 +95,7 @@ function FlagsCard({ config, onChanged }: { config: Config; onChanged: () => voi
     if (await act(() => api.post("admin/flags", { flag: id, enabled }), `${name} ${enabled ? "activée" : "désactivée"}`)) onChanged();
   };
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader><CardTitle>Options côté client</CardTitle><CardDescription>Activent ou masquent des fonctions dans le navigateur des étudiants.</CardDescription></CardHeader>
       <CardContent className="divide-y">
         {config.flags.map((f) => (
@@ -124,10 +126,10 @@ function LimitsCard({ limits, todayCalls, onChanged }: { limits: Limits; todayCa
     if (await act(() => api.post("admin/limits", draft), "Limites enregistrées")) onChanged();
   };
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader><CardTitle>Limites de débit</CardTitle><CardDescription>{fmtNumber(todayCalls)} appels IA serveur aujourd'hui</CardDescription></CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @lg/main:grid-cols-2">
           {LIMIT_FIELDS.map((f) => (
             <div key={f.key} className="space-y-1.5">
               <Label htmlFor={`lim-${f.key}`} className="text-xs text-muted-foreground">{f.label}</Label>
@@ -150,7 +152,7 @@ function BannerCard({ banner, onChanged }: { banner: Banner; onChanged: () => vo
     if (await act(() => api.post("admin/platform", { banner: draft }), "Bannière enregistrée")) onChanged();
   };
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader><CardTitle>Bannière d'annonce</CardTitle><CardDescription>Affichée en haut de toutes les pages publiques.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between">
@@ -168,7 +170,7 @@ function BannerCard({ banner, onChanged }: { banner: Banner; onChanged: () => vo
           <Label htmlFor="banner-text" className="text-xs text-muted-foreground">Message</Label>
           <Input id="banner-text" maxLength={260} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @lg/main:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="banner-url" className="text-xs text-muted-foreground">Lien (facultatif)</Label>
             <Input id="banner-url" className="font-mono text-xs" value={draft.linkUrl} onChange={(e) => setDraft({ ...draft, linkUrl: e.target.value })} />
@@ -179,6 +181,75 @@ function BannerCard({ banner, onChanged }: { banner: Banner; onChanged: () => vo
           </div>
         </div>
         <Button size="sm" onClick={() => void save()} disabled={!dirty}>Enregistrer</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+const PALETTES = ["daylight", "cahier", "sage", "mist", "blush", "chalk", "honey", "lilac", "coral", "orchid", "latte", "mint", "cyberlight", "sunset", "obsidian", "carbon", "roast", "forest", "midnight", "dusk", "solar", "wine", "lagoon", "ember", "synthwave", "matcha", "cyber", "nordic"];
+const MONO_FONTS = ["ibm-plex", "source-code", "fira-code", "jetbrains", "basically-a-mono", "intel-one-mono"];
+const RADII = ["sharp", "compact", "soft", "round", "xl"];
+const asItems = (list: string[]) => Object.fromEntries(list.map((v) => [v, v]));
+
+function AppearanceCard({ appearance, onChanged }: { appearance: Appearance; onChanged: () => void }) {
+  const [draft, setDraft] = useState(appearance);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(appearance);
+  const save = async () => {
+    if (await act(() => api.post("admin/platform", { appearance: draft }), "Apparence enregistrée")) onChanged();
+  };
+  const pick = (label: string, id: string, value: string, list: string[], key: keyof Appearance) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Select value={value} onValueChange={(v) => setDraft({ ...draft, [key]: String(v) })} items={asItems(list)}>
+        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>{list.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+  return (
+    <Card size="sm">
+      <CardHeader><CardTitle>Apparence par défaut</CardTitle><CardDescription>Ce que voient les nouveaux étudiants au premier chargement.</CardDescription></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-3 @lg/main:grid-cols-3">
+          {pick("Palette", "ap-palette", draft.defaultPalette, PALETTES, "defaultPalette")}
+          {pick("Police de code", "ap-mono", draft.defaultMonoFont, MONO_FONTS, "defaultMonoFont")}
+          {pick("Arrondis", "ap-radius", draft.defaultRadius, RADII, "defaultRadius")}
+        </div>
+        <div className="flex items-center justify-between">
+          <div><Label htmlFor="ap-enforce">Imposer à tous</Label><p className="text-xs text-muted-foreground">Ignore les choix personnels des étudiants.</p></div>
+          <Switch id="ap-enforce" aria-label="Imposer l'apparence à tous" checked={draft.enforceGlobal} onCheckedChange={(v) => setDraft({ ...draft, enforceGlobal: v })} />
+        </div>
+        <Button size="sm" onClick={() => void save()} disabled={!dirty}>Enregistrer</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+const STATUS_ITEMS = { default: "Par défaut", active: "Actif", soon: "Bientôt", hidden: "Masqué" };
+
+function CatalogCard({ catalog, onChanged }: { catalog: CatalogEntry[]; onChanged: () => void }) {
+  const set = async (c: CatalogEntry, status: string) => {
+    if (await act(() => api.post("admin/platform", { catalog: { [c.id]: status } }), `${c.title} : ${STATUS_ITEMS[status as keyof typeof STATUS_ITEMS] ?? status}`)) onChanged();
+  };
+  return (
+    <Card size="sm">
+      <CardHeader><CardTitle>Catalogue des cours</CardTitle><CardDescription>Visibilité de chaque cours sur la page d'accueil.</CardDescription></CardHeader>
+      <CardContent className="divide-y">
+        {catalog.map((c) => (
+          <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+            <div className="min-w-0 text-sm">
+              <div className="truncate font-medium">{c.title}</div>
+              <div className="text-xs text-muted-foreground">Défaut : {STATUS_ITEMS[c.defaultStatus as keyof typeof STATUS_ITEMS] ?? c.defaultStatus}{c.overridden ? " · modifié" : ""}</div>
+            </div>
+            <div className="flex items-center gap-2">
+              {c.overridden ? <StatusBadge tone="info">modifié</StatusBadge> : null}
+              <Select value={c.overridden ? c.effectiveStatus : "default"} onValueChange={(v) => void set(c, String(v))} items={STATUS_ITEMS}>
+                <SelectTrigger size="sm" className="w-32" aria-label={`Statut de ${c.title}`}><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(STATUS_ITEMS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+        ))}
       </CardContent>
     </Card>
   );

@@ -11,7 +11,7 @@ export function StatCard({ label, value, hint, tone, className }: {
 }) {
   return (
     <Card size="sm" className={className}>
-      <CardContent className="space-y-1">
+      <CardContent className="space-y-0.5">
         <div className="text-xs text-muted-foreground">{label}</div>
         <div className={cn("tabular font-heading text-2xl tracking-tight", tone === "bad" && "text-destructive", tone === "warn" && "text-warning", tone === "ok" && "text-success")}>
           {value}

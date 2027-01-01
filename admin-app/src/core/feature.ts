@@ -1,4 +1,4 @@
-import type { ComponentType, LazyExoticComponent } from "react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -20,4 +20,15 @@ export type FeatureDef = {
   permission?: string;
   /** The screen, lazy-loaded so the registry stays light: lazy(() => import("./screen")). */
   Screen: LazyExoticComponent<ComponentType> | ComponentType;
+  /** Start loading the screen code ahead of time (sidebar hover). Use lazyScreen() to get it. */
+  preload?: () => void;
+  /** API paths to warm in the cache right after login, so the screen opens instantly. */
+  prefetch?: string[];
+  /** Extra words the command palette matches on. */
+  keywords?: string[];
 };
+
+/** `...lazyScreen(() => import("./screen"))` gives both `Screen` and `preload`. */
+export function lazyScreen(load: () => Promise<{ default: ComponentType }>) {
+  return { Screen: lazy(load), preload: () => void load() };
+}

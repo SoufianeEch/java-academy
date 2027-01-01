@@ -5,6 +5,10 @@ import { reviewsFeature } from "./reviews";
 import { usersFeature } from "./users";
 import { monitoringFeature } from "./monitoring";
 import { controlsFeature } from "./controls";
+import { usageFeature } from "./usage";
+import { alertsFeature } from "./alerts";
+import { systemFeature } from "./system";
+import { assistantFeature } from "./assistant";
 import { auditFeature } from "./audit";
 
 /**
@@ -18,7 +22,11 @@ export const features: FeatureDef[] = [
   monitoringFeature,
   usersFeature,
   reviewsFeature,
+  usageFeature,
   controlsFeature,
+  alertsFeature,
+  assistantFeature,
+  systemFeature,
   auditFeature,
 ];
 
