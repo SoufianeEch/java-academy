@@ -1,36 +1,253 @@
 ---
-/** Migrated courses. The public landing page stays the old index.html until every course has moved. */
+/**
+ * Public home: the course wheel. Courses come from projects.json (repo root, shared with the old home and the admin
+ * catalogue); a course already migrated to this site links to its new home, the others to their existing page.
+ * The admin catalogue (active / soon / hidden) is applied client-side from /api/health.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { REPO } from "../pipeline/engines";
 import { allCourses, courseUrl, topicsOf } from "../lib/courses";
+import { frenchTypography as fr } from "../pipeline/typography";
+import "../styles/landing.css";
 
-const courses = await Promise.all((await allCourses()).map(async (c) => ({ c, count: (await topicsOf(c)).length })));
+type Project = { id: string; title: string; subtitle?: string; meta?: string; entry: string; status?: string };
+const projects: Project[] = JSON.parse(readFileSync(path.join(REPO, "projects.json"), "utf8")).projects;
+const SITE_ROOT = import.meta.env.BASE_URL.replace(/cours\/$/, "");
+
+const migrated = new Map<string, { href: string; meta: string }>();
+for (const c of await allCourses()) {
+  if (c.data.legacy?.page) {
+    const topics = await topicsOf(c);
+    migrated.set(c.data.legacy.page, { href: courseUrl(c.id), meta: `${c.data.chapters.length} chapitres · ${topics.length} sujets` });
+  }
+}
+
+const rows = projects.map((p) => {
+  const m = migrated.get(p.entry);
+  const soon = p.status === "soon" || p.entry === "#";
+  return {
+    id: p.id,
+    title: fr(p.title),
+    subtitle: fr(p.subtitle ?? ""),
+    meta: fr(m?.meta ?? p.meta ?? ""),
+    href: soon ? null : m ? m.href : SITE_ROOT + p.entry,
+    soon,
+  };
+});
 ---
-<Base title="Cours · Learn Academy" description="Les cours Learn Academy.">
-  <main class="courses" id="content">
-    <h1 class="courses__title">Cours</h1>
-    <ul class="courses__list">
-      {courses.map(({ c, count }) => (
-        <li>
-          <a class="courses__card" href={courseUrl(c.id)}>
-            <span class="courses__level">{c.data.level}</span>
-            <span class="courses__name">{c.data.title}</span>
-            <span class="courses__desc">{c.data.description}</span>
-            <span class="courses__meta">{c.data.chapters.length} chapitres · {count} sujets</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </main>
-</Base>
+<Base title="Learn Academy · Cours interactifs" description="Cours universitaires interactifs : Java, bases de données, UML, recherche opérationnelle.">
+  <div class="home">
+    <header class="home__bar">
+      <ThemeToggle />
+    </header>
 
-<style>
-  .courses { max-width: 960px; margin: 0 auto; padding: 48px 16px; }
-  .courses__title { margin: 0 0 24px; font-family: var(--font-display); font-size: 32px; font-weight: 600; }
-  .courses__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .courses__card { display: grid; gap: 6px; height: 100%; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
-  .courses__card:hover { border-color: var(--border-strong); background: var(--surface); }
-  .courses__level { font-size: 12px; color: var(--text-muted); }
-  .courses__name { font-family: var(--font-display); font-size: 20px; }
-  .courses__desc { font-size: 14px; color: var(--text-secondary); }
-  .courses__meta { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
-</style>
+    <main class="home__center" id="content">
+      <h1 class="home__title">
+        <svg class="home__mark" viewBox="0 0 480 480" fill="none" aria-hidden="true">
+          <path class="home__mark-circle" pathLength="100" d="M 240 16 A 224 224 0 1 1 239.99 16 Z" stroke="currentColor" stroke-width="14.67" stroke-linecap="round" stroke-linejoin="round" />
+          <path class="home__mark-letter" pathLength="100" d="M 150.5 204.93 C 196.5 233.86, 254.19 222.5, 289.64 188.76 C 303.58 175.49, 315.9 157.89, 315.88 137.91 C 315.88 128.71, 313.24 118.26, 304.12 114.09 C 280.49 103.3, 262.57 128.88, 254.78 147.32 C 233.39 197.91, 231.94 255.66, 207.45 305.01 C 198.71 322.61, 187.26 343.07, 167.36 349.71 C 148.44 356.03, 121.15 348.35, 128.25 323.47 C 135.88 296.74, 175.21 301.39, 194.7 308.9 C 237.66 325.45, 288.1 367.42, 335.37 340.55 C 342.38 336.56, 347.99 330.98, 353.48 325.17" stroke="currentColor" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        Learn Academy
+      </h1>
+
+      <div class="home__search" role="search">
+        <span class="home__search-icon"><Icon name="search-line" /></span>
+        <Input type="search" className="home__search-input" placeholder="Rechercher un cours" aria-label="Rechercher un cours" aria-controls="wheel" autoComplete="off" data-wheel-search />
+        <Kbd className="home__search-kbd">/</Kbd>
+      </div>
+
+      <div class="wheel" id="wheel" role="listbox" aria-label="Cours" tabindex="0" data-wheel>
+        <div class="wheel__lens" aria-hidden="true"></div>
+        {rows.map((r, i) => (
+          <a
+            class="wheel__row"
+            role="option"
+            aria-selected="false"
+            aria-disabled={r.soon ? "true" : undefined}
+            href={r.href ?? undefined}
+            data-row={i}
+            data-id={r.id}
+            data-search={`${r.title} ${r.subtitle} ${r.meta}`.toLowerCase()}
+            tabindex="-1"
+          >
+            <span class="wheel__title">{r.title}</span>
+            {r.soon ? <span class="wheel__meta wheel__meta--soon">Bientôt</span> : <span class="wheel__meta">{r.meta}</span>}
+          </a>
+        ))}
+        <p class="wheel__empty" hidden data-wheel-empty>Aucun cours ne correspond.</p>
+      </div>
+
+      <p class="home__hint" aria-hidden="true">
+        <Kbd>↑</Kbd><Kbd>↓</Kbd> pour choisir, <Kbd>Entrée</Kbd> pour ouvrir
+      </p>
+      <p class="visually-hidden" aria-live="polite" data-wheel-live></p>
+    </main>
+
+    <footer class="home__foot">
+      <a class="home__link" href={`${SITE_ROOT}reviews.html`}><Icon name="chat-smile-3-line" />Donner un avis</a>
+    </footer>
+  </div>
+
+  <script>
+    import { apiBase, platformConfig } from "../scripts/api";
+    import { applyAppearance } from "../scripts/appearance";
+    void applyAppearance();
+
+    const ROW = 44;
+    const AT_REST = 1; // rows shown each side of the selection when idle
+    const OUTER = 3; // rows shown each side while active
+    const IDLE_MS = 1800;
+
+    const wheel = document.querySelector<HTMLElement>("[data-wheel]")!;
+    const search = document.querySelector<HTMLInputElement>("[data-wheel-search]")!;
+    const live = document.querySelector<HTMLElement>("[data-wheel-live]")!;
+    const empty = document.querySelector<HTMLElement>("[data-wheel-empty]")!;
+    let all = [...wheel.querySelectorAll<HTMLAnchorElement>(".wheel__row")];
+    let visible = all;
+    let sel = Math.min(1, visible.length - 1); // start on the second item so the three rest rows are filled
+    let idleTimer: number | undefined;
+
+    function layout() {
+      empty.hidden = visible.length > 0;
+      all.forEach((row) => {
+        const i = visible.indexOf(row);
+        if (i === -1) {
+          row.dataset.hidden = "1";
+          row.style.setProperty("--d", "9");
+          return;
+        }
+        delete row.dataset.hidden;
+        const d = i - sel;
+        row.style.setProperty("--y", `${d * ROW}px`);
+        row.style.setProperty("--d", String(Math.abs(d)));
+        row.setAttribute("aria-selected", String(d === 0));
+        row.dataset.band = Math.abs(d) <= AT_REST ? "rest" : Math.abs(d) <= OUTER ? "outer" : "far";
+      });
+      const cur = visible[sel];
+      if (cur) {
+        wheel.setAttribute("aria-activedescendant", cur.id || (cur.id = `course-${cur.dataset.id}`));
+        live.textContent = cur.querySelector(".wheel__title")?.textContent ?? "";
+      }
+    }
+
+    function wake() {
+      wheel.dataset.active = "1";
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => delete wheel.dataset.active, IDLE_MS);
+    }
+
+    function move(step: number) {
+      if (!visible.length) return;
+      sel = Math.max(0, Math.min(visible.length - 1, sel + step));
+      wake();
+      layout();
+    }
+
+    function open() {
+      const cur = visible[sel];
+      if (cur && cur.getAttribute("aria-disabled") !== "true" && cur.href) window.location.href = cur.href;
+    }
+
+    // Scroll: one row per notch (touchpads send many small deltas, so accumulate).
+    let acc = 0;
+    wheel.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) >= 40) {
+        move(Math.sign(acc));
+        acc = 0;
+      } else wake();
+    }, { passive: false });
+
+    // Touch: drag to move.
+    let touchY: number | null = null;
+    wheel.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; wake(); }, { passive: true });
+    wheel.addEventListener("touchmove", (e) => {
+      if (touchY === null) return;
+      const dy = touchY - e.touches[0].clientY;
+      if (Math.abs(dy) >= ROW * 0.6) { move(Math.sign(dy)); touchY = e.touches[0].clientY; }
+    }, { passive: true });
+    wheel.addEventListener("touchend", () => { touchY = null; });
+
+    wheel.addEventListener("pointerenter", wake);
+    wheel.addEventListener("pointermove", wake);
+
+    // Click: select a row, or open it when it is already selected.
+    wheel.addEventListener("click", (e) => {
+      const row = (e.target as Element).closest<HTMLAnchorElement>(".wheel__row");
+      if (!row) return;
+      const i = visible.indexOf(row);
+      if (i !== sel) {
+        e.preventDefault();
+        sel = i;
+        wake();
+        layout();
+      } else if (row.getAttribute("aria-disabled") === "true") e.preventDefault();
+    });
+
+    function keys(e: KeyboardEvent) {
+      if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+      else if (e.key === "Enter") { e.preventDefault(); open(); }
+    }
+    wheel.addEventListener("keydown", keys);
+    search.addEventListener("keydown", keys);
+
+    // Typing filters the wheel.
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      visible = all.filter((r) => r.dataset.hidden !== "catalog" && (!q || (r.dataset.search ?? "").includes(q)));
+      sel = q ? 0 : Math.min(1, visible.length - 1);
+      wake();
+      layout();
+    });
+
+    // "/" focuses the search, like most catalogues.
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && document.activeElement !== search) { e.preventDefault(); search.focus(); wake(); }
+    });
+
+    layout();
+
+    // Admin catalogue: hide or mark as "soon" without a redeploy.
+    platformConfig().then((cfg) => {
+      const catalog = (cfg as { catalog?: Record<string, string> } | null)?.catalog ?? {};
+      let changed = false;
+      all.forEach((row) => {
+        const status = catalog[row.dataset.id ?? ""];
+        if (status === "hidden") { row.dataset.hidden = "catalog"; changed = true; }
+        if (status === "soon") {
+          row.setAttribute("aria-disabled", "true");
+          row.removeAttribute("href");
+          const meta = row.querySelector(".wheel__meta");
+          if (meta) { meta.textContent = "Bientôt"; meta.classList.add("wheel__meta--soon"); }
+        }
+      });
+      if (changed) {
+        all = all.filter((r) => r.dataset.hidden !== "catalog");
+        visible = all;
+        sel = Math.min(1, visible.length - 1);
+        layout();
+      }
+    });
+
+    // Telemetry for the admin's live view (same endpoints and payload as the old home).
+    const ping = (ep: string) => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      try {
+        const auth = JSON.parse(localStorage.getItem("academy:auth:v1") || "null");
+        if (auth?.access_token) headers.Authorization = `Bearer ${auth.access_token}`;
+      } catch { /* no session */ }
+      fetch(apiBase() + ep, { method: "POST", headers, body: JSON.stringify({ page: "index" }), keepalive: true }).catch(() => {});
+    };
+    ping("/api/pageview");
+    const hb = window.setInterval(() => { if (document.visibilityState === "visible") ping("/api/heartbeat"); }, 60000);
+    window.addEventListener("pagehide", () => window.clearInterval(hb), { once: true });
+  </script>
+</Base>

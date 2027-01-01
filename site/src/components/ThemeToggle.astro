@@ -1,0 +1,28 @@
+---
+/** Light / dark toggle (shadcn Button + Remix icons). Both icons are rendered; CSS shows the one for the current theme. */
+import { Button } from "@/components/ui/button";
+import Icon from "./Icon.astro";
+---
+<Button variant="ghost" size="icon" className="theme-toggle" aria-label="Basculer le thème clair / sombre" title="Thème clair / sombre" data-theme-toggle>
+  <span class="theme-toggle__icon theme-toggle__icon--dark"><Icon name="moon-line" /></span>
+  <span class="theme-toggle__icon theme-toggle__icon--light"><Icon name="sun-line" /></span>
+</Button>
+
+<script>
+  import { toggleTheme, isEnforced } from "../scripts/appearance";
+  document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (isEnforced()) {
+        btn.title = "Thème imposé par la plateforme";
+        return;
+      }
+      toggleTheme();
+    });
+  });
+</script>
+
+<style is:global>
+  .theme-toggle__icon { display: inline-flex; }
+  [data-theme="dark"] .theme-toggle__icon--dark,
+  :root:not([data-theme="dark"]) .theme-toggle__icon--light { display: none; }
+</style>

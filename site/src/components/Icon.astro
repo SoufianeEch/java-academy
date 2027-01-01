@@ -1,0 +1,14 @@
+---
+/** Remix icon as inline SVG (build time). Decorative by default; pass `label` to make it meaningful. */
+import { iconSvg } from "../lib/icons";
+
+interface Props {
+  name: string;
+  class?: string;
+  label?: string;
+}
+const { name, class: className = "icon", label } = Astro.props;
+const svg = iconSvg(name, className);
+const html = label ? svg.replace('aria-hidden="true"', `role="img" aria-label="${label.replace(/"/g, "&quot;")}"`) : svg;
+---
+<Fragment set:html={html} />

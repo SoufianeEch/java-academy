@@ -121,6 +121,9 @@ function createStaticHandler(rootDir) {
     }
 
     if (pathname === '/') pathname = '/index.html';
+    // The course wheel (Astro site, built into cours/) is the public home when it exists; the old index.html
+    // remains the fallback (e.g. a checkout where the site has not been built).
+    if (pathname === '/index.html' && fs.existsSync(path.join(ROOT, 'cours', 'index.html'))) pathname = '/cours/index.html';
     const target = path.normalize(path.join(ROOT, pathname));
 
     // Empêche toute sortie du dossier de l'application

@@ -29,12 +29,20 @@ const title = frenchTypography(rawTitle);
     <!-- Same keys and rules as the old pages' <head> boot (js/core/env.js keeps them in sync with the admin). -->
     <script is:inline>
       try {
+        var root = document.documentElement;
         var pref = JSON.parse(localStorage.getItem("academy:appearance:v1") || localStorage.getItem("academy:theme:v1") || "null");
-        if (pref && pref.palette) {
-          document.documentElement.dataset.palette = pref.palette;
-          if (pref.theme) document.documentElement.dataset.theme = pref.theme;
+        var custom = localStorage.getItem("academy:appearance:user-custom") === "1";
+        if (pref && pref.palette && custom) {
+          root.dataset.palette = pref.palette;
+          if (pref.theme) root.dataset.theme = pref.theme;
+        } else {
+          // No choice made by the student: follow the device (the admin default is reconciled by appearance.ts).
+          var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+          var palette = pref && pref.palette && pref.theme === (dark ? "dark" : "light") ? pref.palette : dark ? "obsidian" : "daylight";
+          root.dataset.palette = palette;
+          root.dataset.theme = dark ? "dark" : "light";
         }
-        if (pref && pref.monoFont) document.documentElement.dataset.mono = pref.monoFont;
+        if (pref && pref.monoFont) root.dataset.mono = pref.monoFont;
       } catch (_e) {}
     </script>
   </head>

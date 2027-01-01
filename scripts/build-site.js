@@ -42,5 +42,7 @@ run('npx astro build');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.cpSync(path.join(SITE, 'dist'), out, { recursive: true });
+// --home: the course wheel also becomes the site's home page (GitHub Pages: dist/cours/index.html -> dist/index.html).
+if (process.argv.includes('--home')) fs.copyFileSync(path.join(out, 'index.html'), path.join(path.dirname(out), 'index.html'));
 const pages = fs.readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith('index.html')).length;
 console.log(`Site built for ${base} → ${path.relative(ROOT, out)}/ (${pages} pages)`);

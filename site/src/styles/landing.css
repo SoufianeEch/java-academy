@@ -1,0 +1,133 @@
+/* Public home: the course wheel. Colours and fonts come from css/tokens.css (every admin palette applies). */
+.home {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+.home__bar { display: flex; justify-content: flex-end; padding: 12px 16px; }
+.home__foot { display: flex; justify-content: center; padding: 16px 16px 24px; }
+.home__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-decoration: none;
+}
+.home__link:hover { background: var(--surface-hover); color: var(--text); }
+.home__link .icon { width: 16px; height: 16px; }
+
+/* Title, search and wheel: centred horizontally and vertically. */
+.home__center {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: 24px 16px;
+}
+.home__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.home__mark { width: 1.1em; height: 1.1em; color: var(--text); }
+.home__mark path { stroke-dasharray: 100; stroke-dashoffset: 0; animation: home-draw 1.4s var(--ease-out) both; }
+.home__mark-letter { animation-delay: 0.25s !important; }
+@keyframes home-draw { from { stroke-dashoffset: 100; } }
+
+.home__search { position: relative; width: min(420px, calc(100vw - 32px)); }
+.home__search-icon { position: absolute; left: 12px; top: 50%; translate: 0 -50%; display: inline-flex; color: var(--text-muted); pointer-events: none; }
+.home__search-icon .icon { width: 16px; height: 16px; }
+.home__search .home__search-input { height: 44px; padding-left: 38px; padding-right: 40px; font-size: 15px; background: var(--bg); }
+.home__search-kbd { position: absolute; right: 10px; top: 50%; translate: 0 -50%; }
+
+/* ---------- The wheel: 7 rows of 44px, rows never reflow ---------- */
+.wheel {
+  --row: 44px;
+  position: relative;
+  width: min(520px, calc(100vw - 32px));
+  height: calc(var(--row) * 7); /* 308px: nothing shifts when the outer rows appear */
+  outline: none;
+  touch-action: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.wheel:focus-visible .wheel__lens { box-shadow: 0 0 0 2px var(--accent); }
+.wheel__lens {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--row) * 3);
+  height: var(--row);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.wheel__row {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--row) * 3);
+  height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  color: var(--text-muted);
+  text-decoration: none;
+  transform: translateY(var(--y, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 400ms var(--ease-out),
+    opacity 400ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.wheel__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 500; }
+.wheel__meta { flex: none; font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wheel__meta--soon { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 999px; }
+
+/* At rest: previous, selected, next. */
+.wheel__row[data-band="rest"] { opacity: 0.5; pointer-events: auto; cursor: pointer; }
+.wheel__row[aria-selected="true"] { opacity: 1; color: var(--text); }
+.wheel__row[aria-selected="true"] .wheel__title { font-size: 17px; }
+.wheel__row[aria-disabled="true"] { cursor: default; }
+.wheel__row[aria-disabled="true"] .wheel__title { color: var(--text-muted); }
+
+/* Active (scroll, hover, typing, arrows): the outer rows fade in, 60ms apart, over 400ms. */
+.wheel[data-active] .wheel__row[data-band="outer"] {
+  opacity: calc(0.5 - (var(--d) - 1) * 0.14);
+  pointer-events: auto;
+  cursor: pointer;
+  transition-delay: 0ms, calc((var(--d) - 2) * 60ms), 0ms;
+}
+.wheel__row[data-hidden] { opacity: 0 !important; pointer-events: none !important; }
+.wheel__empty {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--row) * 3);
+  height: var(--row);
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.wheel__empty[hidden] { display: none; }
+
+.home__hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+@media (pointer: coarse) { .home__hint { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .home__mark path { animation: none; }
+  .wheel__row { transition-duration: 0ms !important; }
+}
