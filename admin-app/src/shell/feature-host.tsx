@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { ScreenBoundary } from "@/blocks/screen-boundary";
 import { LoadingBlock } from "@/blocks/states";
 import { getFeature } from "@/features/registry";
 
@@ -10,8 +11,10 @@ export function FeatureHost({ id }: { id: string }) {
   if (!def) return null;
   const Screen = def.Screen;
   return (
-    <Suspense fallback={<LoadingBlock rows={5} />}>
-      <Screen />
-    </Suspense>
+    <ScreenBoundary key={def.id} name={def.title}>
+      <Suspense fallback={<LoadingBlock rows={5} />}>
+        <Screen />
+      </Suspense>
+    </ScreenBoundary>
   );
 }

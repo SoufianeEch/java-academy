@@ -1,20 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bug, Clock, Cpu, HardDrive, HeartPulse, MemoryStick, Network, Server } from "lucide-react";
+import { Bug, Clock, HeartPulse, MemoryStick, Network, Server } from "lucide-react";
 import { DataTable, type Column } from "@/blocks/data-table";
 import { DetailField, DetailFields, DetailSheet } from "@/blocks/detail-sheet";
 import { Columns, Stack } from "@/blocks/layout";
 import { Panel } from "@/blocks/panel";
-import { Row, RowList } from "@/blocks/row-list";
 import { StatCard, StatGrid } from "@/blocks/stat-card";
 import { EmptyState, ErrorState, LoadingBlock } from "@/blocks/states";
 import { StatusBadge } from "@/blocks/status-badge";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtDateTime, fmtDuration, fmtNumber, fmtPct } from "@/core/format";
 import { SEVERITY_LABELS, SEVERITY_TONE } from "@/core/labels";
 import { useApi } from "@/core/use-api";
+import { ServerOverview } from "./server-overview";
 import type { HealthMatrix, RouteHealth, ServerError, ServerReport } from "./types";
 import "./health.css";
 
@@ -34,12 +33,12 @@ export default function HealthScreen() {
   if (hm.error || !hm.data) return <ErrorState message={hm.error?.message ?? "Matrice indisponible."} onRetry={hm.refresh} />;
   if (rep.error || !rep.data) return <ErrorState message={rep.error?.message ?? "Rapport indisponible."} onRetry={rep.refresh} />;
 
-  const { routes } = hm.data;
-  const { process: p, host, storageKb } = rep.data;
+  const routes = hm.data.routes ?? [];
+  const { process: p, host } = rep.data;
   const total = routes.reduce((s, r) => s + r.requests, 0);
   const err5xx = routes.reduce((s, r) => s + r.err5xx, 0);
   const worstP95 = Math.max(0, ...routes.map((r) => r.p95Ms));
-  const open = rep.data.errors.find((e) => e.id === openId);
+  const open = (rep.data.errors ?? []).find((e) => e.id === openId);
   const latency = (ms: number) => <span className={ms >= SLOW_MS ? "health-latency health-latency--slow" : "health-latency"}>{fmtNumber(ms)} ms</span>;
 
   const routeCols: Column<RouteHealth>[] = [
@@ -68,6 +67,8 @@ export default function HealthScreen() {
         <StatCard icon={MemoryStick} label="Mémoire hôte" value={`${host.usedMemPct} %`} tone={host.usedMemPct > 85 ? "bad" : undefined} hint={`${fmtNumber(host.totalMemMb - host.freeMemMb)} / ${fmtNumber(host.totalMemMb)} Mo`} />
       </StatGrid>
 
+      <ServerOverview report={rep.data} />
+
       <Panel icon={Network} title="Points d'accès" description="Volume, erreurs et latences (p50 / p95 / p99)" actions={
         <Select value={hours} onValueChange={(v) => setHours(String(v))} items={WINDOWS}>
           <SelectTrigger size="sm" className="health-window" aria-label="Fenêtre"><SelectValue /></SelectTrigger>
@@ -77,8 +78,8 @@ export default function HealthScreen() {
         {routes.length ? <DataTable label="Points d'accès" rows={routes} columns={routeCols} rowKey={(r) => r.route} initialSort={{ id: "req", dir: "desc" }} pageSize={10} /> : <EmptyState title="Aucune requête" hint="Aucun trafic API sur cette fenêtre." />}
       </Panel>
 
-      <Columns layout="main-side">
-        <Panel icon={Bug} title="Journal des erreurs" description={`${fmtNumber(rep.data.errors.length)} entrée(s)`} actions={
+      <Columns layout="two">
+        <Panel icon={Bug} title="Journal des erreurs" description={`${fmtNumber((rep.data.errors ?? []).length)} entrée(s)`} actions={
           <Select value={level} onValueChange={(v) => setLevel(String(v))} items={LEVELS}>
             <SelectTrigger size="sm" className="health-window" aria-label="Niveau"><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(LEVELS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
@@ -87,23 +88,6 @@ export default function HealthScreen() {
           {errors.length ? <DataTable label="Erreurs" rows={errors} columns={errorCols} rowKey={(e) => e.id} initialSort={{ id: "ts", dir: "desc" }} onRowClick={(e) => setOpenId(e.id)} pageSize={10} />
             : <EmptyState title="Aucune erreur" hint="Les crashs, réponses 5xx et erreurs serveur apparaîtront ici." />}
         </Panel>
-        <Stack>
-          <Panel icon={Cpu} title="Processus">
-            <div className="health-meters">
-              <Meter label="Mémoire résidente" value={p.rssMb} max={host.totalMemMb} unit="Mo" />
-              <Meter label="Tas utilisé" value={p.heapUsedMb} max={p.heapTotalMb} unit="Mo" />
-            </div>
-            <RowList label="Processus">
-              <Row label="Node" muted strong>{p.nodeVersion}</Row>
-              <Row label="Processeurs" muted strong>{host.cpus} · charge {host.loadAvg.map((n) => n.toFixed(2)).join(" / ")}</Row>
-            </RowList>
-          </Panel>
-          <Panel icon={HardDrive} title="Stockage">
-            <RowList label="Fichiers de données">
-              {Object.entries(storageKb).map(([k, kb]) => <Row key={k} label={k} muted strong>{kb >= 1024 ? `${(kb / 1024).toFixed(1)} Mo` : `${kb.toFixed(1)} Ko`}</Row>)}
-            </RowList>
-          </Panel>
-        </Stack>
       </Columns>
 
       <DetailSheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)} title={open ? `${SEVERITY_LABELS[open.level] ?? open.level} · ${open.source}` : ""} description={open ? fmtDateTime(open.ts) : undefined}>
@@ -116,14 +100,5 @@ export default function HealthScreen() {
         ) : null}
       </DetailSheet>
     </Stack>
-  );
-}
-
-function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
-  return (
-    <div className="health-meter">
-      <div className="health-meter__head"><span className="health-meter__label">{label}</span><span className="health-meter__value">{fmtNumber(value)} {unit}</span></div>
-      <Progress value={max ? Math.min(100, (value / max) * 100) : 0} aria-label={label} />
-    </div>
   );
 }

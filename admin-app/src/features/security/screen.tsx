@@ -29,8 +29,11 @@ export default function SecurityScreen() {
   if (tr.error || !tr.data) return <ErrorState message={tr.error?.message ?? "Trafic indisponible."} onRetry={tr.refresh} />;
 
   // Labels come from their own endpoint (traffic.ipLabels only covers the IPs of that response).
-  const labels: Record<string, string> = { ...tr.data.ipLabels, ...Object.fromEntries((lb.data?.labels ?? []).map((l) => [l.ipHash, l.label])) };
-  const ipRows: IpRow[] = Object.entries(tr.data.ipTags).map(([ipHash, t]) => ({ ipHash, label: labels[ipHash] ?? "", ...t }));
+  const labels: Record<string, string> = { ...(tr.data.ipLabels ?? {}), ...Object.fromEntries((lb.data?.labels ?? []).map((l) => [l.ipHash, l.label])) };
+  const ipRows: IpRow[] = Object.entries(tr.data.ipTags ?? {}).map(([ipHash, t]) => ({ ipHash, label: labels[ipHash] ?? "", ...t }));
+  // Older API deploys omit some fields: default every list so the screen never crashes.
+  const suspicious = sec.data.suspiciousIps ?? [];
+  const recentAuth = sec.data.recent ?? [];
   const span = describeSpan(filters, dates);
   const ip = (hash: string) => (
     <span className="security-ip">
@@ -65,20 +68,20 @@ export default function SecurityScreen() {
   return (
     <Stack className="security-screen">
       <StatGrid label="Indicateurs de sécurité">
-        <StatCard icon={TriangleAlert} label="IP suspectes" value={sec.data.suspiciousIps.length} tone={sec.data.suspiciousIps.length ? "warn" : "ok"} hint={span} />
-        <StatCard icon={KeyRound} label="Codes OTP échoués" value={sec.data.failedOtp} tone={sec.data.failedOtp ? "warn" : undefined} />
-        <StatCard icon={Timer} label="Requêtes limitées" value={sec.data.rateLimited} />
-        <StatCard icon={Ban} label="Tentatives bloquées" value={sec.data.blockedHits} />
+        <StatCard icon={TriangleAlert} label="IP suspectes" value={suspicious.length} tone={suspicious.length ? "warn" : "ok"} hint={span} />
+        <StatCard icon={KeyRound} label="Codes OTP échoués" value={sec.data.failedOtp ?? 0} tone={(sec.data.failedOtp ?? 0) ? "warn" : undefined} />
+        <StatCard icon={Timer} label="Requêtes limitées" value={sec.data.rateLimited ?? 0} />
+        <StatCard icon={Ban} label="Tentatives bloquées" value={sec.data.blockedHits ?? 0} />
       </StatGrid>
       <Panel icon={TriangleAlert} title="IP suspectes" description="Au moins 3 échecs de connexion, limitations ou blocages">
-        {sec.data.suspiciousIps.length ? <DataTable label="IP suspectes" rows={sec.data.suspiciousIps} columns={suspiciousCols} rowKey={(s) => s.ipHash} initialSort={{ id: "hits", dir: "desc" }} pageSize={10} />
+        {suspicious.length ? <DataTable label="IP suspectes" rows={suspicious} columns={suspiciousCols} rowKey={(s) => s.ipHash} initialSort={{ id: "hits", dir: "desc" }} pageSize={10} />
           : <EmptyState title="Aucune IP suspecte" hint="Rien d'anormal sur la période." />}
       </Panel>
       <Panel icon={Fingerprint} title="Trafic par adresse IP" description="Empreintes anonymisées ; étiquetez celles que vous reconnaissez">
         {ipRows.length ? <DataTable label="Trafic par IP" rows={ipRows} columns={ipCols} rowKey={(r) => r.ipHash} initialSort={{ id: "req", dir: "desc" }} pageSize={10} /> : <EmptyState title="Aucun trafic" />}
       </Panel>
       <Panel icon={ShieldAlert} title="Connexions et authentification" description="Les 80 événements les plus récents">
-        {sec.data.recent.length ? <DataTable label="Événements d'authentification" rows={sec.data.recent} columns={eventCols} rowKey={(e) => `${e.ts}-${e.event}-${e.ipHash}`} initialSort={{ id: "ts", dir: "desc" }} pageSize={10} /> : <EmptyState title="Aucun événement" />}
+        {recentAuth.length ? <DataTable label="Événements d'authentification" rows={recentAuth} columns={eventCols} rowKey={(e) => `${e.ts}-${e.event}-${e.ipHash}`} initialSort={{ id: "ts", dir: "desc" }} pageSize={10} /> : <EmptyState title="Aucun événement" />}
       </Panel>
     </Stack>
   );

@@ -1,5 +1,9 @@
 # Changelog — admin console
 
+## 2027-01-01 · Round 4.2
+- Security no longer crashes on older API deploys (missing ipTags/ipLabels/suspiciousIps); every screen now renders inside a ScreenBoundary.
+- Health: "Le serveur en un coup d'œil" (component status tiles, memory split, CPU load vs cores, storage).
+
 ## 2027-01-01 · Round 4.1
 - Sidebar: brand mark aligned with the icon column when collapsed; labels clip instead of wrapping while the panel slides.
 

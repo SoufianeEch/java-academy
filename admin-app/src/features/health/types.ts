@@ -13,4 +13,10 @@ export type ServerReport = {
   host: { cpus: number; loadAvg: number[]; totalMemMb: number; freeMemMb: number; usedMemPct: number };
   storageKb: Record<string, number>;
   errors: ServerError[];
+  services?: { id: string; name: string; enabled: boolean }[];
+  subsystems?: {
+    java?: { ok: boolean; version: string; error: string | null } | null;
+    lsp?: { available: boolean; activeSessions: number; maxSessions: number } | null;
+    sql?: { engine: string } | null;
+  };
 };
