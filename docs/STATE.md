@@ -16,6 +16,7 @@
 - Course pages still repeat one HTML head/tail per page (guarded by `check:pages`, not yet generated from one template).
 - Large files worth splitting: `css/styles.css` (~187 KB), `js/core/diagram.js` (~212 KB), `server/admin-store.js` (~75 KB).
 - Root `package-lock.json` is untracked (not created by this work); decide whether to commit or delete it.
+- The fork link to qmarouan00/java-academy was detached on 2027-01-02 (so commits count on the contribution graph).
 
 ## Known problems
 - API default admin credentials when env vars are unset (`admin`/`admin2026`, `moderator`/`mod2026`): set them in production.
